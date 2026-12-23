@@ -66,9 +66,9 @@ function getBotInfo() {
 function parseSudoNumbers() {
     return [...new Set(
         String(process.env.SUDO || "")
-            .split(/[;,\\s]+/)
-            .map(value => value.replace(/\\D/g, ""))
-            .filter(value => /^\\d{8,15}$/.test(value))
+            .split(/[;,\s]+/)
+            .map(value => value.replace(/\D/g, ""))
+            .filter(value => /^\d{8,15}$/.test(value))
     )];
 }
 
@@ -130,7 +130,7 @@ export const config = {
     get prefix() {
         const prefix = getSetting("prefix", ".", 5);
 
-        if (!prefix || /\\s/.test(prefix)) return ".";
+        if (!prefix || /\s/.test(prefix)) return ".";
         return prefix;
     },
 
