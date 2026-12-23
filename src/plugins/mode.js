@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { config } from "../config.js";
+import { config, updateConfigVariables } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -24,7 +24,7 @@ async function readVariables() {
 async function saveVariables(data) {
     await fs.mkdir(DATA_DIR, { recursive: true });
 
-    const temporary = `${DATA_FILE}.tmp`;
+    const temporary = \`${DATA_FILE}.tmp\`;
 
     await fs.writeFile(
         temporary,
@@ -64,7 +64,7 @@ export const modePlugin = {
                     text:
                         "╭━━━〔 SPIDER-MD MODE 〕━━━\n" +
                         "┃\n" +
-                        `┃ Current Mode : ${currentMode.toUpperCase()}\n` +
+                        \`┃ Current Mode : \${currentMode.toUpperCase()}\n\` +
                         "┃\n" +
                         "┃ .mode private\n" +
                         "┃ .mode public\n" +
@@ -87,13 +87,14 @@ export const modePlugin = {
 
         data.mode = requestedMode;
         await saveVariables(data);
+        updateConfigVariables(data);
 
         return sock.sendMessage(
             jid,
             {
                 text:
-                    `SPIDER-MD mode changed successfully.\n\n` +
-                    `New Mode : ${requestedMode.toUpperCase()}`
+                    \`SPIDER-MD mode changed successfully.\n\n\` +
+                    \`New Mode : \${requestedMode.toUpperCase()}\`
             },
             { quoted: message }
         );
