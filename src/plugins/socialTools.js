@@ -172,11 +172,19 @@ export const channelInfoPlugin = {
     ownerOnly: true,
     description: "Show information about a WhatsApp channel.",
     async execute(sock, message, args) {
-        const input = args.join(" ").trim();
-        const target = extractChannelTarget(input);
+        const context = getContextInfo(message);
+        const quoted = context.quotedMessage || {};
+        const quotedText = quoted.conversation ||
+            quoted.extendedTextMessage?.text ||
+            quoted.imageMessage?.caption ||
+            quoted.videoMessage?.caption || "";
+        const input = args.join(" ").trim() || String(quotedText).trim();
+        const currentJid = message?.key?.remoteJid || "";
+        const target = extractChannelTarget(input) ||
+            (currentJid.endsWith("@newsletter") ? { jid: currentJid } : null);
         if (!target) {
             return reply(sock, message,
-                "*Usage:* .cinfo <WhatsApp channel link>\nUse this command inside a channel chat to inspect the current channel.");
+                "*Usage:* .cinfo <WhatsApp channel link>\nYou can also reply to a channel link or run this inside a channel chat.");
         }
 
         let metadata;
