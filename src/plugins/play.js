@@ -482,7 +482,7 @@ export const play = {
     name: "play",
     aliases: [],
     category: "DOWNLOAD",
-    description: "Search and send audio from the private library",
+    description: "Search YouTube and send available audio from the private library",
 
     async execute(sock, message, args) {
         const jid = message.key.remoteJid;
@@ -505,39 +505,98 @@ export const play = {
         try {
             await react(sock, message, "🔎");
 
-            const results = await searchPrivateAudioLibrary(query);
-            const selected = results[0];
+            const directUrl = extractYouTubeUrl(query);
+            let youtubeResults = [];
 
-            if (!selected?.id) {
-                throw new Error("No matching track was found in the private audio library. Add an audio file you have permission to share, then try again.");
+            if (directUrl) {
+                youtubeResults = [{
+                    title: "YouTube link",
+                    url: directUrl,
+                    author: "YouTube",
+                    duration: "Unknown"
+                }];
+            } else {
+                youtubeResults = await searchYouTube(query);
             }
 
-            await react(sock, message, "⬇️");
+            let libraryResults = [];
+            let libraryError = null;
+
+            try {
+                libraryResults = await searchPrivateAudioLibrary(query);
+            } catch (error) {
+                libraryError = error;
+                console.warn(
+                    "[SPIDER-MD] Private audio library unavailable:",
+                    error.message
+                );
+            }
+
+            const selected = libraryResults.find(track => track?.id);
+
+            if (selected) {
+                await react(sock, message, "⬇️");
+
+                await sock.sendMessage(
+                    jid,
+                    {
+                        text: `Sending ${selected.title} — ${selected.artist || "Unknown artist"} (SPIDER-MD Audio Library)`
+                    },
+                    { quoted: message }
+                );
+
+                const audioBuffer = await downloadPrivateAudioTrack(selected);
+
+                await sock.sendMessage(
+                    jid,
+                    {
+                        audio: audioBuffer,
+                        mimetype: selected.mime_type || "audio/mpeg",
+                        ptt: false
+                    },
+                    { quoted: message }
+                );
+
+                await react(sock, message, "✅");
+
+                console.log(
+                    `[SPIDER-MD] Play completed from private library: ${selected.title}`
+                );
+                return;
+            }
+
+            if (!youtubeResults.length) {
+                throw new Error(
+                    "YouTube search returned no results and the private audio library has no matching track."
+                );
+            }
+
+            const resultLines = youtubeResults.slice(0, 5).map((video, index) => {
+                const title = String(video.title || "YouTube video").replace(/[\r\n]+/g, " ").slice(0, 120);
+                const author = String(video.author || "Unknown channel").replace(/[\r\n]+/g, " ").slice(0, 70);
+                const duration = String(video.duration || "Unknown");
+                return `${index + 1}. ${title}\n   ${author} • ${duration}\n   ${video.url}`;
+            });
+
+            const libraryNotice = libraryError
+                ? "\n\nPrivate audio library is currently unavailable."
+                : "\n\nNo matching audio file is currently in the private library.";
 
             await sock.sendMessage(
                 jid,
                 {
-                    text: `Sending ${selected.title} — ${selected.artist || "Unknown artist"}`
-                },
-                { quoted: message }
-            );
-
-            const audioBuffer = await downloadPrivateAudioTrack(selected);
-
-            await sock.sendMessage(
-                jid,
-                {
-                    audio: audioBuffer,
-                    mimetype: selected.mime_type || "audio/mpeg",
-                    ptt: false
+                    text:
+                        "*YouTube search results*\n\n" +
+                        resultLines.join("\n\n") +
+                        libraryNotice +
+                        "\n\nYouTube results are shown for discovery. SPIDER-MD can send audio only when an authorized copy is available in its private library."
                 },
                 { quoted: message }
             );
 
             await react(sock, message, "✅");
-
             console.log(
-                `[SPIDER-MD] Play completed: ${selected.title}`
+                `[SPIDER-MD] YouTube search completed: ${query} (${youtubeResults.length} results)`
             );
 
         } catch (error) {
@@ -549,7 +608,7 @@ export const play = {
                     component: "COMMAND",
                     command: "play",
                     error,
-                    recoveryAction: "Check SPIDER-API private audio library configuration and track availability.",
+                    recoveryAction: "Check YouTube search availability and SPIDER-API private audio library configuration.",
                     verified: false
                 });
             } catch (reportError) {
