@@ -18,7 +18,7 @@ services:
       - key: PAIRING_SESSION_ID
         sync: false
       - key: SUPABASE_URL
-        sync: false
+        value: https://rfhyeiiybfsltkiggptt.supabase.co
       - key: SUPABASE_SECRET_KEY
         sync: false
       - key: SESSION_ENCRYPTION_KEY
