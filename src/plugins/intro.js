@@ -1,5 +1,8 @@
 import fs from "fs";
-import { execFileSync } from "child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 import path from "path";
 import dns from "dns/promises";
 import net from "net";
@@ -10,19 +13,43 @@ const PHOTO_DIR = path.join(process.cwd(), "data", "intro-photos");
 
 const FISH = "𓆝 𓆟 𓆞 𓆝 𓆟𓆝 𓆟 𓆞 𓆝 𓆟";
 
-fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-fs.mkdirSync(PHOTO_DIR, { recursive: true });
+const introDirsReady = Promise.all([
+    fs.promises.mkdir(path.dirname(DATA_FILE), { recursive: true }),
+    fs.promises.mkdir(PHOTO_DIR, { recursive: true })
+]);
 
-function readProfiles() {
+let profileQueue = Promise.resolve();
+
+function withProfileLock(task) {
+    const next = profileQueue.then(task, task);
+    profileQueue = next.catch(() => {});
+    return next;
+}
+
+async function readProfiles() {
+    await introDirsReady;
+
     try {
-        return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+        return JSON.parse(
+            await fs.promises.readFile(DATA_FILE, "utf8")
+        );
     } catch {
         return {};
     }
 }
 
-function saveProfiles(data) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+async function saveProfiles(data) {
+    await introDirsReady;
+
+    const temporaryFile =
+        \`\${DATA_FILE}.\${process.pid}.\${Date.now()}.tmp\`;
+
+    await fs.promises.writeFile(
+        temporaryFile,
+        JSON.stringify(data, null, 2)
+    );
+
+    await fs.promises.rename(temporaryFile, DATA_FILE);
 }
 
 function getSender(message, sock) {
@@ -48,24 +75,28 @@ function defaultProfile() {
     };
 }
 
-function getProfile(jid) {
-    const profiles = readProfiles();
+async function getProfile(jid) {
+    return withProfileLock(async () => {
+        const profiles = await readProfiles();
 
-    if (!profiles[jid]) {
-        profiles[jid] = defaultProfile();
-        saveProfiles(profiles);
-    }
+        if (!profiles[jid]) {
+            profiles[jid] = defaultProfile();
+            await saveProfiles(profiles);
+        }
 
-    return {
-        ...defaultProfile(),
-        ...profiles[jid]
-    };
+        return {
+            ...defaultProfile(),
+            ...profiles[jid]
+        };
+    });
 }
 
-function updateProfile(jid, profile) {
-    const profiles = readProfiles();
-    profiles[jid] = profile;
-    saveProfiles(profiles);
+async function updateProfile(jid, profile) {
+    return withProfileLock(async () => {
+        const profiles = await readProfiles();
+        profiles[jid] = profile;
+        await saveProfiles(profiles);
+    });
 }
 
 function getQuotedMessage(message) {
@@ -227,7 +258,7 @@ async function validateImageUrl(input) {
         throw new Error("That image URL is not allowed.");
     }
 
-    const hostname = url.hostname.replace(/^\[|\]$/g, "");
+    const hostname = url.hostname.replace(/^\\[|\\]$/g, "");
 
     if (net.isIP(hostname)) {
         if (
@@ -272,7 +303,7 @@ async function downloadImageUrl(input) {
     });
 
     if (!response.ok) {
-        throw new Error(`Image download failed (${response.status}).`);
+        throw new Error(\`Image download failed (\${response.status}).\`);
     }
 
     const contentType = String(
@@ -306,7 +337,9 @@ async function downloadImageUrl(input) {
     return { buffer, extension };
 }
 
-function savePhoto(jid, buffer, extension) {
+async function savePhoto(jid, buffer, extension) {
+    await introDirsReady;
+
     const filename = safeFilename(jid) + extension;
     const fullPath = path.join(PHOTO_DIR, filename);
 
@@ -316,25 +349,25 @@ function savePhoto(jid, buffer, extension) {
             safeFilename(jid) + oldExtension
         );
 
-        if (oldPath !== fullPath && fs.existsSync(oldPath)) {
-            fs.unlinkSync(oldPath);
+        if (oldPath !== fullPath) {
+            await fs.promises.rm(oldPath, { force: true });
         }
     }
 
-    fs.writeFileSync(fullPath, buffer);
+    await fs.promises.writeFile(fullPath, buffer);
     return fullPath;
 }
 
-function removePhoto(jid) {
+async function removePhoto(jid) {
+    await introDirsReady;
+
     for (const extension of [".jpg", ".png", ".webp", ".gif"]) {
         const file = path.join(
             PHOTO_DIR,
             safeFilename(jid) + extension
         );
 
-        if (fs.existsSync(file)) {
-            fs.unlinkSync(file);
-        }
+        await fs.promises.rm(file, { force: true });
     }
 }
 
@@ -343,7 +376,7 @@ async function saveQuotedImage(sock, message, jid) {
     const quotedKey = getQuotedKey(message);
 
     if (!quotedMessage || !quotedKey) {
-        throw new Error("Reply to an image with `.introset photo`.");
+        throw new Error("Reply to an image with \`.introset photo\`.");
     }
 
     if (!getImageMessage(quotedMessage)) {
@@ -372,7 +405,7 @@ async function saveQuotedImage(sock, message, jid) {
         throw new Error("Image is too large. Maximum size is 8 MB.");
     }
 
-    return savePhoto(jid, buffer, extension);
+    return await savePhoto(jid, buffer, extension);
 }
 
 function buildCaption(profile) {
@@ -398,12 +431,12 @@ function buildCaption(profile) {
 
         if (!cleanValue) continue;
 
-        const parts = cleanValue.split("\n");
+        const parts = cleanValue.split("\\n");
 
-        lines.push(`┃  ◈ ${label.padEnd(7)} : ${parts[0]}`);
+        lines.push(\`┃  ◈ \${label.padEnd(7)} : \${parts[0]}\`);
 
         for (const part of parts.slice(1)) {
-            lines.push(`┃      ${part}`);
+            lines.push(\`┃      \${part}\`);
         }
     }
 
@@ -412,12 +445,12 @@ function buildCaption(profile) {
     lines.push("");
     lines.push(FISH);
 
-    return lines.join("\n");
+    return lines.join("\\n");
 }
 
 async function sendIntro(sock, message, jid) {
     const chat = message.key.remoteJid;
-    const profile = getProfile(jid);
+    const profile = await getProfile(jid);
     const caption = buildCaption(profile);
 
     let loading;
@@ -434,13 +467,21 @@ async function sendIntro(sock, message, jid) {
     let thumbnailPath = null;
 
     try {
-        if (profile.photo && fs.existsSync(profile.photo)) {
+        if (profile.photo) {
+            try {
+                await fs.promises.access(profile.photo);
+            } catch {
+                profile.photo = "";
+            }
+        }
+
+        if (profile.photo) {
             thumbnailPath = path.join(
                 PHOTO_DIR,
-                `${safeFilename(jid)}-preview-${Date.now()}.jpg`
+                \`\${safeFilename(jid)}-preview-\${Date.now()}.jpg\`
             );
 
-            execFileSync("ffmpeg", [
+            await execFileAsync("ffmpeg", [
                 "-y",
                 "-i", profile.photo,
                 "-vf",
@@ -448,16 +489,23 @@ async function sendIntro(sock, message, jid) {
                 "-frames:v", "1",
                 "-q:v", "5",
                 thumbnailPath
-            ], { stdio: "ignore" });
+            ], { stdio: "ignore", timeout: 15000 });
 
-            thumbnailBuffer = fs.readFileSync(thumbnailPath);
+            thumbnailBuffer = await fs.promises.readFile(thumbnailPath);
         }
     } catch (error) {
         console.error("[SPIDER-MD] Intro thumbnail error:", error);
         thumbnailBuffer = null;
     } finally {
-        if (thumbnailPath && fs.existsSync(thumbnailPath)) {
-            fs.unlinkSync(thumbnailPath);
+        if (thumbnailPath) {
+            try {
+                await fs.promises.rm(thumbnailPath, { force: true });
+            } catch (error) {
+                console.error(
+                    "[SPIDER-MD] Intro thumbnail cleanup error:",
+                    error
+                );
+            }
         }
     }
 
@@ -515,7 +563,7 @@ function usageText() {
         ".introset reset",
         "",
         "━━━━━━━━━━━━━━━━━━━━━━━━"
-    ].join("\n");
+    ].join("\\n");
 }
 
 export const introPlugin = {
@@ -540,7 +588,7 @@ export const introSetPlugin = {
             context.rawArgs || args.join(" ")
         ).trim();
 
-        const input = raw.replace(/^introset\s*/i, "").trim();
+        const input = raw.replace(/^introset\\s*/i, "").trim();
 
         if (!input || input.toLowerCase() === "help") {
             return sock.sendMessage(
@@ -550,7 +598,7 @@ export const introSetPlugin = {
             );
         }
 
-        const profile = getProfile(jid);
+        const profile = await getProfile(jid);
         const firstSpace = input.indexOf(" ");
 
         const action = (
@@ -569,10 +617,10 @@ export const introSetPlugin = {
             }
 
             if (action === "reset") {
-                removePhoto(jid);
+                await removePhoto(jid);
 
                 const fresh = defaultProfile();
-                updateProfile(jid, fresh);
+                await updateProfile(jid, fresh);
 
                 return sock.sendMessage(
                     chat,
@@ -590,7 +638,7 @@ export const introSetPlugin = {
                     );
 
                     profile.photo = saved;
-                    updateProfile(jid, profile);
+                    await updateProfile(jid, profile);
 
                     return sock.sendMessage(
                         chat,
@@ -600,9 +648,9 @@ export const introSetPlugin = {
                 }
 
                 if (value.toLowerCase() === "remove") {
-                    removePhoto(jid);
+                    await removePhoto(jid);
                     profile.photo = "";
-                    updateProfile(jid, profile);
+                    await updateProfile(jid, profile);
 
                     return sock.sendMessage(
                         chat,
@@ -614,13 +662,13 @@ export const introSetPlugin = {
                 const { buffer, extension } =
                     await downloadImageUrl(value);
 
-                profile.photo = savePhoto(
+                profile.photo = await savePhoto(
                     jid,
                     buffer,
                     extension
                 );
 
-                updateProfile(jid, profile);
+                await updateProfile(jid, profile);
 
                 return sock.sendMessage(
                     chat,
@@ -644,16 +692,16 @@ export const introSetPlugin = {
 
                 if (!fields.includes(field)) {
                     throw new Error(
-                        "Use `.introset clear name` or another valid field."
+                        "Use \`.introset clear name\` or another valid field."
                     );
                 }
 
                 profile[field] = "";
-                updateProfile(jid, profile);
+                await updateProfile(jid, profile);
 
                 return sock.sendMessage(
                     chat,
-                    { text: `${field} cleared from your intro.` },
+                    { text: \`\${field} cleared from your intro.\` },
                     { quoted: message }
                 );
             }
@@ -661,16 +709,16 @@ export const introSetPlugin = {
             if (fields.includes(action)) {
                 if (!value) {
                     throw new Error(
-                        `Enter a value for ${action}.`
+                        \`Enter a value for \${action}.\`
                     );
                 }
 
                 profile[action] = value;
-                updateProfile(jid, profile);
+                await updateProfile(jid, profile);
 
                 return sock.sendMessage(
                     chat,
-                    { text: `${action} updated successfully.` },
+                    { text: \`\${action} updated successfully.\` },
                     { quoted: message }
                 );
             }
