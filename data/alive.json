@@ -1,0 +1,8 @@
+{
+  "template": "*&botname is alive hello &sender !*\n\n*Ram :* &ram\n*Prefix :* &prefix\n*Mode :* &mode\n*Platform :* &platform\n*Date :* &date\n*Speed :* &speed\n*Runtime :* &runtime\n*Version :* &version\n*Sender :*  &sender\n\n&quote\n\n*By :* &author",
+  "updatedAt": "2026-11-11T09:58:08.876Z",
+  "media": {
+    "type": "video",
+    "file": "alive.mp4"
+  }
+}
