@@ -10,6 +10,7 @@ import { createInterface } from "node:readline/promises";
 import pino from "pino";
 
 import { config } from "./config.js";
+import { createPairingAuthState } from "./utils/pairingAuthState.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
@@ -73,6 +74,10 @@ let SESSION_ID = (
     process.env.SESSION_ID || ""
 ).trim();
 
+const PAIRING_SESSION_ID = (
+    process.env.PAIRING_SESSION_ID || ""
+).trim();
+
 const SESSION_DIRECTORY = "./session";
 const LOGGED_OUT_MARKER = "./data/session-logged-out.json";
 
@@ -97,6 +102,7 @@ let messageScheduler = null;
 let reconnecting = false;
 let starting = false;
 let shuttingDown = false;
+let authSaveQueue = Promise.resolve();
 
 let sessionBackupStarted = false;
 let sessionIdConfirmed = false;
@@ -237,6 +243,11 @@ async function invalidateLoggedOutSession() {
 ========================================================= */
 
 async function prepareSession() {
+    // A website-issued Session ID uses Supabase auth, not the GitHub Gist backup.
+    if (PAIRING_SESSION_ID) {
+        console.log("[SPIDER-MD] Supabase pairing Session ID selected; GitHub restore skipped.");
+        return;
+    }
     if (await fileExists(LOGGED_OUT_MARKER)) {
         console.log(
             "[SPIDER-MD] Previous logout detected. Preparing fresh pairing..."
@@ -870,7 +881,8 @@ function registerConnectionListener(
                 // Generate a Session ID only after fresh pairing.
                 if (
                     !hadRegisteredSession &&
-                    !SESSION_ID
+                    !SESSION_ID &&
+                    !PAIRING_SESSION_ID
                 ) {
                     const hasPendingSessionId =
                         await fileExists(
@@ -1068,23 +1080,29 @@ async function startSpider() {
             isLatest
         );
 
-        // Restore remote authentication if necessary.
-        await prepareSession();
+        // Select one authentication source. Website-issued IDs use Supabase;
+        // the existing SESSION_ID/GitHub and local-folder paths remain unchanged.
+        let state;
+        let saveCreds;
 
-        if (shuttingDown) return;
+        if (PAIRING_SESSION_ID) {
+            console.log("[SPIDER-MD] Loading encrypted WhatsApp authentication from Supabase...");
+            const pairingAuth = await createPairingAuthState();
+            state = pairingAuth.state;
+            saveCreds = pairingAuth.saveCreds;
+        } else {
+            await prepareSession();
+            if (shuttingDown) return;
 
-        const {
-            state,
-            saveCreds
-        } = await useMultiFileAuthState(
-            SESSION_DIRECTORY
-        );
+            const localAuth = await useMultiFileAuthState(SESSION_DIRECTORY);
+            state = localAuth.state;
+            saveCreds = localAuth.saveCreds;
+        }
 
-        const hadRegisteredSession =
-            state.creds.registered;
+        const hadRegisteredSession = state.creds.registered;
 
         sessionIdConfirmed =
-            hadRegisteredSession || Boolean(SESSION_ID);
+            hadRegisteredSession || Boolean(SESSION_ID) || Boolean(PAIRING_SESSION_ID);
 
         await selectPairingMethod(
             hadRegisteredSession
@@ -1107,11 +1125,20 @@ async function startSpider() {
 
         activeSocket = sock;
 
-        // Save updated credentials.
-        sock.ev.on(
-            "creds.update",
-            saveCreds
-        );
+        // Save updated credentials. Supabase writes are serialized to avoid
+        // overlapping credential snapshots; local auth keeps its original path.
+        if (PAIRING_SESSION_ID) {
+            sock.ev.on("creds.update", () => {
+                authSaveQueue = authSaveQueue
+                    .catch(() => {})
+                    .then(() => saveCreds())
+                    .catch(error => {
+                        console.error("[SPIDER-MD] Supabase credential save failed:", error.message);
+                    });
+            });
+        } else {
+            sock.ev.on("creds.update", saveCreds);
+        }
 
         // Start Manage scheduler.
         startManageScheduler(sock);
@@ -1135,6 +1162,10 @@ async function startSpider() {
 
     } catch (error) {
         if (sock) {
+            if (PAIRING_SESSION_ID) {
+                await authSaveQueue.catch(() => {});
+            }
+
             if (messageScheduler) {
                 messageScheduler.close();
                 messageScheduler = null;
@@ -1185,6 +1216,10 @@ async function shutdown(signal) {
 
     if (sock) {
         stopManageScheduler(sock);
+
+        if (PAIRING_SESSION_ID) {
+            await authSaveQueue.catch(() => {});
+        }
 
         try {
             await sock.end();
