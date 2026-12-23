@@ -1,12 +1,15 @@
 services:
-  - type: worker
+  - type: web
     name: spider-md
     runtime: docker
+    plan: free
     repo: https://github.com/blix-xer/SPIDER-MD
     branch: feature/supabase-session-handoff-baileys-7-2-4-final
     region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: production
@@ -20,7 +23,3 @@ services:
         sync: false
       - key: SESSION_ENCRYPTION_KEY
         sync: false
-    disk:
-      name: spider-md-data
-      mountPath: /app/data
-      sizeGB: 1
