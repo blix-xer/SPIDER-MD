@@ -1,8 +1,7 @@
-import fs from "node:fs/promises";
 import path from "node:path";
+import { readRuntimeJson, writeRuntimeJson } from "../utils/runtimeStore.js";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DATA_FILE = path.join(DATA_DIR, "manage.json");
+const DATA_FILE = path.join(process.cwd(), "data", "manage.json");
 const GROUP_SUFFIX = "@g.us";
 const OWNER_NUMBER = "918075298454";
 let schedulerStarted = false;
@@ -12,30 +11,33 @@ let schedulerRunning = false;
 const pendingRoleChanges = new Set();
 
 async function readStore() {
-    try {
-        const parsed = JSON.parse(await fs.readFile(DATA_FILE, "utf8"), (key, value) => {
+    const parsed = await readRuntimeJson(
+        "manage",
+        DATA_FILE,
+        {
+            groups: {},
+            schedules: [],
+            mediaCommands: {},
+            ownerSettings: {}
+        },
+        (key, value) => {
             if (value && value.type === "Buffer" && Array.isArray(value.data)) {
                 return Buffer.from(value.data);
             }
             return value;
-        });
-        return {
-            groups: parsed.groups && typeof parsed.groups === "object" ? parsed.groups : {},
-            schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
-            mediaCommands: parsed.mediaCommands && typeof parsed.mediaCommands === "object" ? parsed.mediaCommands : {},
-            ownerSettings: parsed.ownerSettings && typeof parsed.ownerSettings === "object" ? parsed.ownerSettings : {}
-        };
-    } catch (error) {
-        if (error.code !== "ENOENT") console.error("[SPIDER-MD] Manage data read error:", error);
-        return { groups: {}, schedules: [], mediaCommands: {}, ownerSettings: {} };
-    }
+        }
+    );
+
+    return {
+        groups: parsed.groups && typeof parsed.groups === "object" ? parsed.groups : {},
+        schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
+        mediaCommands: parsed.mediaCommands && typeof parsed.mediaCommands === "object" ? parsed.mediaCommands : {},
+        ownerSettings: parsed.ownerSettings && typeof parsed.ownerSettings === "object" ? parsed.ownerSettings : {}
+    };
 }
 
 async function writeStore(data) {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const temporary = `${DATA_FILE}.tmp`;
-    await fs.writeFile(temporary, JSON.stringify(data, null, 2));
-    await fs.rename(temporary, DATA_FILE);
+    await writeRuntimeJson("manage", DATA_FILE, data);
 }
 
 function groupConfig(store, jid) {
