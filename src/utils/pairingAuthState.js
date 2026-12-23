@@ -9,8 +9,6 @@ import * as cryptoModule from "node:crypto";
 const logger = pino({ level: "silent" });
 const SESSION_CODE_PATTERN = /^Blix-xer:[a-f0-9]{10}$/;
 
-let cachedPairingSession = null;
-
 function getConfiguration() {
     const sessionCode = (process.env.PAIRING_SESSION_ID || "").trim();
     const supabaseUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
@@ -138,13 +136,6 @@ function deserialize(value) {
 }
 
 async function getPairingSession(config) {
-    if (
-        cachedPairingSession &&
-        cachedPairingSession.sessionCode === config.sessionCode
-    ) {
-        return cachedPairingSession.session;
-    }
-
     const sessions = await supabaseRequest(config, "whatsapp_sessions", {
         filters: {
             select: "id,status,session_id_delivered,encrypted_creds",
@@ -174,11 +165,6 @@ async function getPairingSession(config) {
         body: { id: session.id, status: "active" },
         prefer: "resolution=ignore-duplicates,return=minimal"
     });
-
-    cachedPairingSession = {
-        sessionCode: config.sessionCode,
-        session
-    };
 
     return session;
 }
