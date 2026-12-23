@@ -4,6 +4,7 @@ import {
     proto
 } from "@whiskeysockets/baileys";
 import pino from "pino";
+import * as cryptoModule from "node:crypto";
 
 const logger = pino({ level: "silent" });
 const SESSION_CODE_PATTERN = /^Blix-xer:[a-f0-9]{10}$/;
@@ -111,7 +112,7 @@ function decryptText(config, payload, additionalData) {
         throw new Error("Encrypted WhatsApp session has invalid parameters.");
     }
 
-    const decipher = (awaitImportCipher()).createDecipheriv(
+    const decipher = cryptoModule.createDecipheriv(
         "aes-256-gcm",
         config.encryptionKey,
         iv
@@ -125,11 +126,6 @@ function decryptText(config, payload, additionalData) {
     ]).toString("utf8");
 }
 
-function awaitImportCipher() {
-    return cryptoModule;
-}
-
-import * as cryptoModule from "node:crypto";
 
 function serialize(value) {
     return JSON.stringify(value, BufferJSON.replacer);
