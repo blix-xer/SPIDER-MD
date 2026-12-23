@@ -4,6 +4,11 @@ import { downloadMediaMessage } from "@whiskeysockets/baileys";
 
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
+import {
+    uploadTenantAsset,
+    downloadTenantAsset,
+    deleteTenantAsset
+} from "../utils/tenantAssets.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const MENU_IMAGE_PATH = path.join(DATA_DIR, "menu-image");
@@ -157,12 +162,11 @@ async function saveMenuImage(sock, message) {
         throw new Error("Menu image download failed.");
     }
 
-    await fs.mkdir(DATA_DIR, { recursive: true });
+    const mimeType = String(
+        content.imageMessage.mimetype || "image/jpeg"
+    ).toLowerCase().split(";")[0];
 
-    const temporaryPath = `${MENU_IMAGE_PATH}.tmp`;
-
-    await fs.writeFile(temporaryPath, buffer);
-    await fs.rename(temporaryPath, MENU_IMAGE_PATH);
+    await uploadTenantAsset("menu-image", buffer, mimeType);
 
     await sock.sendMessage(
         message.key.remoteJid,
@@ -172,21 +176,19 @@ async function saveMenuImage(sock, message) {
 }
 
 async function getSavedMenuImage() {
+    const asset = await downloadTenantAsset("menu-image");
+    if (asset?.buffer) return asset.buffer;
+
     try {
         return await fs.readFile(MENU_IMAGE_PATH);
-    } catch {
-        return null;
+    } catch (error) {
+        if (error.code === "ENOENT") return null;
+        throw error;
     }
 }
 
 async function removeMenuImage() {
-    try {
-        await fs.unlink(MENU_IMAGE_PATH);
-        return true;
-    } catch (error) {
-        if (error.code === "ENOENT") return false;
-        throw error;
-    }
+    return await deleteTenantAsset("menu-image");
 }
 
 function formatUptime(seconds) {
