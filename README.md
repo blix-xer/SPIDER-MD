@@ -39,7 +39,7 @@ npm start
 
 ## ⚙️ Configuration
 
-Configure optional deployment environment variables in your hosting provider (for example, Render) or local `.env` loader:
+Configure optional deployment environment variables in your hosting provider (for example, Render), or export them in your shell before starting SPIDER-MD:
 
 | Key | Value format | Purpose |
 |---|---|---|
@@ -48,7 +48,7 @@ Configure optional deployment environment variables in your hosting provider (fo
 | `BOT_INFO` | `bot name;owner name;menu image URL` | Customise the menu identity and menu image. |
 | `AUDIO_DATA` | `title;body;image URL` | Set title, artist/body and cover art for audio processed with `.take`. |
 
-See `.env.example` for a copyable template. These environment variables apply to the entire running service/deployment; they are not individual per-chat settings. Leave a key unset to use the existing SPIDER-MD defaults (always-online is off by default).
+See `.env.example` for the value formats. These environment variables apply to the entire running service/deployment; they are not individual per-chat settings. Always-online is off by default. `AUDIO_DATA` must be configured to enable audio tagging through `.take`.
 
 ## 💬 Available Commands
 
