@@ -1,6 +1,6 @@
 {
   "name": "spider-md",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "A modular WhatsApp bot by BLIX-XER",
   "main": "src/index.js",
   "type": "module",
