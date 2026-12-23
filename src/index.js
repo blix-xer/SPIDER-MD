@@ -19,6 +19,7 @@ import { setRuntimeTenantId } from "./utils/runtimeStore.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
+import { handleAfkAuto } from "./plugins/socialTools.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
 import { reviveBuffers } from "./utils/viewOnce.js";
 import { saveContact } from "./utils/contacts.js";
@@ -674,6 +675,11 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
     );
 
     if (!commandHandlerSucceeded) return false;
+
+    if (activeSocket === sock) {
+        void runHandler("AFK", () => handleAfkAuto(sock, rawMessage));
+    }
+
     return activeSocket === sock;
 }
 
