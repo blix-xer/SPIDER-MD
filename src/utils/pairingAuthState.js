@@ -195,6 +195,44 @@ async function getPairingSession(config) {
             });
         }
 
+        const legacyProcessedRows = await supabaseRequest(
+            config,
+            "spider_processed_messages",
+            {
+                filters: {
+                    select: "message_key,processed_at",
+                    order: "processed_at.desc",
+                    limit: "10000"
+                }
+            }
+        );
+
+        const processedBatchSize = 500;
+        const processedRows = Array.isArray(legacyProcessedRows)
+            ? legacyProcessedRows
+            : [];
+
+        for (
+            let offset = 0;
+            offset < processedRows.length;
+            offset += processedBatchSize
+        ) {
+            const batch = processedRows.slice(
+                offset,
+                offset + processedBatchSize
+            );
+
+            await supabaseRequest(config, "spider_bot_processed_messages", {
+                method: "POST",
+                body: batch.map(row => ({
+                    tenant_id: session.id,
+                    message_key: row.message_key,
+                    processed_at: row.processed_at
+                })),
+                prefer: "resolution=ignore-duplicates,return=minimal"
+            });
+        }
+
         await supabaseRequest(config, "spider_bot_tenants", {
             method: "PATCH",
             filters: { id: `eq.${session.id}` },
