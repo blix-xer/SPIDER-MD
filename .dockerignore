@@ -1,0 +1,36 @@
+# Git metadata and dependencies
+.git
+.git/**
+node_modules
+**/node_modules
+
+# Local environment files and logs
+.env
+.env.*
+**/.env
+**/.env.*
+*.log
+
+# WhatsApp session material
+/session
+/session-*
+/session.*
+
+# Runtime-only and backup material
+/backups
+/logs
+/runtime
+*.bak
+*.bak.*
+*.backup
+*.backup.*
+
+# Secrets and generated state (supply secrets through Render)
+data/acrcloud.json
+data/spider-api.json
+data/secrets.json
+data/lrclib.json
+data/acoustid.json
+data/processed-messages.json
+data/processed-messages.json.tmp
+data/temp
