@@ -85,35 +85,6 @@ export async function loadProcessedMessages() {
         const cutoff = new Date(Date.now() - RETENTION_MS).toISOString();
         const tenantId = getRuntimeTenantId();
 
-        // Import messages written by the previous global ledger during the
-        // transition window. The legacy table remains untouched.
-        const legacyRows = await runtimeTableRequest("spider_processed_messages", {
-            filters: {
-                select: "message_key,processed_at",
-                processed_at: `gte.${cutoff}`,
-                order: "processed_at.desc",
-                limit: String(MAX_MESSAGES)
-            }
-        });
-
-        if (Array.isArray(legacyRows) && legacyRows.length) {
-            const batchSize = 500;
-
-            for (let offset = 0; offset < legacyRows.length; offset += batchSize) {
-                const batch = legacyRows.slice(offset, offset + batchSize);
-
-                await runtimeTableRequest("spider_bot_processed_messages", {
-                    method: "POST",
-                    body: batch.map(row => ({
-                        tenant_id: tenantId,
-                        message_key: row.message_key,
-                        processed_at: row.processed_at
-                    })),
-                    prefer: "resolution=ignore-duplicates,return=minimal"
-                });
-            }
-        }
-
         const rows = await runtimeTableRequest("spider_bot_processed_messages", {
             filters: {
                 select: "message_key,processed_at",
