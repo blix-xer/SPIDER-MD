@@ -73,7 +73,7 @@ function run(command, args) {
             if (code !== 0) {
                 reject(new Error(
                     stderr.trim().slice(-1000) ||
-                    \`\${command} exited with code \${code}\`
+                    `${command} exited with code ${code}`
                 ));
                 return;
             }
@@ -150,7 +150,7 @@ async function identifyAudio(mediaMessage, directory) {
         .replace(/\/+$/, "");
 
     const response = await fetch(
-        \`https://\${host}/v1/identify\`,
+        `https://${host}/v1/identify`,
         {
             method: "POST",
             body: form,
@@ -159,7 +159,7 @@ async function identifyAudio(mediaMessage, directory) {
     );
 
     if (!response.ok) {
-        throw new Error(\`ACRCloud returned HTTP \${response.status}.\`);
+        throw new Error(`ACRCloud returned HTTP ${response.status}.`);
     }
 
     const result = await response.json();
@@ -235,15 +235,15 @@ async function searchLyricsSource(query) {
 
     const response = await fetch(url, {
         headers: {
-            "Authorization": \`Bearer \${config.apiKey}\`,
-            "Lrclib-Client": \`\${config.appId}/1.0.0\`,
+            "Authorization": `Bearer ${config.apiKey}`,
+            "Lrclib-Client": `${config.appId}/1.0.0`,
             "Accept": "application/json"
         },
         signal: AbortSignal.timeout(25000)
     });
 
     if (!response.ok) {
-        throw new Error(\`LRCLIB returned HTTP \${response.status}.\`);
+        throw new Error(`LRCLIB returned HTTP ${response.status}.`);
     }
 
     const results = await response.json();
@@ -291,13 +291,13 @@ export const lyrics = {
         if (!input || input.toLowerCase() === "help") {
             return reply(
                 "*LYRICS COMMAND HELP*\n\n" +
-                "\`.lyrics Song Name\`\n" +
+                "`.lyrics Song Name`\n" +
                 "Search for a song\n\n" +
-                "\`.lyrics Song Name Language\`\n" +
+                "`.lyrics Song Name Language`\n" +
                 "Search with a requested language\n\n" +
-                "\`.lyrics YouTube URL\`\n" +
+                "`.lyrics YouTube URL`\n" +
                 "Identify a song from a YouTube video\n\n" +
-                "Reply to an audio message with \`.lyrics\`\n" +
+                "Reply to an audio message with `.lyrics`\n" +
                 "Identify the audio and search for its lyrics source\n\n" +
                 "Complete copyrighted lyrics are not reproduced."
             );
@@ -358,14 +358,14 @@ export const lyrics = {
             const lines = [
                 "*SONG INFORMATION*",
                 "",
-                \`*Title:* \${title || "Unknown"}\`,
-                \`*Artist:* \${artist || "Not available"}\`,
-                \`*Album:* \${album || "Not available"}\`
+                `*Title:* ${title || "Unknown"}`,
+                `*Artist:* ${artist || "Not available"}`,
+                `*Album:* ${album || "Not available"}`
             ];
 
             if (requestedLanguage) {
                 lines.push(
-                    \`*Requested language:* \${requestedLanguage}\`
+                    `*Requested language:* ${requestedLanguage}`
                 );
             } else {
                 lines.push(
@@ -381,7 +381,7 @@ export const lyrics = {
                     const performer = item.artistName || "Unknown artist";
 
                     lines.push(
-                        \`\n• *\${name}* — \${performer}\`
+                        `\n• *${name}* — ${performer}`
                     );
                 }
 
@@ -405,14 +405,14 @@ export const lyrics = {
             await reply(lines.join("\n"));
 
             console.log(
-                \`[SPIDER-MD] Lyrics search: \${title} | \${artist}\`
+                `[SPIDER-MD] Lyrics search: ${title} | ${artist}`
             );
         } catch (error) {
             console.error("[SPIDER-MD] Lyrics error:", error);
 
             await reply(
-                \`❌ *LYRICS SEARCH FAILED*\n\n\` +
-                \`\${error.message || "Unable to search for this song."}\`
+                `❌ *LYRICS SEARCH FAILED*\n\n` +
+                `${error.message || "Unable to search for this song."}`
             );
         } finally {
             if (directory) {
