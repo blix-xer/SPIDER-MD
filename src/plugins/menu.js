@@ -5,6 +5,10 @@ import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
 import {
+    readRuntimeJson,
+    writeRuntimeJson
+} from "../utils/runtimeStore.js";
+import {
     uploadTenantAsset,
     downloadTenantAsset,
     deleteTenantAsset
@@ -12,6 +16,7 @@ import {
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const MENU_IMAGE_PATH = path.join(DATA_DIR, "menu-image");
+const MENU_IMAGE_STATE_PATH = path.join(DATA_DIR, "menu-image-state.json");
 
 const CATEGORY_ORDER = [
     "AI",
@@ -167,6 +172,11 @@ async function saveMenuImage(sock, message) {
     ).toLowerCase().split(";")[0];
 
     await uploadTenantAsset("menu-image", buffer, mimeType);
+    await writeRuntimeJson(
+        "menu-image-state",
+        MENU_IMAGE_STATE_PATH,
+        { disabled: false, updatedAt: new Date().toISOString() }
+    );
 
     await sock.sendMessage(
         message.key.remoteJid,
@@ -176,11 +186,21 @@ async function saveMenuImage(sock, message) {
 }
 
 async function getSavedMenuImage() {
+    const state = await readRuntimeJson(
+        "menu-image-state",
+        MENU_IMAGE_STATE_PATH,
+        { disabled: false }
+    );
+
+    if (state?.disabled === true) return null;
+
     const asset = await downloadTenantAsset("menu-image");
     if (asset?.buffer) return asset.buffer;
 
     try {
-        return await fs.readFile(MENU_IMAGE_PATH);
+        const defaultImage = await fs.readFile(MENU_IMAGE_PATH);
+        await uploadTenantAsset("menu-image", defaultImage, "image/jpeg");
+        return defaultImage;
     } catch (error) {
         if (error.code === "ENOENT") return null;
         throw error;
@@ -188,7 +208,13 @@ async function getSavedMenuImage() {
 }
 
 async function removeMenuImage() {
-    return await deleteTenantAsset("menu-image");
+    await deleteTenantAsset("menu-image");
+    await writeRuntimeJson(
+        "menu-image-state",
+        MENU_IMAGE_STATE_PATH,
+        { disabled: true, updatedAt: new Date().toISOString() }
+    );
+    return true;
 }
 
 function formatUptime(seconds) {
