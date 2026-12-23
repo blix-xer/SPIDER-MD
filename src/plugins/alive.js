@@ -5,6 +5,11 @@ import pino from "pino";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
+import {
+    readRuntimeJson,
+    writeRuntimeJson,
+    deleteRuntimeJson
+} from "../utils/runtimeStore.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "alive.json");
@@ -41,33 +46,11 @@ function isOwner(sock, message) {
 }
 
 async function readData() {
-    try {
-        const raw = await fs.readFile(DATA_FILE, "utf8");
-        const data = JSON.parse(raw);
-
-        if (!data || typeof data !== "object" || Array.isArray(data)) {
-            return {};
-        }
-
-        return data;
-    } catch (error) {
-        if (error.code === "ENOENT") return {};
-        throw error;
-    }
+    return readRuntimeJson("alive", DATA_FILE, {});
 }
 
 async function saveData(data) {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-
-    const temporary = `${DATA_FILE}.tmp`;
-
-    await fs.writeFile(
-        temporary,
-        JSON.stringify(data, null, 2),
-        "utf8"
-    );
-
-    await fs.rename(temporary, DATA_FILE);
+    await writeRuntimeJson("alive", DATA_FILE, data);
 }
 
 function getMessageContent(message) {
@@ -448,7 +431,7 @@ export const alivePlugins = [
         async execute(sock, message) {
             if (!isOwner(sock, message)) return;
 
-            await fs.rm(DATA_FILE, { force: true });
+            await deleteRuntimeJson("alive", DATA_FILE);
             await fs.rm(MEDIA_DIR, {
                 recursive: true,
                 force: true
