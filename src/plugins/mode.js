@@ -1,3 +1,4 @@
+import path from "node:path";
 import { config, updateConfigVariables } from "../config.js";
 import { readRuntimeJson, writeRuntimeJson } from "../utils/runtimeStore.js";
 import { isOwnerMessage } from "../utils/identity.js";
