@@ -50,7 +50,7 @@ function getPendingKey(message) {
 
     if (!jid || !stanzaId) return null;
 
-    return \`\${jid}:\${stanzaId}\`;
+    return `${jid}:${stanzaId}`;
 }
 
 function cleanName(value) {
@@ -98,7 +98,7 @@ function extractYouTubeUrl(input) {
 
         if (!/^[\w-]{11}$/.test(id || "")) return null;
 
-        return \`https://www.youtube.com/watch?v=\${id}\`;
+        return `https://www.youtube.com/watch?v=${id}`;
     } catch {
         return null;
     }
@@ -128,7 +128,7 @@ async function searchYouTube(query) {
             "--flat-playlist",
             "--playlist-end",
             "1",
-            \`ytsearch1:\${query}\`
+            `ytsearch1:${query}`
         ],
         60000
     );
@@ -149,7 +149,7 @@ async function searchYouTube(query) {
         throw new Error("YouTube search returned an invalid video.");
     }
 
-    return \`https://www.youtube.com/watch?v=\${id}\`;
+    return `https://www.youtube.com/watch?v=${id}`;
 }
 
 async function getVideoInfo(url) {
@@ -199,8 +199,8 @@ async function downloadVideo(video, height, directory) {
     const output = path.join(directory, "video.%(ext)s");
 
     const format =
-        \`bestvideo[height<=\${height}]+bestaudio/\` +
-        \`best[height<=\${height}]\`;
+        `bestvideo[height<=${height}]+bestaudio/` +
+        `best[height<=${height}]`;
 
     try {
         await runYtDlp(
@@ -229,7 +229,7 @@ async function downloadVideo(video, height, directory) {
             .slice(-5)
             .join(" ");
 
-        throw new Error(\`Video download failed: \${detail}\`);
+        throw new Error(`Video download failed: ${detail}`);
     }
 
     const files = await fs.readdir(directory);
@@ -272,7 +272,7 @@ async function performDownload(sock, message, item, height) {
 
     try {
         await reply(
-            \`⬇️ Downloading \${item.title} (\${height}p)...\`
+            `⬇️ Downloading ${item.title} (${height}p)...`
         );
 
         directory = await fs.mkdtemp(
@@ -292,21 +292,21 @@ async function performDownload(sock, message, item, height) {
             {
                 video: buffer,
                 mimetype: "video/mp4",
-                fileName: \`\${cleanName(item.title)}.mp4\`,
+                fileName: `${cleanName(item.title)}.mp4`,
                 caption: "*_MADE BY SPIDER-MD_*�"
             },
             { quoted: message }
         );
 
         console.log(
-            \`[SPIDER-MD] YTV completed: \${item.title} | \${height}p | \${downloaded.size} bytes\`
+            `[SPIDER-MD] YTV completed: ${item.title} | ${height}p | ${downloaded.size} bytes`
         );
 
     } catch (error) {
         console.error("[SPIDER-MD] YTV download error:", error);
 
         await reply(
-            \`❌ YTV failed:\n\${error.message || "Unknown error"}\`
+            `❌ YTV failed:\n${error.message || "Unknown error"}`
         );
 
     } finally {
@@ -382,7 +382,7 @@ export const ytv = {
             await sock.sendMessage(
                 message.key.remoteJid,
                 {
-                    text: \`Please reply with a number from 1 to \${item.heights.length}.\`
+                    text: `Please reply with a number from 1 to ${item.heights.length}.`
                 },
                 { quoted: message }
             );
@@ -436,20 +436,20 @@ export const ytv = {
             const video = await getVideoInfo(videoUrl);
 
             const menu = [
-                \`*YOUTUBE VIDEO*\`,
+                `*YOUTUBE VIDEO*`,
                 "",
-                \`*Title:* \${video.title}\`,
-                \`*Duration:* \${video.duration}\`,
+                `*Title:* ${video.title}`,
+                `*Duration:* ${video.duration}`,
                 "",
                 "*AVAILABLE QUALITIES*",
                 "",
                 ...video.heights.map(
                     (height, index) =>
-                        \`\${index + 1}. \${height}p\`
+                        `${index + 1}. ${height}p`
                 ),
                 "",
                 "Reply to this message with a quality number.",
-                \`Selection expires in \${Math.round(PENDING_TIME / 60000)} minutes.\`
+                `Selection expires in ${Math.round(PENDING_TIME / 60000)} minutes.`
             ].join("\n");
 
             const menuMessage = await sock.sendMessage(
@@ -462,7 +462,7 @@ export const ytv = {
                 throw new Error("Could not create the quality selection menu.");
             }
 
-            const key = \`\${jid}:\${menuMessage.key.id}\`;
+            const key = `${jid}:${menuMessage.key.id}`;
 
             pendingSelections.set(key, {
                 video,
@@ -473,14 +473,14 @@ export const ytv = {
             });
 
             console.log(
-                \`[SPIDER-MD] YTV selection created: \${video.title}\`
+                `[SPIDER-MD] YTV selection created: ${video.title}`
             );
 
         } catch (error) {
             console.error("[SPIDER-MD] YTV error:", error);
 
             await sendText(
-                \`❌ YTV failed:\n\${error.message || "Unknown error"}\`
+                `❌ YTV failed:\n${error.message || "Unknown error"}`
             );
         }
     }
