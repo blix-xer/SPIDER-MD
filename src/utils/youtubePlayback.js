@@ -6,11 +6,6 @@
  *
  * No YouTube Data API key is required.
  */
-import { Innertube, Platform, UniversalCache } from "youtubei.js";
-import { getChallenge, BotGuardClient } from "bgutils-js/botguard";
-import { WebPoMinter } from "bgutils-js/webpo";
-import * as bgUtils from "bgutils-js/utils";
-import { JSDOM } from "jsdom";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createWriteStream } from "node:fs";
@@ -25,13 +20,50 @@ const CLIENT_TYPES = ["WEB", "MWEB", "YTMUSIC", "ANDROID"];
 const BOTGUARD_REQUEST_KEY = "O43z0dpjhgX20SCx4KAo";
 const clients = new Map();
 
-Platform.load({
-    ...Platform.shim,
-    eval: async data =>
-        new Function(typeof data === "string" ? data : data.output)()
-});
+let youtubeLibPromise = null;
+let botguardLibPromise = null;
 
-function getClient(clientType) {
+async function getYoutubeLib() {
+    if (!youtubeLibPromise) {
+        youtubeLibPromise = import("youtubei.js").then(yt => {
+            yt.Platform.load({
+                ...yt.Platform.shim,
+                eval: async data =>
+                    new Function(typeof data === "string" ? data : data.output)()
+            });
+            return yt;
+        }).catch(error => {
+            youtubeLibPromise = null;
+            throw error;
+        });
+    }
+
+    return youtubeLibPromise;
+}
+
+async function getBotguardLibs() {
+    if (!botguardLibPromise) {
+        botguardLibPromise = Promise.all([
+            import("bgutils-js/botguard"),
+            import("bgutils-js/webpo"),
+            import("bgutils-js/utils"),
+            import("jsdom")
+        ]).then(([botguard, webpo, utils, jsdom]) => ({
+            botguard,
+            webpo,
+            utils,
+            JSDOM: jsdom.JSDOM
+        })).catch(error => {
+            botguardLibPromise = null;
+            throw error;
+        });
+    }
+
+    return botguardLibPromise;
+}
+
+async function getClient(clientType) {
+    const { Innertube, UniversalCache } = await getYoutubeLib();
     let pending = clients.get(clientType);
 
     if (!pending) {
@@ -56,7 +88,8 @@ function getClient(clientType) {
 let domWindow = null;
 let botguardQueue = Promise.resolve();
 
-function withDom(task) {
+async function withDom(task) {
+    const { JSDOM } = await getBotguardLibs();
     const run = async () => {
         if (!domWindow) {
             domWindow = new JSDOM(
@@ -117,7 +150,8 @@ function withDom(task) {
 }
 
 async function createMinter() {
-    const challenge = await getChallenge({
+    const { botguard, webpo, utils: bgUtils } = await getBotguardLibs();
+    const challenge = await botguard.getChallenge({
         requestKey: BOTGUARD_REQUEST_KEY,
         fetchFunction: (url, init) => fetch(url, init)
     });
@@ -135,7 +169,7 @@ async function createMinter() {
     const snapshot = await withDom(async () => {
         new Function(script)();
 
-        const client = await BotGuardClient.create({
+        const client = await botguard.BotGuardClient.create({
             program: challenge.program,
             globalName: challenge.globalName,
             globalObject: globalThis
@@ -167,7 +201,7 @@ async function createMinter() {
     }
 
     const minter = await withDom(() =>
-        WebPoMinter.create(
+        webpo.WebPoMinter.create(
             {
                 integrityToken,
                 estimatedTtlSecs,
