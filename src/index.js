@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import qrcode from "qrcode-terminal";
 import { createInterface } from "node:readline/promises";
 import pino from "pino";
+import { createServer } from "node:http";
 
 import { config, loadConfigVariables } from "./config.js";
 import { createPairingAuthState } from "./utils/pairingAuthState.js";
@@ -103,6 +104,8 @@ let reconnecting = false;
 let starting = false;
 let shuttingDown = false;
 let authSaveQueue = Promise.resolve();
+let healthServer = null;
+let keepAliveTimer = null;
 
 let sessionBackupStarted = false;
 let sessionIdConfirmed = false;
@@ -152,6 +155,96 @@ function logStartup() {
     console.log(`Platform: ${config.platform}`);
     console.log(`Baileys: ${BAILEYS_VERSION}`);
     console.log("========================================\n");
+}
+
+/* =========================================================
+   RENDER WEB SERVICE HEALTH AND KEEPALIVE
+========================================================= */
+
+async function startHealthServer() {
+    if (!process.env.RENDER && !process.env.PORT) return;
+
+    const port = Number(process.env.PORT || 10000);
+
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new RangeError("Render PORT must be a valid TCP port.");
+    }
+
+    healthServer = createServer((request, response) => {
+        const requestPath = String(request.url || "/").split("?")[0];
+
+        if (
+            request.method !== "GET" ||
+            (requestPath !== "/" && requestPath !== "/health")
+        ) {
+            response.writeHead(404, {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-store"
+            });
+            response.end(JSON.stringify({ status: "not_found" }));
+            return;
+        }
+
+        response.writeHead(200, {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store"
+        });
+        response.end(JSON.stringify({
+            status: "ok",
+            service: "SPIDER-MD"
+        }));
+    });
+
+    await new Promise((resolve, reject) => {
+        const onError = error => {
+            healthServer.off("listening", onListening);
+            reject(error);
+        };
+
+        const onListening = () => {
+            healthServer.off("error", onError);
+            resolve();
+        };
+
+        healthServer.once("error", onError);
+        healthServer.once("listening", onListening);
+        healthServer.listen(port, "0.0.0.0");
+    });
+
+    console.log("[SPIDER-MD] Render health server listening on port", port);
+}
+
+function startRenderKeepAlive() {
+    const externalUrl = (process.env.RENDER_EXTERNAL_URL || "")
+        .trim()
+        .replace(/\/+$/, "");
+
+    if (!externalUrl) return;
+
+    const healthUrl = externalUrl + "/health";
+
+    keepAliveTimer = setInterval(async () => {
+        try {
+            const response = await fetch(healthUrl, {
+                signal: AbortSignal.timeout(10000)
+            });
+
+            if (!response.ok) {
+                console.warn(
+                    "[SPIDER-MD] Render keepalive returned HTTP",
+                    response.status
+                );
+            }
+        } catch (error) {
+            console.warn(
+                "[SPIDER-MD] Render keepalive request failed:",
+                error.message
+            );
+        }
+    }, 5 * 60 * 1000);
+
+    keepAliveTimer.unref?.();
+    console.log("[SPIDER-MD] Render keepalive enabled (5-minute interval).");
 }
 
 /* =========================================================
@@ -1228,6 +1321,16 @@ async function shutdown(signal) {
         `[SPIDER-MD] ${signal} received. Shutting down...`
     );
 
+    if (keepAliveTimer) {
+        clearInterval(keepAliveTimer);
+        keepAliveTimer = null;
+    }
+
+    if (healthServer?.listening) {
+        await new Promise(resolve => healthServer.close(resolve));
+        healthServer = null;
+    }
+
     if (messageScheduler) {
         messageScheduler.close();
         messageScheduler = null;
@@ -1274,6 +1377,9 @@ console.log("\n[SPIDER-MD] Initializing bot...");
 
 void (async () => {
     try {
+        await startHealthServer();
+        startRenderKeepAlive();
+
         await loadConfigVariables();
 
         const remembered = await loadProcessedMessages();
