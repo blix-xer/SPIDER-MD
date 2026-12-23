@@ -185,7 +185,62 @@ async function saveMenuImage(sock, message) {
     );
 }
 
+async function downloadConfiguredMenuImage() {
+    const configuredUrl = config.menuImageUrl;
+
+    if (!configuredUrl) return null;
+
+    let url;
+
+    try {
+        url = new URL(configuredUrl);
+    } catch {
+        console.warn("[SPIDER-MD] BOT_INFO menu image URL is invalid.");
+        return null;
+    }
+
+    if (!["http:", "https:"].includes(url.protocol)) {
+        console.warn("[SPIDER-MD] BOT_INFO menu image must use HTTP or HTTPS.");
+        return null;
+    }
+
+    try {
+        const response = await fetch(url, {
+            signal: AbortSignal.timeout(10000),
+            headers: { accept: "image/*" }
+        });
+
+        if (!response.ok) {
+            throw new Error(`Image server returned HTTP ${response.status}.`);
+        }
+
+        const contentType = String(response.headers.get("content-type") || "")
+            .split(";")[0]
+            .toLowerCase();
+
+        const length = Number(response.headers.get("content-length") || 0);
+
+        if (!contentType.startsWith("image/") || (length && length > 5 * 1024 * 1024)) {
+            throw new Error("Menu image must be an image under 5 MB.");
+        }
+
+        const buffer = Buffer.from(await response.arrayBuffer());
+
+        if (!buffer.length || buffer.length > 5 * 1024 * 1024) {
+            throw new Error("Menu image is empty or exceeds 5 MB.");
+        }
+
+        return buffer;
+    } catch (error) {
+        console.warn("[SPIDER-MD] BOT_INFO menu image unavailable:", error.message);
+        return null;
+    }
+}
+
 async function getSavedMenuImage() {
+    const configuredImage = await downloadConfiguredMenuImage();
+    if (configuredImage) return configuredImage;
+
     const state = await readRuntimeJson(
         "menu-image-state",
         MENU_IMAGE_STATE_PATH,
