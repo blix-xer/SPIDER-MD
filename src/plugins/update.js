@@ -63,6 +63,23 @@ async function getCurrentVersion() {
     }
 }
 
+async function getLatestVersion(branch) {
+    const encodedBranch = encodeURIComponent(branch);
+    const file = await githubRequest(
+        "/repos/" + REPOSITORY + "/contents/package.json?ref=" + encodedBranch
+    );
+
+    if (!file.content || file.encoding !== "base64") {
+        throw new Error("GitHub did not return the latest package version.");
+    }
+
+    const packageJson = JSON.parse(
+        Buffer.from(file.content, "base64").toString("utf8")
+    );
+
+    return String(packageJson.version || "unknown");
+}
+
 async function githubRequest(path) {
     const response = await fetch(GITHUB_API + path, {
         headers: {
@@ -97,7 +114,8 @@ async function getUpdateState() {
         latestSha: String(latest.sha || "").toLowerCase(),
         latestMessage: cleanText(latest.commit?.message || "Latest repository update"),
         runningCommit,
-        version: await getCurrentVersion(),
+        runningVersion: await getCurrentVersion(),
+        latestVersion: await getLatestVersion(branch),
         updateAvailable: Boolean(
             runningCommit &&
             latest.sha &&
@@ -118,7 +136,8 @@ async function sendText(sock, message, text) {
 async function checkForUpdates(sock, message) {
     try {
         const state = await getUpdateState();
-        const versionLabel = "v" + state.version;
+        const runningVersion = "v" + state.runningVersion;
+        const latestVersion = "v" + state.latestVersion;
 
         if (!state.canCompare) {
             await sendText(
@@ -139,7 +158,7 @@ async function checkForUpdates(sock, message) {
                 message,
                 "*『 SPIDER-MD UPDATE 』*\n\n" +
                 "𝘠𝘖𝘜'𝘙𝘌 𝘜𝘗 𝘛𝘖 𝘋𝘈𝘛𝘌\n\n" +
-                versionLabel + " · " + shortSha(state.runningCommit) + "\n" +
+                runningVersion + " · " + shortSha(state.runningCommit) + "\n" +
                 "Branch: " + state.branch
             );
             return;
@@ -149,8 +168,8 @@ async function checkForUpdates(sock, message) {
             sock,
             message,
             "*NEW SPIDER-MD UPDATE AVAILABLE*\n\n" +
-            "_" + versionLabel + " (" + shortSha(state.runningCommit) +
-            ") ➜ " + versionLabel + " (" + shortSha(state.latestSha) + ")_\n\n" +
+            "_" + runningVersion + " (" + shortSha(state.runningCommit) +
+            ") ➜ " + latestVersion + " (" + shortSha(state.latestSha) + ")_\n\n" +
             "● " + state.latestMessage + "\n\n" +
             "_Type *.update now* to deploy the latest version._"
         );
