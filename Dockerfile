@@ -12,6 +12,7 @@ RUN apt-get update \
         ffmpeg \
         gosu \
         libchromaprint-tools \
+        python3 \
     && curl -fsSL \
         "https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp" \
         -o /usr/local/bin/yt-dlp \
