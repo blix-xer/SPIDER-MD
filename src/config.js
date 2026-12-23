@@ -11,11 +11,7 @@ function readVariables() {
         const content = fs.readFileSync(VAR_FILE, "utf8");
         const data = JSON.parse(content);
 
-        if (
-            !data ||
-            typeof data !== "object" ||
-            Array.isArray(data)
-        ) {
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
             return {};
         }
 
@@ -49,15 +45,40 @@ export async function loadConfigVariables() {
 function getSetting(key, fallback, maxLength = 40) {
     const value = variablesCache[key];
 
-    if (
-        typeof value !== "string" ||
-        !value.trim() ||
-        value.length > maxLength
-    ) {
+    if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
         return fallback;
     }
 
     return value.trim();
+}
+
+function getBotInfo() {
+    const raw = String(process.env.BOT_INFO || "").trim();
+    const parts = raw ? raw.split(";").map(value => value.trim()) : [];
+
+    return {
+        botName: parts[0] || "",
+        ownerName: parts[1] || "",
+        menuImageUrl: parts[2] || ""
+    };
+}
+
+function parseSudoNumbers() {
+    return [...new Set(
+        String(process.env.SUDO || "")
+            .split(/[;,\\s]+/)
+            .map(value => value.replace(/\\D/g, ""))
+            .filter(value => /^\\d{8,15}$/.test(value))
+    )];
+}
+
+function parseAudioData() {
+    const parts = String(process.env.AUDIO_DATA || "").split(";");
+    return {
+        title: (parts[0] || "").trim(),
+        body: (parts[1] || "").trim(),
+        imageUrl: (parts[2] || "").trim()
+    };
 }
 
 function detectPlatform() {
@@ -66,10 +87,7 @@ function detectPlatform() {
     if (process.env.HEROKU_APP_NAME) return "HEROKU";
     if (process.env.VERCEL) return "VERCEL";
 
-    if (
-        process.env.TERMUX_VERSION ||
-        process.env.PREFIX?.includes("com.termux")
-    ) {
+    if (process.env.TERMUX_VERSION || process.env.PREFIX?.includes("com.termux")) {
         return "TERMUX";
     }
 
@@ -83,11 +101,28 @@ function detectPlatform() {
 
 export const config = {
     get botName() {
-        return getSetting("botname", "SPIDER-MD");
+        return getBotInfo().botName || getSetting("botname", "SPIDER-MD");
     },
 
     get ownerName() {
-        return getSetting("ownername", "BLIX-XER");
+        return getBotInfo().ownerName || getSetting("ownername", "BLIX-XER");
+    },
+
+    get menuImageUrl() {
+        return getBotInfo().menuImageUrl;
+    },
+
+    get sudoNumbers() {
+        return parseSudoNumbers();
+    },
+
+    get audioData() {
+        return parseAudioData();
+    },
+
+    get alwaysOnline() {
+        const value = String(process.env.ALWAYS_ONLINE || "off").trim().toLowerCase();
+        return ["on", "true", "yes", "1"].includes(value);
     },
 
     ownerNumber: "918075298454",
@@ -95,21 +130,17 @@ export const config = {
     get prefix() {
         const prefix = getSetting("prefix", ".", 5);
 
-        if (
-            !prefix ||
-            /\s/.test(prefix)
-        ) {
-            return ".";
-        }
-
+        if (!prefix || /\\s/.test(prefix)) return ".";
         return prefix;
     },
 
     version: "1.1.1",
+
     get mode() {
         return String(variablesCache.mode || "private").toLowerCase() === "public"
             ? "public"
             : "private";
     },
+
     platform: detectPlatform()
 };
