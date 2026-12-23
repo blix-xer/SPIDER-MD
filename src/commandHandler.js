@@ -1,3 +1,4 @@
+
 import { config } from "./config.js";
 import { isOwnerMessage } from "./utils/identity.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
@@ -100,7 +101,7 @@ const pluginList = [
     welcomePlugin,
     goodbyePlugin,
     mentionPlugin,
-    introPlugin,
+        introPlugin,
     introSetPlugin,
     ...managePlugins,
     antigstatusPlugin,
