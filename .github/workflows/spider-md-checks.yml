@@ -41,6 +41,10 @@ jobs:
           node --check src/utils/pairingAuthState.js
           node --check src/utils/processedMessageStore.js
           node --check src/utils/tenantAssets.js
+          node --check src/config.js
+          node --check src/utils/identity.js
+          node --check src/plugins/sudo.js
+          node --check src/plugins/stickerTools.js
           node --check src/plugins/menu.js
           node --check src/plugins/alive.js
           node --check src/plugins/pluginManager.js
