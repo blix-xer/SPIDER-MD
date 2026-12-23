@@ -1,21 +1,20 @@
-
-# Dependencies
-node_modules/
-
-# WhatsApp session credentials
-session/
-auth_info/
-creds.json/
-
-# Environment variables
-.env
+/node_modules/
+/.env
 .env.*
-
-# Logs
-logs/
 *.log
-npm-debug.log*
 
-# Operating system files
-.DS_Store
-Thumbs.db
+/session/
+/session-*/
+/session.*/
+session/
+session-*/
+session.*
+
+/backups/
+/logs/
+/runtime/
+
+data/acrcloud.json
+data/spider-api.json
+data/secrets.json
+data/lrclib.json
