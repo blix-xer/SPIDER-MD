@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { config } from "../config.js";
+import { config, updateConfigVariables } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -99,6 +99,7 @@ export const ownerPlugins = [
             variables[key] = value;
 
             await saveVariables(variables);
+            updateConfigVariables(variables);
 
             return reply(
                 sock,
@@ -179,6 +180,7 @@ export const ownerPlugins = [
             delete variables[key];
 
             await saveVariables(variables);
+            updateConfigVariables(variables);
 
             return reply(
                 sock,
