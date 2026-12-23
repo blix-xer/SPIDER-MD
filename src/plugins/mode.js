@@ -24,7 +24,7 @@ async function readVariables() {
 async function saveVariables(data) {
     await fs.mkdir(DATA_DIR, { recursive: true });
 
-    const temporary = \`${DATA_FILE}.tmp\`;
+    const temporary = `${DATA_FILE}.tmp`;
 
     await fs.writeFile(
         temporary,
@@ -64,7 +64,7 @@ export const modePlugin = {
                     text:
                         "╭━━━〔 SPIDER-MD MODE 〕━━━\n" +
                         "┃\n" +
-                        \`┃ Current Mode : \${currentMode.toUpperCase()}\n\` +
+                        `┃ Current Mode : ${currentMode.toUpperCase()}\n` +
                         "┃\n" +
                         "┃ .mode private\n" +
                         "┃ .mode public\n" +
@@ -93,8 +93,8 @@ export const modePlugin = {
             jid,
             {
                 text:
-                    \`SPIDER-MD mode changed successfully.\n\n\` +
-                    \`New Mode : \${requestedMode.toUpperCase()}\`
+                    `SPIDER-MD mode changed successfully.\n\n` +
+                    `New Mode : ${requestedMode.toUpperCase()}`
             },
             { quoted: message }
         );
