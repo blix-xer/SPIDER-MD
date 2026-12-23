@@ -1,82 +1,439 @@
-
 import { config } from "./config.js";
+import { isOwnerMessage } from "./utils/identity.js";
+import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { ping } from "./plugins/ping.js";
-import { alive } from "./plugins/alive.js";
+import { menu } from "./plugins/menu.js";
+import { ownerPlugins } from "./plugins/owner.js";
+import { sudoPlugins } from "./plugins/sudo.js";
+import { pluginManagerPlugins } from "./plugins/pluginManager.js";
+import { alivePlugins } from "./plugins/alive.js";
+import { configPlugin } from "./plugins/config.js";
+import { platformPlugin } from "./plugins/platform.js";
+import { modePlugin } from "./plugins/mode.js";
+import { handleReturnCommand } from "./plugins/eval.js";
 
-const plugins = [
+import {
+    uptimePlugin,
+    runtimePlugin
+} from "./plugins/runtime.js";
+
+import { play } from "./plugins/play.js";
+import { insta } from "./plugins/insta.js";
+import { fb } from "./plugins/fb.js";
+import { song } from "./plugins/song.js";
+import { sticker } from "./plugins/sticker.js";
+import {
+    exif,
+    take,
+    photo,
+    gif,
+    circle,
+    crop
+} from "./plugins/stickerTools.js";
+import { ytv } from "./plugins/ytv.js";
+import { mp3 } from "./plugins/mp3.js";
+import { enhance } from "./plugins/enhance.js";
+import { pinterest } from "./plugins/pinterest.js";
+import { spotify } from "./plugins/spotify.js";
+import { find } from "./plugins/find.js";
+import { vv } from "./plugins/vv.js";
+import { whatsappPlugins } from "./plugins/whatsapp.js";
+import { groupPlugins } from "./plugins/group.js";
+import { groupExtraPlugins } from "./plugins/groupExtras.js";
+import { managePlugins, getMediaCommand } from "./plugins/manage.js";
+import { antigstatusPlugin } from "./plugins/antigstatus.js";
+
+import {
+    welcomePlugin,
+    goodbyePlugin
+} from "./plugins/GREETINGS/greetings.js";
+
+import {
+    mentionPlugin,
+    handleMentionAuto
+} from "./plugins/mention.js";
+
+import { introPlugin, introSetPlugin } from "./plugins/intro.js";
+import { urlPlugin } from "./plugins/url.js";
+import { fancy } from "./plugins/fancy.js";
+import { trim } from "./plugins/trim.js";
+import { tts } from "./plugins/tts.js";
+import { lyrics } from "./plugins/lyrics.js";
+
+const pluginList = [
     ping,
-    alive
+    menu,
+    ...ownerPlugins,
+    ...sudoPlugins,
+    ...pluginManagerPlugins,
+    ...alivePlugins,
+    configPlugin,
+    platformPlugin,
+    modePlugin,
+    uptimePlugin,
+    runtimePlugin,
+    play,
+    insta,
+    fb,
+    song,
+    trim,
+    tts,
+    sticker,
+    exif,
+    take,
+    photo,
+    gif,
+    circle,
+    crop,
+    ytv,
+    mp3,
+    enhance,
+    pinterest,
+    spotify,
+    find,
+    lyrics,
+    vv,
+    ...whatsappPlugins,
+    ...groupPlugins,
+    ...groupExtraPlugins,
+    welcomePlugin,
+    goodbyePlugin,
+    mentionPlugin,
+    introPlugin,
+    introSetPlugin,
+    ...managePlugins,
+    antigstatusPlugin,
+    urlPlugin,
+    fancy
 ];
 
-function getMessageText(message) {
-    let content = message.message;
+const commandMap = new Map();
 
-    while (content) {
-        const next =
-            content.ephemeralMessage?.message ||
-            content.viewOnceMessage?.message ||
-            content.viewOnceMessageV2?.message;
-
-        if (!next) break;
-        content = next;
+for (const plugin of pluginList) {
+    if (
+        !plugin ||
+        !plugin.name ||
+        typeof plugin.execute !== "function"
+    ) {
+        throw new Error(
+            "[SPIDER-MD] Invalid plugin registration."
+        );
     }
 
-    return (
-        content?.conversation ||
-        content?.extendedTextMessage?.text ||
-        content?.imageMessage?.caption ||
-        content?.videoMessage?.caption ||
-        content?.documentMessage?.caption ||
-        ""
-    );
+    const names = [
+        plugin.name,
+        ...(Array.isArray(plugin.aliases) ? plugin.aliases : [])
+    ];
+
+    for (const name of names) {
+        const command = String(name).trim().toLowerCase();
+
+        if (!command) continue;
+
+        if (commandMap.has(command)) {
+            throw new Error(
+                `[SPIDER-MD] Duplicate command: ${command}`
+            );
+        }
+
+        commandMap.set(command, plugin);
+    }
+}
+
+function getCurrentMode() {
+    return config.mode;
+}
+
+function getMessageText(message) {
+    let content = message?.message;
+
+    if (!content) return "";
+
+    for (let i = 0; i < 10; i++) {
+        const wrapped =
+            content.ephemeralMessage?.message ||
+            content.viewOnceMessage?.message ||
+            content.viewOnceMessageV2?.message ||
+            content.viewOnceMessageV2Extension?.message ||
+            content.documentWithCaptionMessage?.message;
+
+        if (!wrapped) break;
+
+        content = wrapped;
+    }
+
+    const text =
+        content.conversation ||
+        content.extendedTextMessage?.text ||
+        content.imageMessage?.caption ||
+        content.videoMessage?.caption ||
+        content.documentMessage?.caption ||
+        content.buttonsResponseMessage?.selectedButtonId ||
+        content.listResponseMessage?.singleSelectReply?.selectedRowId ||
+        content.templateButtonReplyMessage?.selectedId ||
+        "";
+
+    return typeof text === "string" ? text.trim() : "";
 }
 
 export async function handleMessage(sock, message) {
-    if (!message?.message || message.key?.fromMe) return;
-
-    const text = getMessageText(message).trim();
-
-    if (!text.startsWith(config.prefix)) return;
-
-    const body = text.slice(config.prefix.length).trim();
-    const match = body.match(/^(\S+)(?:\s+([\s\S]*))?$/);
-
-    if (!match) return;
-
-    const command = match[1].toLowerCase();
-    const rawArgs = match[2] || "";
-
-    const plugin = plugins.find(item =>
-        item.name === command ||
-        (item.aliases || []).includes(command)
-    );
-
-    if (!plugin) return;
-
-    const args = rawArgs.trim()
-        ? rawArgs.trim().split(/\s+/)
-        : [];
-
-    if (["setalive", "getalive", "resetalive"].includes(command)) {
-        args.unshift(command);
-    }
+    let activeCommand = "";
 
     try {
-        await plugin.execute(sock, message, args, {
-            plugins,
-            rawArgs,
-            commandName: command
-        });
-    } catch (error) {
-        console.error(`[SPIDER-MD] ${command} error:`, error);
+        if (
+            !message?.message ||
+            !message?.key?.remoteJid
+        ) {
+            return;
+        }
 
-        await sock.sendMessage(
-            message.key.remoteJid,
-            {
-                text: `⚠️ *${command.toUpperCase()} ERROR*\n\n_Unable to complete this command. Check the server logs._`
-            },
-            { quoted: message }
+        const text = getMessageText(message);
+        const prefix = String(config.prefix || ".");
+
+        // Creator-only custom evaluator commands.
+        if (
+            text === ">" ||
+            /^>return(?:\s|$)/i.test(text)
+        ) {
+            await handleReturnCommand(sock, message, text);
+            return;
+        }
+
+        if (
+            message.key.remoteJid.endsWith("@g.us") &&
+            message.key.fromMe !== true
+        ) {
+            void handleMentionAuto(sock, message).catch(error => {
+                console.error(
+                    "[SPIDER-MD] Automatic mention handling failed:",
+                    error
+                );
+            });
+        }
+
+        const mappedMediaCommand = text
+            ? ""
+            : await getMediaCommand(message);
+
+        const effectiveText = text || (
+            mappedMediaCommand
+                ? `${prefix}${mappedMediaCommand}`
+                : ""
         );
+
+        if (!effectiveText) return;
+
+        // YTV numbered quality selection replies.
+        if (text && ytv.hasPendingReply(message)) {
+            const ownerMessage = isOwnerMessage(
+                sock,
+                message,
+                config.ownerNumber
+            );
+
+            const currentMode = await getCurrentMode();
+
+            if (
+                currentMode === "private" &&
+                !ownerMessage
+            ) {
+                console.log(
+                    "[SPIDER-MD] Blocked YTV reply | Mode: PRIVATE"
+                );
+                return;
+            }
+
+            const handled = await ytv.handleReply(
+                sock,
+                message,
+                text
+            );
+
+            if (handled) return;
+        }
+
+        // Spotify numbered selection replies.
+        if (text && spotify.hasPendingReply(message)) {
+            const ownerMessage = isOwnerMessage(
+                sock,
+                message,
+                config.ownerNumber
+            );
+
+            const currentMode = await getCurrentMode();
+
+            if (
+                currentMode === "private" &&
+                !ownerMessage
+            ) {
+                console.log(
+                    "[SPIDER-MD] Blocked Spotify reply | Mode: PRIVATE"
+                );
+
+                return;
+            }
+
+            const handled = await spotify.handleReply(
+                sock,
+                message,
+                text
+            );
+
+            if (handled) return;
+        }
+
+        // Find numbered selection replies.
+        if (text && find.hasPendingReply(message)) {
+            const ownerMessage = isOwnerMessage(
+                sock,
+                message,
+                config.ownerNumber
+            );
+
+            const currentMode = await getCurrentMode();
+
+            if (
+                currentMode === "private" &&
+                !ownerMessage
+            ) {
+                console.log(
+                    "[SPIDER-MD] Blocked Find reply | Mode: PRIVATE"
+                );
+                return;
+            }
+
+            const handled = await find.handleReply(
+                sock,
+                message,
+                text
+            );
+
+            if (handled) return;
+        }
+
+        // Support mode|public|command and mode|private|command
+        // while preserving the existing configured-prefix commands.
+        let commandText = effectiveText;
+
+        const modeEnvelope = effectiveText.match(
+            /^mode\|(public|private)\|(.+)$/i
+        );
+
+        if (modeEnvelope) {
+            const enclosedCommand = modeEnvelope[2].trim();
+
+            if (!enclosedCommand) return;
+
+            commandText = `${prefix}${enclosedCommand}`;
+        }
+
+        if (!commandText.startsWith(prefix)) return;
+
+        const rawArgs = commandText.slice(prefix.length).trim();
+
+        if (!rawArgs) return;
+
+        const parts = rawArgs.split(/\s+/);
+        const command = parts.shift().toLowerCase();
+        activeCommand = command;
+        const args = parts;
+
+        const plugin = commandMap.get(command);
+
+        if (!plugin) return;
+
+        const fromMe = message.key.fromMe === true;
+
+        const ownerMessage = isOwnerMessage(
+            sock,
+            message,
+            config.ownerNumber
+        );
+
+        const currentMode = await getCurrentMode();
+
+        // Explicit owner-only plugin protection.
+        // This applies in BOTH public and private modes.
+        if (plugin.ownerOnly === true && !ownerMessage) {
+            console.log(
+                `[SPIDER-MD] Blocked owner-only command: ${command}`
+            );
+
+            return;
+        }
+
+        if (
+            currentMode === "private" &&
+            !ownerMessage
+        ) {
+            console.log(
+                `[SPIDER-MD] Blocked: ${command} | Mode: PRIVATE`
+            );
+
+            return;
+        }
+
+        console.log(
+            `[SPIDER-MD] Command: ${command} | ` +
+            `Mode: ${currentMode.toUpperCase()} | ` +
+            `Owner: ${ownerMessage} | ` +
+            `FromMe: ${fromMe}`
+        );
+
+        await plugin.execute(
+            sock,
+            message,
+            args,
+            {
+                plugins: pluginList,
+                rawArgs,
+                fromMe,
+                ownerMessage,
+                currentMode,
+                command
+            }
+        );
+
+    } catch (error) {
+        void Promise.resolve()
+            .then(() => reportRecoveryResult({
+                sock,
+                component: activeCommand ? "COMMAND" : "SYSTEM",
+                command: activeCommand,
+                error,
+                recoveryAction: "No safe automatic command retry is configured.",
+                verified: false
+            }))
+            .catch(reportError => {
+                console.error(
+                    "[SPIDER-MD] Auto recovery reporting failed:",
+                    reportError
+                );
+            });
+
+        console.error(
+            "[SPIDER-MD] Handler error:",
+            error
+        );
+
+        void Promise.resolve()
+            .then(() => sock.sendMessage(
+                message.key.remoteJid,
+                {
+                    text: "An error occurred while executing this command."
+                },
+                {
+                    quoted: message
+                }
+            ))
+            .catch(sendError => {
+                console.error(
+                    "[SPIDER-MD] Error sending reply:",
+                    sendError
+                );
+            });
+
+        throw error;
     }
 }
