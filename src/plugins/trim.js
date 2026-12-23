@@ -121,6 +121,10 @@ async function downloadMedia(sock, target) {
         throw new Error("Unable to download media.");
     }
 
+    if (buffer.length > 64 * 1024 * 1024) {
+        throw new Error("Media exceeds the 64 MB limit.");
+    }
+
     return buffer;
 }
 
