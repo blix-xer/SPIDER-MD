@@ -1059,6 +1059,17 @@ async function requestNumberPairing(sock, state) {
 ========================================================= */
 
 async function startSpider() {
+    // SPIDER-MD is deployed in website-session-only mode. Never fall back to
+    // local auth, GitHub Gist restore, QR pairing, or phone-number pairing.
+    if (!PAIRING_SESSION_ID) {
+        console.error(
+            "[SPIDER-MD] Startup blocked: PAIRING_SESSION_ID is required. Connect a session through the pairing website and set its delivered Session ID."
+        );
+        shuttingDown = true;
+        process.exitCode = 1;
+        return;
+    }
+
     if (shuttingDown || activeSocket || starting) {
         return;
     }
