@@ -1,20 +1,103 @@
-
 import os from "node:os";
+import fs from "node:fs";
+import path from "node:path";
+
+const DATA_DIR = path.join(process.cwd(), "data");
+const VAR_FILE = path.join(DATA_DIR, "variables.json");
+
+function readVariables() {
+    try {
+        const content = fs.readFileSync(VAR_FILE, "utf8");
+        const data = JSON.parse(content);
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            return {};
+        }
+
+        return data;
+    } catch {
+        return {};
+    }
+}
+
+let variablesCache = readVariables();
+
+export function updateConfigVariables(data) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new TypeError("Invalid configuration variables.");
+    }
+
+    variablesCache = { ...data };
+}
+
+function getSetting(key, fallback, maxLength = 40) {
+    const value = variablesCache[key];
+
+    if (
+        typeof value !== "string" ||
+        !value.trim() ||
+        value.length > maxLength
+    ) {
+        return fallback;
+    }
+
+    return value.trim();
+}
 
 function detectPlatform() {
-    if (process.env.RENDER) return "Render";
-    if (process.env.RAILWAY_ENVIRONMENT) return "Railway";
-    if (process.env.TERMUX_VERSION) return "Termux";
+    if (process.env.RENDER) return "RENDER";
+    if (process.env.RAILWAY_ENVIRONMENT) return "RAILWAY";
+    if (process.env.HEROKU_APP_NAME) return "HEROKU";
+    if (process.env.VERCEL) return "VERCEL";
 
-    return os.platform();
+    if (
+        process.env.TERMUX_VERSION ||
+        process.env.PREFIX?.includes("com.termux")
+    ) {
+        return "TERMUX";
+    }
+
+    if (process.env.ANDROID_ROOT) return "ANDROID";
+    if (process.platform === "win32") return "WINDOWS";
+    if (process.platform === "darwin") return "MACOS";
+    if (process.platform === "linux") return "LINUX";
+
+    return os.platform().toUpperCase();
 }
 
 export const config = {
-    botName: "SPIDER-MD",
-    ownerName: "BLIX-XER",
+    get botName() {
+        return getSetting("botname", "SPIDER-MD");
+    },
+
+    get ownerName() {
+        return getSetting("ownername", "BLIX-XER");
+    },
+
     ownerNumber: "918075298454",
-    prefix: ".",
-    version: "1.0.0",
-    mode: "private",
+
+    get prefix() {
+        const prefix = getSetting("prefix", ".", 5);
+
+        if (
+            !prefix ||
+            /\\s/.test(prefix)
+        ) {
+            return ".";
+        }
+
+        return prefix;
+    },
+
+    version: "1.1.0",
+    get mode() {
+        return String(variablesCache.mode || "private").toLowerCase() === "public"
+            ? "public"
+            : "private";
+    },
     platform: detectPlatform()
 };
