@@ -203,15 +203,8 @@ function formatUptime(seconds) {
     ].filter(Boolean).join(" ");
 }
 
-async function getCurrentMode() {
-    try {
-        const file = path.join(DATA_DIR, "variables.json");
-        const data = JSON.parse(await fs.readFile(file, "utf8"));
-
-        return String(data.mode || config.mode || "private").toUpperCase();
-    } catch {
-        return String(config.mode || "private").toUpperCase();
-    }
+function getCurrentMode() {
+    return config.mode.toUpperCase();
 }
 
 function buildMenu(message, context, mode) {
@@ -331,7 +324,7 @@ function buildMenu(message, context, mode) {
 }
 
 async function sendMenu(sock, message, context) {
-    const mode = await getCurrentMode();
+    const mode = getCurrentMode();
     const caption = buildMenu(message, context, mode);
     const image = await getSavedMenuImage();
 
