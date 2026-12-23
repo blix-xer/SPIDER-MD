@@ -7,6 +7,9 @@ SPIDER-MD is a WhatsApp automation bot built with JavaScript, Node.js, and the B
 
 ## ✨ Features
 
+- 🎵 YouTube playback through YouTube.js InnerTube with BotGuard PoToken support and yt-dlp fallback (no YouTube Data API key required)
+- Music-engine approach informed by [XBOTMD by Aswin Sparky](https://github.com/Aswin-Sparky/XBOTMD)
+
 - 📱 WhatsApp connection using Baileys
 - ⚡ Ping command
 - 🧩 Modular plugin structure
