@@ -109,6 +109,7 @@ let shuttingDown = false;
 let authSaveQueue = Promise.resolve();
 let healthServer = null;
 let keepAliveTimer = null;
+let onlinePresenceTimer = null;
 
 let sessionBackupStarted = false;
 let sessionIdConfirmed = false;
@@ -142,6 +143,33 @@ async function fileExists(file) {
     } catch {
         return false;
     }
+}
+
+function startOnlinePresence(sock) {
+    if (!config.alwaysOnline || onlinePresenceTimer) return;
+
+    const sendOnline = async () => {
+        if (activeSocket !== sock || shuttingDown) return;
+
+        try {
+            await sock.sendPresenceUpdate("available");
+        } catch (error) {
+            console.warn("[SPIDER-MD] Online presence refresh failed:", error.message);
+        }
+    };
+
+    void sendOnline();
+    onlinePresenceTimer = setInterval(() => {
+        void sendOnline();
+    }, 4 * 60 * 1000);
+
+    console.log("[SPIDER-MD] Always-online presence: Enabled");
+}
+
+function stopOnlinePresence() {
+    if (!onlinePresenceTimer) return;
+    clearInterval(onlinePresenceTimer);
+    onlinePresenceTimer = null;
 }
 
 function logStartup() {
@@ -938,6 +966,8 @@ function registerConnectionListener(
 
                 logStartup();
 
+                startOnlinePresence(sock);
+
                 console.log(
                     "[SPIDER-MD] Message listener: Active"
                 );
@@ -1021,6 +1051,7 @@ function registerConnectionListener(
                 );
 
                 activeSocket = null;
+                stopOnlinePresence();
 
                 if (messageScheduler) {
                     messageScheduler.close();
@@ -1242,7 +1273,7 @@ async function startSpider() {
                 level: "error"
             }),
             printQRInTerminal: false,
-            markOnlineOnConnect: false,
+            markOnlineOnConnect: config.alwaysOnline,
             syncFullHistory: false,
             generateHighQualityLinkPreview: false
         });
@@ -1334,6 +1365,8 @@ async function shutdown(signal) {
         clearInterval(keepAliveTimer);
         keepAliveTimer = null;
     }
+
+    stopOnlinePresence();
 
     if (healthServer?.listening) {
         await new Promise(resolve => healthServer.close(resolve));
