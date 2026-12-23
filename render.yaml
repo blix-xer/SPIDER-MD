@@ -14,6 +14,14 @@ services:
         value: qr
       - key: GITHUB_TOKEN
         sync: false
+      - key: PAIRING_SESSION_ID
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SESSION_ENCRYPTION_KEY
+        sync: false
     disk:
       name: spider-md-data
       mountPath: /app/data
