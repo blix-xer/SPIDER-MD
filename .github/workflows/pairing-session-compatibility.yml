@@ -39,11 +39,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find . -type f \
-            \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) \
-            -not -path './node_modules/*' \
-            -not -path './.git/*' \
-            -print0 | xargs -0 -r -n1 node --check
+          find . -type f -name '*.js' -not -path './node_modules/*' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+          find . -type f -name '*.mjs' -not -path './node_modules/*' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+          find . -type f -name '*.cjs' -not -path './node_modules/*' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
 
       - name: Verify installed Baileys version
         run: node --input-type=module -e "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const p = require('./node_modules/@whiskeysockets/baileys/package.json'); if (p.version !== '7.2.4') throw new Error('Expected Baileys 7.2.4, found ' + p.version); console.log('Baileys', p.version)"
