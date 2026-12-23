@@ -1,13 +1,7 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import * as fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-
-const execFileAsync = promisify(execFile);
-
+const API_BASE = (process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com").replace(/\/+$/, "");
 const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
 const PENDING_TIME = 3 * 60 * 1000;
+const API_TIMEOUT = 45000;
 const pendingSelections = new Map();
 
 function getContextInfo(message) {
@@ -104,164 +98,176 @@ function extractYouTubeUrl(input) {
     }
 }
 
-async function runYtDlp(args, timeout = 60000) {
-    return execFileAsync(
-        "yt-dlp",
-        [
-            "--no-warnings",
-            "--no-playlist",
-            "--js-runtimes",
-            "node",
-            ...args
-        ],
-        {
-            timeout,
-            maxBuffer: 16 * 1024 * 1024
+async function fetchJsonWithRetry(url, attempts = 3) {
+    let lastError;
+
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+        try {
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "User-Agent": "Mozilla/5.0"
+                },
+                signal: controller.signal
+            });
+
+            const body = await response.text();
+
+            if (!response.ok) {
+                throw new Error(`KIRAXMD API returned HTTP ${response.status}.`);
+            }
+
+            let data;
+
+            try {
+                data = JSON.parse(body);
+            } catch {
+                throw new Error("KIRAXMD API returned invalid JSON.");
+            }
+
+            if (data?.status !== true) {
+                throw new Error(data?.message || data?.error || "KIRAXMD API request failed.");
+            }
+
+            return data;
+        } catch (error) {
+            lastError = error;
+
+            if (attempt < attempts) {
+                await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+            }
+        } finally {
+            clearTimeout(timer);
         }
-    );
+    }
+
+    throw new Error(lastError?.name === "AbortError"
+        ? "KIRAXMD API request timed out."
+        : (lastError?.message || "KIRAXMD API request failed."));
+}
+
+function normalizeSearchResult(video) {
+    if (!video || typeof video !== "object") return null;
+
+    const rawUrl = video.url || video.videoUrl || video.link ||
+        (video.videoId ? `https://www.youtube.com/watch?v=${video.videoId}` : null);
+    const url = extractYouTubeUrl(rawUrl);
+
+    if (!url) return null;
+
+    return {
+        url,
+        title: String(video.title || video.name || "YouTube Video"),
+        duration: String(video.duration || video.timestamp || video.duration_string || "Unknown")
+    };
 }
 
 async function searchYouTube(query) {
-    const { stdout } = await runYtDlp(
-        [
-            "--dump-single-json",
-            "--flat-playlist",
-            "--playlist-end",
-            "1",
-            `ytsearch1:${query}`
-        ],
-        60000
+    const data = await fetchJsonWithRetry(
+        `${API_BASE}/api/yts?q=${encodeURIComponent(query)}`
     );
 
-    const data = JSON.parse(stdout);
-    const video = data.entries?.[0] || data;
+    const results = Array.isArray(data.result) ? data.result : [];
+    const video = results.map(normalizeSearchResult).find(Boolean);
 
     if (!video) {
         throw new Error("No YouTube video found.");
     }
 
-    const id =
-        video.id ||
-        video.videoId ||
-        video.url?.match(/(?:v=|youtu\.be\/)([\w-]{11})/)?.[1];
-
-    if (!/^[\w-]{11}$/.test(id || "")) {
-        throw new Error("YouTube search returned an invalid video.");
-    }
-
-    return `https://www.youtube.com/watch?v=${id}`;
+    return video;
 }
 
-async function getVideoInfo(url) {
-    const { stdout } = await runYtDlp(
-        [
-            "--dump-single-json",
-            url
-        ],
-        90000
-    );
-
-    const info = JSON.parse(stdout);
-
-    if (!info?.id || !Array.isArray(info.formats)) {
-        throw new Error("YouTube did not provide video format information.");
-    }
-
-    const heights = [
-        ...new Set(
-            info.formats
-                .filter(format =>
-                    format.vcodec &&
-                    format.vcodec !== "none" &&
-                    Number.isFinite(Number(format.height))
-                )
-                .map(format => Number(format.height))
-                .filter(height => height > 0 && height <= 1080)
-        )
-    ]
-        .sort((a, b) => b - a)
-        .slice(0, 5);
-
-    if (!heights.length) {
-        throw new Error("No supported video qualities were found.");
-    }
-
+async function getVideoInfo(url, searchResult = null) {
     return {
-        id: info.id,
-        title: info.title || "YouTube Video",
-        duration: info.duration_string || "Unknown",
         url,
-        heights
+        title: searchResult?.title || "YouTube Video",
+        duration: searchResult?.duration || "Unknown",
+        heights: [1080]
     };
 }
 
-async function downloadVideo(video, height, directory) {
-    const output = path.join(directory, "video.%(ext)s");
+async function getVideoDownloadUrl(video, height) {
+    const data = await fetchJsonWithRetry(
+        `${API_BASE}/api/ytv?url=${encodeURIComponent(video.url)}&quality=${encodeURIComponent(height)}`
+    );
 
-    const format =
-        `bestvideo[height<=${height}]+bestaudio/` +
-        `best[height<=${height}]`;
+    const result = data?.result || {};
+    const downloadUrl = result.download || result.stream_url;
+
+    if (typeof downloadUrl !== "string" || !/^https?:\/\//i.test(downloadUrl)) {
+        throw new Error("KIRAXMD API did not return a valid video download URL.");
+    }
+
+    return {
+        url: downloadUrl,
+        title: String(result.title || video.title || "YouTube Video")
+    };
+}
+
+async function downloadVideo(downloadUrl) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 240000);
 
     try {
-        await runYtDlp(
-            [
-                "--format",
-                format,
-                "--merge-output-format",
-                "mp4",
-                "--remux-video",
-                "mp4",
-                "--max-filesize",
-                "64M",
-                "--no-part",
-                "--output",
-                output,
-                video.url
-            ],
-            240000
-        );
+        const response = await fetch(downloadUrl, {
+            headers: { "User-Agent": "Mozilla/5.0" },
+            signal: controller.signal
+        });
+
+        if (!response.ok) {
+            throw new Error(`Video host returned HTTP ${response.status}.`);
+        }
+
+        const declaredSize = Number(response.headers.get("content-length") || 0);
+
+        if (declaredSize > MAX_VIDEO_SIZE) {
+            throw new Error("Video exceeds the 64 MB WhatsApp limit.");
+        }
+
+        if (!response.body) {
+            throw new Error("Video host returned an empty response.");
+        }
+
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            total += value.byteLength;
+
+            if (total > MAX_VIDEO_SIZE) {
+                await reader.cancel();
+                throw new Error("Video exceeds the 64 MB WhatsApp limit.");
+            }
+
+            chunks.push(value);
+        }
+
+        if (!total) {
+            throw new Error("Downloaded video is empty.");
+        }
+
+        const buffer = Buffer.concat(chunks.map(chunk => Buffer.from(chunk)));
+
+        return { buffer, size: total };
     } catch (error) {
-        const detail = String(
-            error.stderr || error.message || "Unknown error"
-        )
-            .trim()
-            .split("\n")
-            .slice(-5)
-            .join(" ");
-
-        throw new Error(`Video download failed: ${detail}`);
+        if (error?.name === "AbortError") {
+            throw new Error("Video download timed out.");
+        }
+        throw error;
+    } finally {
+        clearTimeout(timer);
     }
-
-    const files = await fs.readdir(directory);
-
-    const videoFile = files.find(file =>
-        file.toLowerCase().endsWith(".mp4")
-    );
-
-    if (!videoFile) {
-        throw new Error("yt-dlp did not produce an MP4 video.");
-    }
-
-    const videoPath = path.join(directory, videoFile);
-    const stat = await fs.stat(videoPath);
-
-    if (!stat.size) {
-        throw new Error("Downloaded video is empty.");
-    }
-
-    if (stat.size > MAX_VIDEO_SIZE) {
-        throw new Error("Video exceeds the 64 MB WhatsApp limit.");
-    }
-
-    return {
-        path: videoPath,
-        size: stat.size
-    };
 }
 
 async function performDownload(sock, message, item, height) {
     const jid = message.key.remoteJid;
-    let directory;
 
     const reply = text =>
         sock.sendMessage(
@@ -275,31 +281,22 @@ async function performDownload(sock, message, item, height) {
             `⬇️ Downloading ${item.title} (${height}p)...`
         );
 
-        directory = await fs.mkdtemp(
-            path.join(os.tmpdir(), "spider-ytv-")
-        );
-
-        const downloaded = await downloadVideo(
-            item,
-            height,
-            directory
-        );
-
-        const buffer = await fs.readFile(downloaded.path);
+        const download = await getVideoDownloadUrl(item, height);
+        const downloaded = await downloadVideo(download.url);
 
         await sock.sendMessage(
             jid,
             {
-                video: buffer,
+                video: downloaded.buffer,
                 mimetype: "video/mp4",
-                fileName: `${cleanName(item.title)}.mp4`,
+                fileName: `${cleanName(download.title || item.title)}.mp4`,
                 caption: "*_MADE BY SPIDER-MD_*�"
             },
             { quoted: message }
         );
 
         console.log(
-            `[SPIDER-MD] YTV completed: ${item.title} | ${height}p | ${downloaded.size} bytes`
+            `[SPIDER-MD] YTV completed: ${download.title || item.title} | ${height}p | ${downloaded.size} bytes`
         );
 
     } catch (error) {
@@ -308,14 +305,6 @@ async function performDownload(sock, message, item, height) {
         await reply(
             `❌ YTV failed:\n${error.message || "Unknown error"}`
         );
-
-    } finally {
-        if (directory) {
-            await fs.rm(directory, {
-                recursive: true,
-                force: true
-            }).catch(() => {});
-        }
     }
 }
 
@@ -427,13 +416,10 @@ export const ytv = {
         try {
             status = await sendText("🔎 Searching YouTube...");
 
-            let videoUrl = extractYouTubeUrl(input);
-
-            if (!videoUrl) {
-                videoUrl = await searchYouTube(input);
-            }
-
-            const video = await getVideoInfo(videoUrl);
+            const directUrl = extractYouTubeUrl(input);
+            const searchResult = directUrl ? null : await searchYouTube(input);
+            const videoUrl = directUrl || searchResult.url;
+            const video = await getVideoInfo(videoUrl, searchResult);
 
             const menu = [
                 `*YOUTUBE VIDEO*`,
