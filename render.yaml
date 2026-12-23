@@ -12,8 +12,6 @@ services:
         value: production
       - key: PAIRING_MODE
         value: qr
-      - key: GITHUB_TOKEN
-        sync: false
       - key: PAIRING_SESSION_ID
         sync: false
       - key: SUPABASE_URL
