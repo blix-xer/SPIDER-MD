@@ -136,15 +136,15 @@ function logStartup() {
     console.log("\n========================================");
     console.log("             『 SPIDER-MD 』");
     console.log("========================================");
-    console.log(\`Bot: \${BOT_NAME}\`);
-    console.log(\`Version: \${BOT_VERSION}\`);
-    console.log(\`Owner: \${OWNER_NAME}\`);
-    console.log(\`Owner number: \${OWNER_NUMBER}\`);
-    console.log(\`Developer number: \${DEV_NUMBERS.join(", ")}\`);
-    console.log(\`Prefix: \${config.prefix}\`);
-    console.log(\`Mode: \${config.mode}\`);
-    console.log(\`Platform: \${config.platform}\`);
-    console.log(\`Baileys: \${BAILEYS_VERSION}\`);
+    console.log(`Bot: ${BOT_NAME}`);
+    console.log(`Version: ${BOT_VERSION}`);
+    console.log(`Owner: ${OWNER_NAME}`);
+    console.log(`Owner number: ${OWNER_NUMBER}`);
+    console.log(`Developer number: ${DEV_NUMBERS.join(", ")}`);
+    console.log(`Prefix: ${config.prefix}`);
+    console.log(`Mode: ${config.mode}`);
+    console.log(`Platform: ${config.platform}`);
+    console.log(`Baileys: ${BAILEYS_VERSION}`);
     console.log("========================================\n");
 }
 
@@ -202,7 +202,7 @@ async function invalidateLoggedOutSession() {
 
     if (await fileExists(SESSION_DIRECTORY)) {
         const backupDirectory =
-            \`./session.logged-out-\${Date.now()}\`;
+            `./session.logged-out-${Date.now()}`;
 
         await fs.rename(
             SESSION_DIRECTORY,
@@ -278,7 +278,7 @@ async function prepareSession() {
     );
 
     console.log(
-        \`[SPIDER-MD] Session restored successfully. Files: \${restoredFiles}\`
+        `[SPIDER-MD] Session restored successfully. Files: ${restoredFiles}`
     );
 }
 
@@ -465,7 +465,7 @@ async function selectPairingMethod(hadRegisteredSession) {
     pairingMethodSelected = true;
 
     console.log(
-        \`[SPIDER-MD] Selected \${PAIRING_MODE.toUpperCase()} pairing.\n\`
+        `[SPIDER-MD] Selected ${PAIRING_MODE.toUpperCase()} pairing.\n`
     );
 }
 
@@ -479,7 +479,7 @@ async function runHandler(name, handler) {
         return true;
     } catch (error) {
         console.error(
-            \`[SPIDER-MD] Message handling failed (\${name}):\`,
+            `[SPIDER-MD] Message handling failed (${name}):`,
             error
         );
         return false;
@@ -624,7 +624,7 @@ function registerMessageListener(sock) {
         const type = event.type || "unknown";
 
         console.log(
-            \`[SPIDER-MD] Message event: \${type}, count: \${messages.length}\`
+            `[SPIDER-MD] Message event: ${type}, count: ${messages.length}`
         );
 
         for (const rawMessage of messages) {
@@ -744,7 +744,7 @@ async function startWithRetry(label, initialDelay = 15000) {
         while (!activeSocket && !shuttingDown) {
             if (delay > 0) {
                 console.log(
-                    \`[SPIDER-MD] \${label}: retrying in \${Math.ceil(delay / 1000)} seconds...\`
+                    `[SPIDER-MD] ${label}: retrying in ${Math.ceil(delay / 1000)} seconds...`
                 );
                 await sleep(delay);
             }
@@ -755,7 +755,7 @@ async function startWithRetry(label, initialDelay = 15000) {
                 await startSpider();
             } catch (error) {
                 console.error(
-                    \`[SPIDER-MD] \${label} startup failed:\`,
+                    `[SPIDER-MD] ${label} startup failed:`,
                     error
                 );
             }
@@ -765,7 +765,7 @@ async function startWithRetry(label, initialDelay = 15000) {
             delay = 15000;
 
             console.error(
-                \`[SPIDER-MD] \${label}: no active socket. Retrying in 15 seconds...\`
+                `[SPIDER-MD] ${label}: no active socket. Retrying in 15 seconds...`
             );
         }
     } finally {
@@ -1172,7 +1172,7 @@ async function shutdown(signal) {
     shuttingDown = true;
 
     console.log(
-        \`[SPIDER-MD] \${signal} received. Shutting down...\`
+        `[SPIDER-MD] ${signal} received. Shutting down...`
     );
 
     if (messageScheduler) {
@@ -1220,7 +1220,7 @@ void (async () => {
         const remembered = await loadProcessedMessages();
 
         console.log(
-            \`[SPIDER-MD] Persistent message history loaded: \${remembered}\`
+            `[SPIDER-MD] Persistent message history loaded: ${remembered}`
         );
 
         await startWithRetry("Startup", 0);
