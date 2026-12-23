@@ -42,7 +42,7 @@ async function saveProfiles(data) {
     await introDirsReady;
 
     const temporaryFile =
-        \`\${DATA_FILE}.\${process.pid}.\${Date.now()}.tmp\`;
+        `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
 
     await fs.promises.writeFile(
         temporaryFile,
@@ -258,7 +258,7 @@ async function validateImageUrl(input) {
         throw new Error("That image URL is not allowed.");
     }
 
-    const hostname = url.hostname.replace(/^\\[|\\]$/g, "");
+    const hostname = url.hostname.replace(/^\[|\]$/g, "");
 
     if (net.isIP(hostname)) {
         if (
@@ -303,7 +303,7 @@ async function downloadImageUrl(input) {
     });
 
     if (!response.ok) {
-        throw new Error(\`Image download failed (\${response.status}).\`);
+        throw new Error(`Image download failed (${response.status}).`);
     }
 
     const contentType = String(
@@ -376,7 +376,7 @@ async function saveQuotedImage(sock, message, jid) {
     const quotedKey = getQuotedKey(message);
 
     if (!quotedMessage || !quotedKey) {
-        throw new Error("Reply to an image with \`.introset photo\`.");
+        throw new Error("Reply to an image with `.introset photo`.");
     }
 
     if (!getImageMessage(quotedMessage)) {
@@ -431,12 +431,12 @@ function buildCaption(profile) {
 
         if (!cleanValue) continue;
 
-        const parts = cleanValue.split("\\n");
+        const parts = cleanValue.split("\n");
 
-        lines.push(\`┃  ◈ \${label.padEnd(7)} : \${parts[0]}\`);
+        lines.push(`┃  ◈ ${label.padEnd(7)} : ${parts[0]}`);
 
         for (const part of parts.slice(1)) {
-            lines.push(\`┃      \${part}\`);
+            lines.push(`┃      ${part}`);
         }
     }
 
@@ -445,7 +445,7 @@ function buildCaption(profile) {
     lines.push("");
     lines.push(FISH);
 
-    return lines.join("\\n");
+    return lines.join("\n");
 }
 
 async function sendIntro(sock, message, jid) {
@@ -478,7 +478,7 @@ async function sendIntro(sock, message, jid) {
         if (profile.photo) {
             thumbnailPath = path.join(
                 PHOTO_DIR,
-                \`\${safeFilename(jid)}-preview-\${Date.now()}.jpg\`
+                `${safeFilename(jid)}-preview-${Date.now()}.jpg`
             );
 
             await execFileAsync("ffmpeg", [
@@ -563,7 +563,7 @@ function usageText() {
         ".introset reset",
         "",
         "━━━━━━━━━━━━━━━━━━━━━━━━"
-    ].join("\\n");
+    ].join("\n");
 }
 
 export const introPlugin = {
@@ -588,7 +588,7 @@ export const introSetPlugin = {
             context.rawArgs || args.join(" ")
         ).trim();
 
-        const input = raw.replace(/^introset\\s*/i, "").trim();
+        const input = raw.replace(/^introset\s*/i, "").trim();
 
         if (!input || input.toLowerCase() === "help") {
             return sock.sendMessage(
@@ -692,7 +692,7 @@ export const introSetPlugin = {
 
                 if (!fields.includes(field)) {
                     throw new Error(
-                        "Use \`.introset clear name\` or another valid field."
+                        "Use `.introset clear name` or another valid field."
                     );
                 }
 
@@ -701,7 +701,7 @@ export const introSetPlugin = {
 
                 return sock.sendMessage(
                     chat,
-                    { text: \`\${field} cleared from your intro.\` },
+                    { text: `${field} cleared from your intro.` },
                     { quoted: message }
                 );
             }
@@ -709,7 +709,7 @@ export const introSetPlugin = {
             if (fields.includes(action)) {
                 if (!value) {
                     throw new Error(
-                        \`Enter a value for \${action}.\`
+                        `Enter a value for ${action}.`
                     );
                 }
 
@@ -718,7 +718,7 @@ export const introSetPlugin = {
 
                 return sock.sendMessage(
                     chat,
-                    { text: \`\${action} updated successfully.\` },
+                    { text: `${action} updated successfully.` },
                     { quoted: message }
                 );
             }
