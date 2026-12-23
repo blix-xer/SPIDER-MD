@@ -516,7 +516,14 @@ export const play = {
                     duration: "Unknown"
                 }];
             } else {
-                youtubeResults = await searchYouTube(query);
+                try {
+                    youtubeResults = await searchYouTube(query);
+                } catch (error) {
+                    console.warn(
+                        "[SPIDER-MD] YouTube search unavailable:",
+                        error.message
+                    );
+                }
             }
 
             let libraryResults = [];
@@ -567,7 +574,7 @@ export const play = {
 
             if (!youtubeResults.length) {
                 throw new Error(
-                    "YouTube search returned no results and the private audio library has no matching track."
+                    "YouTube search is currently unavailable or returned no results, and the private audio library has no matching track."
                 );
             }
 
