@@ -166,6 +166,46 @@ async function getPairingSession(config) {
         prefer: "resolution=ignore-duplicates,return=minimal"
     });
 
+    const tenantRows = await supabaseRequest(config, "spider_bot_tenants", {
+        filters: {
+            select: "id,legacy_import_pending",
+            id: `eq.${session.id}`,
+            limit: "1"
+        }
+    });
+
+    if (Array.isArray(tenantRows) && tenantRows[0]?.legacy_import_pending === true) {
+        const legacyRows = await supabaseRequest(config, "spider_runtime_store", {
+            filters: {
+                select: "store_key,store_value"
+            }
+        });
+
+        for (const row of Array.isArray(legacyRows) ? legacyRows : []) {
+            await supabaseRequest(config, "spider_bot_settings", {
+                method: "POST",
+                filters: { on_conflict: "tenant_id,setting_key" },
+                body: {
+                    tenant_id: session.id,
+                    setting_key: "runtime." + row.store_key,
+                    setting_value: row.store_value,
+                    updated_at: new Date().toISOString()
+                },
+                prefer: "resolution=merge-duplicates,return=minimal"
+            });
+        }
+
+        await supabaseRequest(config, "spider_bot_tenants", {
+            method: "PATCH",
+            filters: { id: `eq.${session.id}` },
+            body: {
+                legacy_import_pending: false,
+                updated_at: new Date().toISOString()
+            },
+            prefer: "return=minimal"
+        });
+    }
+
     return session;
 }
 
