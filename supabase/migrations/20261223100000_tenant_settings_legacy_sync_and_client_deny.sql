@@ -1,4 +1,4 @@
--- Mark the original tenant for one final import from the old global runtime store.
+-- Mark the original tenant for one final import from the old global runtime settings and processed-message stores.
 -- New tenants default to legacy_import_pending = false, so they never inherit another bot's settings.
 
 alter table public.spider_bot_tenants
