@@ -10,6 +10,7 @@ RUN apt-get update \
         ca-certificates \
         curl \
         ffmpeg \
+        gosu \
         libchromaprint-tools \
     && curl -fsSL \
         "https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp" \
@@ -25,8 +26,7 @@ COPY --chown=node:node . .
 RUN mkdir -p /app/data \
     && chown -R node:node /app
 
-USER node
-
-# Render Secret Files are copied into the persistent data directory at startup.
-# GITHUB_TOKEN should be provided as an environment variable, not a file.
-CMD ["sh", "-c", "set -eu; mkdir -p /app/data; umask 077; for name in acrcloud.json lrclib.json acoustid.json spider-api.json secrets.json; do if [ -f \"/etc/secrets/$name\" ]; then cp \"/etc/secrets/$name\" \"/app/data/$name\"; fi; done; exec npm start"]
+# Start as root only to prepare the mounted data directory and install secret files.
+# The bot itself runs as the unprivileged "node" user.
+USER root
+CMD ["sh", "-c", "set -eu; mkdir -p /app/data; chown node:node /app/data; for name in acrcloud.json lrclib.json acoustid.json spider-api.json secrets.json; do if [ -f \"/etc/secrets/$name\" ]; then install -m 600 -o node -g node \"/etc/secrets/$name\" \"/app/data/$name\"; fi; done; exec gosu node npm start"]
