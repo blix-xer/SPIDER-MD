@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { reportRecoveryResult } from "../utils/autoRecovery.js";
+import * as youtubePlayback from "../utils/youtubePlayback.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -269,16 +270,31 @@ async function searchYouTube(query) {
     const errors = [];
 
     try {
+        const results = normalizeResults(
+            await youtubePlayback.search(query, 5)
+        );
+
+        if (results.length) {
+            console.log("[SPIDER-MD] YouTube search: Innertube");
+            return results;
+        }
+
+        errors.push("Innertube returned no results.");
+    } catch (error) {
+        errors.push("Innertube: " + error.message);
+    }
+
+    try {
         const results = await searchWithYtDlp(query);
 
         if (results.length) {
-            console.log("[SPIDER-MD] YouTube search: yt-dlp");
+            console.log("[SPIDER-MD] YouTube search: yt-dlp fallback");
             return results;
         }
 
         errors.push("yt-dlp returned no results.");
     } catch (error) {
-        errors.push(`yt-dlp: ${error.message}`);
+        errors.push("yt-dlp: " + error.message);
     }
 
     try {
@@ -291,15 +307,13 @@ async function searchYouTube(query) {
 
         errors.push("YouTube webpage returned no video results.");
     } catch (error) {
-        errors.push(`Webpage: ${error.message}`);
+        errors.push("Webpage: " + error.message);
     }
 
-    throw new Error(
-        `YouTube search failed. ${errors.join(" | ")}`
-    );
+    throw new Error("YouTube search failed. " + errors.join(" | "));
 }
 
-async function downloadAudio(videoUrl) {
+async function downloadAudioWithYtDlp(videoUrl) {
     const tempDir = await mkdtemp(
         join(tmpdir(), "spider-md-play-")
     );
@@ -374,6 +388,29 @@ async function downloadAudio(videoUrl) {
             recursive: true,
             force: true
         }).catch(() => {});
+    }
+}
+
+async function downloadAudio(videoUrl) {
+    let innertubeError;
+
+    try {
+        return await youtubePlayback.downloadAudio(videoUrl);
+    } catch (error) {
+        innertubeError = error;
+        console.warn(
+            "[SPIDER-MD] Innertube audio failed; trying yt-dlp fallback:",
+            error.message
+        );
+    }
+
+    try {
+        return await downloadAudioWithYtDlp(videoUrl);
+    } catch (fallbackError) {
+        throw new Error(
+            "Innertube: " + innertubeError.message +
+            " | yt-dlp fallback: " + fallbackError.message
+        );
     }
 }
 

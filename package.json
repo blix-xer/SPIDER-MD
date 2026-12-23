@@ -14,6 +14,9 @@
     "@whiskeysockets/baileys": "7.2.4",
     "node-webpmux": "^3.2.1",
     "pino": "^9.6.0",
-    "qrcode-terminal": "^0.12.0"
+    "qrcode-terminal": "^0.12.0",
+    "bgutils-js": "4.0.3",
+    "jsdom": "31.0.1",
+    "youtubei.js": "18.3.0"
   }
 }

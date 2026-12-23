@@ -20,7 +20,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev \
+RUN npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
+    && npm ci --omit=dev --no-audit --no-fund \
     && npm cache clean --force
 
 COPY --chown=node:node . .
