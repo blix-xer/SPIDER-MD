@@ -77,7 +77,7 @@ function searchResultText(query, results) {
 async function sendVideoDetails(sock, message, video) {
     const jid = message.key.remoteJid;
     const caption =
-        `_* ${cleanLine(video.title, "YouTube Video", 240)}*_\n\n`.replace("_* ", "_*") +
+        `_*${cleanLine(video.title, "YouTube Video", 240)}*_\n\n` +
         `*Channel:* ${cleanLine(video.channel)}\n` +
         `*Duration:* ${cleanLine(video.duration)}\n` +
         `*Views:* ${formatViews(video.views)}\n` +
