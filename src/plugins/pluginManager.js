@@ -3,6 +3,10 @@ import path from "node:path";
 
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
+import {
+    getRuntimeTenantId,
+    runtimeTableRequest
+} from "../utils/runtimeStore.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const REGISTRY_FILE = path.join(
@@ -10,21 +14,45 @@ const REGISTRY_FILE = path.join(
     "external-plugins.json"
 );
 
-async function readRegistry() {
+async function listPluginRows() {
+    const tenantId = getRuntimeTenantId();
+    const rows = await runtimeTableRequest("spider_bot_plugins", {
+        filters: {
+            select: "plugin_name,enabled,review_status,settings",
+            tenant_id: "eq." + tenantId,
+            order: "plugin_name.asc"
+        }
+    });
+
+    return Array.isArray(rows) ? rows : [];
+}
+
+async function registerPlugin(name) {
+    const tenantId = getRuntimeTenantId();
+
+    await runtimeTableRequest("spider_bot_plugins", {
+        method: "POST",
+        filters: { on_conflict: "tenant_id,plugin_name" },
+        body: {
+            tenant_id: tenantId,
+            plugin_name: name,
+            enabled: false,
+            review_status: "pending",
+            settings: {}
+        },
+        prefer: "resolution=ignore-duplicates,return=minimal"
+    });
+}
+
+async function readLegacyRegistry() {
     await fs.mkdir(DATA_DIR, { recursive: true });
 
     try {
-        const content = await fs.readFile(
-            REGISTRY_FILE,
-            "utf8"
-        );
-
+        const content = await fs.readFile(REGISTRY_FILE, "utf8");
         const data = JSON.parse(content);
 
         if (!Array.isArray(data)) {
-            throw new Error(
-                "External plugin registry must be an array."
-            );
+            throw new Error("Legacy external plugin registry must be an array.");
         }
 
         return data.filter(
@@ -33,26 +61,56 @@ async function readRegistry() {
                 /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(name)
         );
     } catch (error) {
-        if (error.code === "ENOENT") {
-            return [];
-        }
-
+        if (error.code === "ENOENT") return [];
         throw error;
     }
 }
 
-async function saveRegistry(plugins) {
-    await fs.mkdir(DATA_DIR, { recursive: true });
+async function readRegistry() {
+    const rows = await listPluginRows();
 
-    const temporaryFile = `${REGISTRY_FILE}.tmp`;
+    if (rows.length) {
+        return rows.map(row => row.plugin_name);
+    }
 
-    await fs.writeFile(
-        temporaryFile,
-        JSON.stringify(plugins, null, 2),
-        "utf8"
-    );
+    const legacyNames = await readLegacyRegistry();
 
-    await fs.rename(temporaryFile, REGISTRY_FILE);
+    for (const name of legacyNames) {
+        await registerPlugin(name);
+    }
+
+    return legacyNames;
+}
+
+async function getPlugin(name) {
+    const tenantId = getRuntimeTenantId();
+    const rows = await runtimeTableRequest("spider_bot_plugins", {
+        filters: {
+            select: "plugin_name,enabled,review_status,settings",
+            tenant_id: "eq." + tenantId,
+            plugin_name: "eq." + name,
+            limit: "1"
+        }
+    });
+
+    return Array.isArray(rows) ? rows[0] || null : null;
+}
+
+async function savePluginSettings(name, settings) {
+    const tenantId = getRuntimeTenantId();
+
+    await runtimeTableRequest("spider_bot_plugins", {
+        method: "PATCH",
+        filters: {
+            tenant_id: "eq." + tenantId,
+            plugin_name: "eq." + name
+        },
+        body: {
+            settings,
+            updated_at: new Date().toISOString()
+        },
+        prefer: "return=minimal"
+    });
 }
 
 function isOwner(sock, message) {
@@ -126,9 +184,7 @@ export const pluginManagerPlugins = [
                 );
             }
 
-            registered.push(name);
-
-            await saveRegistry(registered);
+            await registerPlugin(name);
 
             return reply(
                 sock,
