@@ -63,6 +63,7 @@ import { fancy } from "./plugins/fancy.js";
 import { trim } from "./plugins/trim.js";
 import { tts } from "./plugins/tts.js";
 import { lyrics } from "./plugins/lyrics.js";
+import { afkPlugin } from "./plugins/afk.js";
 
 const pluginList = [
     ping,
@@ -98,6 +99,7 @@ const pluginList = [
     spotify,
     find,
     lyrics,
+    afkPlugin,
     vv,
     ...whatsappPlugins,
     ...groupPlugins,
