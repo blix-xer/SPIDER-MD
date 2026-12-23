@@ -414,6 +414,56 @@ async function downloadAudio(videoUrl) {
     }
 }
 
+
+async function searchPrivateAudioLibrary(query) {
+    const baseUrl = String(process.env.SPIDER_API_URL || "").replace(/\/+$/, "");
+    const apiKey = process.env.SPIDER_API_KEY;
+
+    if (!baseUrl || !apiKey) {
+        throw new Error("Private audio library is not configured. Set SPIDER_API_URL and SPIDER_API_KEY on the SPIDER-MD service.");
+    }
+
+    const response = await fetch(
+        baseUrl + "/api/audio/search?q=" + encodeURIComponent(query),
+        {
+            headers: { "x-api-key": apiKey },
+            signal: AbortSignal.timeout(20000)
+        }
+    );
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.status !== true) {
+        throw new Error(data.error || "Private audio library search failed (HTTP " + response.status + ").");
+    }
+
+    return Array.isArray(data.tracks) ? data.tracks : [];
+}
+
+async function downloadPrivateAudioTrack(track) {
+    const baseUrl = String(process.env.SPIDER_API_URL || "").replace(/\/+$/, "");
+    const apiKey = process.env.SPIDER_API_KEY;
+
+    const response = await fetch(
+        baseUrl + "/api/audio/" + encodeURIComponent(track.id),
+        {
+            headers: { "x-api-key": apiKey },
+            signal: AbortSignal.timeout(60000)
+        }
+    );
+
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Private audio retrieval failed (HTTP " + response.status + ").");
+    }
+
+    const audioBuffer = Buffer.from(await response.arrayBuffer());
+    if (!audioBuffer.length) {
+        throw new Error("The selected library track is empty.");
+    }
+
+    return audioBuffer;
+}
+
 async function react(sock, message, emoji) {
     try {
         await sock.sendMessage(
@@ -432,7 +482,7 @@ export const play = {
     name: "play",
     aliases: [],
     category: "DOWNLOAD",
-    description: "Search and download a song as audio",
+    description: "Search and send audio from the private library",
 
     async execute(sock, message, args) {
         const jid = message.key.remoteJid;
@@ -455,18 +505,11 @@ export const play = {
         try {
             await react(sock, message, "🔎");
 
-            const directUrl = extractYouTubeUrl(query);
-            const results = directUrl
-                ? [{
-                    title: query,
-                    url: directUrl
-                }]
-                : await searchYouTube(query);
-
+            const results = await searchPrivateAudioLibrary(query);
             const selected = results[0];
 
-            if (!selected?.url) {
-                throw new Error("No playable YouTube result was found.");
+            if (!selected?.id) {
+                throw new Error("No matching track was found in the private audio library. Add an audio file you have permission to share, then try again.");
             }
 
             await react(sock, message, "⬇️");
@@ -474,18 +517,18 @@ export const play = {
             await sock.sendMessage(
                 jid,
                 {
-                    text: `Downloading ${selected.title}`
+                    text: `Sending ${selected.title} — ${selected.artist || "Unknown artist"}`
                 },
                 { quoted: message }
             );
 
-            const audioBuffer = await downloadAudio(selected.url);
+            const audioBuffer = await downloadPrivateAudioTrack(selected);
 
             await sock.sendMessage(
                 jid,
                 {
                     audio: audioBuffer,
-                    mimetype: "audio/mpeg",
+                    mimetype: selected.mime_type || "audio/mpeg",
                     ptt: false
                 },
                 { quoted: message }
@@ -506,7 +549,7 @@ export const play = {
                     component: "COMMAND",
                     command: "play",
                     error,
-                    recoveryAction: "YouTube download recovery not yet configured.",
+                    recoveryAction: "Check SPIDER-API private audio library configuration and track availability.",
                     verified: false
                 });
             } catch (reportError) {
