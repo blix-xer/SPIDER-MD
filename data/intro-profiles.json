@@ -1,0 +1,65 @@
+{
+  "45509590945835@lid": {
+    "name": "BLIX-XER",
+    "place": "KERALA",
+    "gender": "MALE",
+    "age": "26",
+    "phone": "918075297454",
+    "insta": "@ig.royal_ser",
+    "role": "CREATOR OF SPIDER MD WHATSAPP BOT",
+    "photo": "/data/data/com.termux/files/home/SPIDER-MD/data/intro-photos/45509590945835_lid.jpg",
+    "heading": "MY INTRO",
+    "labels": {
+      "name": "Name",
+      "place": "Place",
+      "gender": "Gender",
+      "phone": "Phone",
+      "insta": "INSTA ID",
+      "role": "Role"
+    },
+    "border": "━",
+    "side": "┃",
+    "style": "unicode"
+  },
+  "252587848810525@lid": {
+    "name": "",
+    "place": "",
+    "gender": "",
+    "phone": "",
+    "insta": "",
+    "role": "",
+    "heading": "MY INTRO",
+    "labels": {
+      "name": "Name",
+      "place": "Place",
+      "gender": "Gender",
+      "phone": "Phone",
+      "insta": "INSTA ID",
+      "role": "Role"
+    },
+    "border": "━",
+    "side": "┃",
+    "style": "plain",
+    "photo": "/data/data/com.termux/files/home/SPIDER-MD/data/intro-photos/252587848810525_lid.jpg"
+  },
+  "13160216031330@lid": {
+    "name": "",
+    "place": "",
+    "gender": "",
+    "age": "",
+    "phone": "",
+    "insta": "",
+    "role": "",
+    "photo": ""
+  },
+  "918075298454@s.whatsapp.net": {
+    "name": "BLIX-XER",
+    "place": "KERALA",
+    "gender": "MALE",
+    "age": "26",
+    "phone": "918075298454",
+    "insta": "@ig.royal_ser",
+    "role": "CREATOR OF SPIDER-MD WHATSAPP BOT",
+    "photo": "/data/data/com.termux/files/home/SPIDER-MD/data/intro-photos/918075298454_s_whatsapp_net.jpg"
+  }
+}
