@@ -60,15 +60,29 @@ function withDom(task) {
     const run = async () => {
         if (!domWindow) {
             domWindow = new JSDOM(
-                "<!DOCTYPE html><html><body></body></html>"
+                "<!DOCTYPE html><html><body></body></html>",
+                {
+                    url: "https://www.youtube.com",
+                    referrer: "https://www.youtube.com/"
+                }
             ).window;
         }
 
         const previousWindow = globalThis.window;
         const previousDocument = globalThis.document;
+        const previousLocation = globalThis.location;
+        const previousOrigin = globalThis.origin;
 
         globalThis.window = domWindow;
         globalThis.document = domWindow.document;
+        globalThis.location = domWindow.location;
+        globalThis.origin = domWindow.origin;
+        if (!("navigator" in globalThis)) {
+            Object.defineProperty(globalThis, "navigator", {
+                value: domWindow.navigator,
+                configurable: true
+            });
+        }
 
         try {
             return await task();
@@ -83,6 +97,16 @@ function withDom(task) {
                 delete globalThis.document;
             } else {
                 globalThis.document = previousDocument;
+            }
+            if (previousLocation === undefined) {
+                delete globalThis.location;
+            } else {
+                globalThis.location = previousLocation;
+            }
+            if (previousOrigin === undefined) {
+                delete globalThis.origin;
+            } else {
+                globalThis.origin = previousOrigin;
             }
         }
     };
