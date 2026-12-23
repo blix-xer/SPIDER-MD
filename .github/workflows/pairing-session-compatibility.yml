@@ -39,10 +39,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find . -type f \\
-            \\( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \\) \\
-            -not -path './node_modules/*' \\
-            -not -path './.git/*' \\
+          find . -type f \
+            \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) \
+            -not -path './node_modules/*' \
+            -not -path './.git/*' \
             -print0 | xargs -0 -r -n1 node --check
 
       - name: Verify installed Baileys version
