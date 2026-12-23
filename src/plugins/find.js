@@ -63,24 +63,77 @@ function getMedia(message) {
 
 function run(command, args) {
     return new Promise((resolve, reject) => {
+        const timeoutMs =
+            command === "yt-dlp" ? 240000 :
+            command === "fpcalc" ? 30000 :
+            180000;
+
+        const maxStdout =
+            command === "yt-dlp" ? 64 * 1024 :
+            command === "fpcalc" ? 2 * 1024 * 1024 :
+            1024 * 1024;
+
         const child = spawn(command, args, {
             stdio: ["ignore", "pipe", "pipe"]
         });
 
         let stdout = "";
         let stderr = "";
+        let stdoutBytes = 0;
+        let settled = false;
+
+        const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            child.kill("SIGKILL");
+            reject(new Error(`${command} timed out after ${timeoutMs} ms.`));
+        }, timeoutMs);
+
+        function fail(error) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            child.kill("SIGKILL");
+            reject(error);
+        }
 
         child.stdout.on("data", chunk => {
+            if (settled) return;
+
+            stdoutBytes += chunk.length;
+
+            if (stdoutBytes > maxStdout) {
+                fail(new Error(`${command} produced too much output.`));
+                return;
+            }
+
             stdout += chunk.toString();
         });
 
         child.stderr.on("data", chunk => {
+            if (settled) return;
+
             stderr += chunk.toString();
+
+            if (stderr.length > 12000) {
+                stderr = stderr.slice(-12000);
+            }
         });
 
-        child.on("error", reject);
+        child.on("error", error => {
+            fail(new Error(
+                error.code === "ENOENT"
+                    ? `${command} is not installed.`
+                    : error.message
+            ));
+        });
 
         child.on("close", code => {
+            if (settled) return;
+
+            settled = true;
+            clearTimeout(timer);
+
             if (code !== 0) {
                 reject(new Error(
                     stderr.trim().slice(-1200) ||
