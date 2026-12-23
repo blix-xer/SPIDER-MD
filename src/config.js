@@ -1,6 +1,7 @@
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
+import { readRuntimeJson } from "./utils/runtimeStore.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const VAR_FILE = path.join(DATA_DIR, "variables.json");
@@ -32,6 +33,17 @@ export function updateConfigVariables(data) {
     }
 
     variablesCache = { ...data };
+}
+
+export async function loadConfigVariables() {
+    const data = await readRuntimeJson("variables", VAR_FILE, variablesCache);
+
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new TypeError("Stored configuration variables are invalid.");
+    }
+
+    updateConfigVariables(data);
+    return variablesCache;
 }
 
 function getSetting(key, fallback, maxLength = 40) {
