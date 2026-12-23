@@ -23,7 +23,7 @@ function getSupabaseConfig() {
 function makeHeaders(config, body, prefer) {
     const headers = {
         apikey: config.key,
-        Authorization: \`Bearer \${config.key}\`,
+        Authorization: "Bearer " + config.key,
         Accept: "application/json"
     };
 
@@ -51,7 +51,7 @@ export async function runtimeTableRequest(table, {
         throw new TypeError("Invalid Supabase runtime table name.");
     }
 
-    const url = new URL(\`\${config.url}/rest/v1/\${table}\`);
+    const url = new URL(config.url + "/rest/v1/" + table);
 
     for (const [key, value] of Object.entries(filters)) {
         url.searchParams.set(key, String(value));
@@ -76,8 +76,8 @@ export async function runtimeTableRequest(table, {
     }
 
     if (!response.ok) {
-        const detail = result?.message || result?.hint || \`HTTP \${response.status}\`;
-        throw new Error(\`Supabase runtime storage request failed: \${detail}\`);
+        const detail = result?.message || result?.hint || "HTTP " + response.status;
+        throw new Error("Supabase runtime storage request failed: " + detail);
     }
 
     return result;
@@ -100,7 +100,7 @@ async function readLocalJson(filePath, fallback, reviver) {
 async function writeLocalJson(filePath, value) {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
 
-    const temporaryFile = \`\${filePath}.\${process.pid}.\${Date.now()}.tmp\`;
+    const temporaryFile = filePath + "." + process.pid + "." + Date.now() + ".tmp";
 
     try {
         await fs.writeFile(temporaryFile, JSON.stringify(value, null, 2), "utf8");
@@ -123,7 +123,7 @@ export async function readRuntimeJson(storeKey, filePath, fallback = {}, reviver
         const rows = await runtimeTableRequest("spider_runtime_store", {
             filters: {
                 select: "store_value",
-                store_key: \`eq.\${storeKey}\`,
+                store_key: "eq." + storeKey,
                 limit: "1"
             }
         });
@@ -168,7 +168,7 @@ export async function deleteRuntimeJson(storeKey, filePath) {
     if (config) {
         await runtimeTableRequest("spider_runtime_store", {
             method: "DELETE",
-            filters: { store_key: \`eq.\${storeKey}\` }
+            filters: { store_key: "eq." + storeKey }
         });
 
         await fs.unlink(filePath).catch(error => {
