@@ -96,7 +96,7 @@ export const play = {
         if (!query) {
             return sock.sendMessage(
                 jid,
-                { text: "Please provide a song name or YouTube link." },
+                { text: "Please provide a song name or reply to a message containing one." },
                 { quoted: message }
             );
         }
@@ -110,7 +110,7 @@ export const play = {
             if (directUrl) {
                 selectedVideo = {
                     url: directUrl,
-                    title: "YouTube Audio"
+                    title: query
                 };
             } else {
                 const results = await searchKiraxYouTube(query);
@@ -123,6 +123,12 @@ export const play = {
             }
 
             await react(sock, message, "⬇️");
+
+            await sock.sendMessage(
+                jid,
+                { text: `Downloading ${selectedVideo.title || query}` },
+                { quoted: message }
+            );
 
             const downloaded = await downloadYouTubeAudio(selectedVideo.url);
             if (!downloaded?.audio?.length) {
