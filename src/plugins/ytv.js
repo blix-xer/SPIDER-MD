@@ -1,223 +1,487 @@
-import { SPIDER_API_URL, SPIDER_API_KEY } from "../spiderApiConfig.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 
-export const ytv = {
-  name: "ytv",
-  aliases: ["ytvideo"],
-  category: "DOWNLOAD",
+const execFileAsync = promisify(execFile);
 
-  async execute(sock, message, args) {
-    const jid = message.key.remoteJid;
-    const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
+const PENDING_TIME = 3 * 60 * 1000;
+const pendingSelections = new Map();
 
+function getContextInfo(message) {
+    let content = message?.message;
 
+    if (!content) return null;
 
-    const sendText = async (text) =>
-      sock.sendMessage(jid, { text }, { quoted: message });
+    for (let i = 0; i < 10; i++) {
+        const wrapped =
+            content.ephemeralMessage?.message ||
+            content.viewOnceMessage?.message ||
+            content.viewOnceMessageV2?.message ||
+            content.viewOnceMessageV2Extension?.message ||
+            content.documentWithCaptionMessage?.message;
 
-    const extractYouTubeUrl = (input) => {
-      const match = input.match(
-        /https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/[^\s]+/i
-      );
+        if (!wrapped) break;
+        content = wrapped;
+    }
 
-      if (!match) return null;
+    return (
+        content.extendedTextMessage?.contextInfo ||
+        content.imageMessage?.contextInfo ||
+        content.videoMessage?.contextInfo ||
+        content.documentMessage?.contextInfo ||
+        null
+    );
+}
 
-      try {
-        const parsed = new URL(match[0]);
-        let videoId = null;
+function getSender(message) {
+    return (
+        message?.key?.participant ||
+        message?.key?.remoteJid ||
+        ""
+    );
+}
 
-        if (parsed.hostname.includes("youtu.be")) {
-          videoId = parsed.pathname.split("/").filter(Boolean)[0];
+function getPendingKey(message) {
+    const jid = message?.key?.remoteJid;
+    const stanzaId = getContextInfo(message)?.stanzaId;
+
+    if (!jid || !stanzaId) return null;
+
+    return \`\${jid}:\${stanzaId}\`;
+}
+
+function cleanName(value) {
+    return String(value || "SPIDER-MD")
+        .replace(/[^\w\s.-]/g, "")
+        .trim()
+        .slice(0, 90) || "SPIDER-MD";
+}
+
+function extractYouTubeUrl(input) {
+    const match = String(input || "").match(
+        /https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/[^\s]+/i
+    );
+
+    if (!match) return null;
+
+    try {
+        const url = new URL(match[0]);
+        const host = url.hostname.toLowerCase();
+
+        if (
+            ![
+                "youtube.com",
+                "www.youtube.com",
+                "m.youtube.com",
+                "music.youtube.com",
+                "youtu.be",
+                "www.youtu.be"
+            ].includes(host)
+        ) {
+            return null;
+        }
+
+        let id = null;
+
+        if (host.endsWith("youtu.be")) {
+            id = url.pathname.split("/").filter(Boolean)[0];
+        } else if (url.pathname === "/watch") {
+            id = url.searchParams.get("v");
         } else {
-          videoId =
-            parsed.searchParams.get("v") ||
-            parsed.pathname.match(
-              /\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/
+            id = url.pathname.match(
+                /^\/(?:shorts|live|embed|v)\/([\w-]{11})/
             )?.[1];
         }
 
-        if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-          return null;
-        }
+        if (!/^[\w-]{11}$/.test(id || "")) return null;
 
-        return `https://www.youtube.com/watch?v=${videoId}`;
-      } catch {
+        return \`https://www.youtube.com/watch?v=\${id}\`;
+    } catch {
         return null;
-      }
-    };
+    }
+}
 
-    const searchYouTube = async (query) => {
-      const searchUrl =
-        "https://www.youtube.com/results?search_query=" +
-        encodeURIComponent(query);
-
-      const response = await fetch(searchUrl, {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
-        },
-        signal: AbortSignal.timeout(30000)
-      });
-
-      if (!response.ok) {
-        throw new Error("YouTube search is temporarily unavailable.");
-      }
-
-      const html = await response.text();
-      const match = html.match(
-        /"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})"/
-      );
-
-      if (!match?.[1]) {
-        throw new Error("No YouTube videos found.");
-      }
-
-      return `https://www.youtube.com/watch?v=${match[1]}`;
-    };
-
-    const getVideoTitle = async (url) => {
-      try {
-        const response = await fetch(
-          "https://www.youtube.com/oembed?url=" +
-            encodeURIComponent(url) +
-            "&format=json",
-          { signal: AbortSignal.timeout(20000) }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          if (data.title) return data.title;
+async function runYtDlp(args, timeout = 60000) {
+    return execFileAsync(
+        "yt-dlp",
+        [
+            "--no-warnings",
+            "--no-playlist",
+            "--js-runtimes",
+            "node",
+            ...args
+        ],
+        {
+            timeout,
+            maxBuffer: 16 * 1024 * 1024
         }
-      } catch {
-        // Use fallback title.
-      }
+    );
+}
 
-      return "YouTube Video";
+async function searchYouTube(query) {
+    const { stdout } = await runYtDlp(
+        [
+            "--dump-single-json",
+            "--flat-playlist",
+            "--playlist-end",
+            "1",
+            \`ytsearch1:\${query}\`
+        ],
+        60000
+    );
+
+    const data = JSON.parse(stdout);
+    const video = data.entries?.[0] || data;
+
+    if (!video) {
+        throw new Error("No YouTube video found.");
+    }
+
+    const id =
+        video.id ||
+        video.videoId ||
+        video.url?.match(/(?:v=|youtu\.be\/)([\w-]{11})/)?.[1];
+
+    if (!/^[\w-]{11}$/.test(id || "")) {
+        throw new Error("YouTube search returned an invalid video.");
+    }
+
+    return \`https://www.youtube.com/watch?v=\${id}\`;
+}
+
+async function getVideoInfo(url) {
+    const { stdout } = await runYtDlp(
+        [
+            "--dump-single-json",
+            url
+        ],
+        90000
+    );
+
+    const info = JSON.parse(stdout);
+
+    if (!info?.id || !Array.isArray(info.formats)) {
+        throw new Error("YouTube did not provide video format information.");
+    }
+
+    const heights = [
+        ...new Set(
+            info.formats
+                .filter(format =>
+                    format.vcodec &&
+                    format.vcodec !== "none" &&
+                    Number.isFinite(Number(format.height))
+                )
+                .map(format => Number(format.height))
+                .filter(height => height > 0 && height <= 1080)
+        )
+    ]
+        .sort((a, b) => b - a)
+        .slice(0, 5);
+
+    if (!heights.length) {
+        throw new Error("No supported video qualities were found.");
+    }
+
+    return {
+        id: info.id,
+        title: info.title || "YouTube Video",
+        duration: info.duration_string || "Unknown",
+        url,
+        heights
     };
+}
 
-    const downloadVideo = async (url) => {
-      if (!SPIDER_API_KEY) {
-        throw new Error(
-          "SPIDER-API key is missing. Set SPIDER_API_KEY or API_KEY before starting SPIDER-MD."
-        );
-      }
+async function downloadVideo(video, height, directory) {
+    const output = path.join(directory, "video.%(ext)s");
 
-      const endpoint =
-        `${SPIDER_API_URL}/api/youtube/video?` +
-        new URLSearchParams({ url });
-
-      const response = await fetch(endpoint, {
-        method: "GET",
-        headers: {
-          "x-api-key": SPIDER_API_KEY,
-          "Accept": "video/mp4"
-        },
-        signal: AbortSignal.timeout(200000)
-      });
-
-      if (!response.ok) {
-        let errorMessage = `SPIDER-API returned HTTP ${response.status}.`;
-
-        try {
-          const result = await response.json();
-          errorMessage = result.error || result.message || errorMessage;
-        } catch {
-          // Keep HTTP error message.
-        }
-
-        if (/sign in to confirm|not a bot|bot verification|did not authorize/i.test(errorMessage)) {
-          throw new Error(
-            "🚫 *YouTube Download Restricted*\n\n" +
-            "YouTube has blocked this automated download with its bot-verification check.\n\n" +
-            "✅ SPIDER-API is online.\n" +
-            "✅ API authentication is working.\n" +
-            "❌ YouTube has not authorized this download.\n\n" +
-            "This is a YouTube restriction, not a SPIDER-MD error. Try an authorized video source or a video file you have permission to use."
-          );
-        }
-
-        throw new Error(errorMessage);
-      }
-
-      const contentType =
-        response.headers.get("content-type") || "";
-
-      if (
-        contentType.includes("application/json") ||
-        contentType.includes("text/html")
-      ) {
-        throw new Error(
-          "SPIDER-API returned an error response instead of a video."
-        );
-      }
-
-      const contentLength = Number(
-        response.headers.get("content-length") || 0
-      );
-
-      if (contentLength > MAX_VIDEO_SIZE) {
-        throw new Error("Video exceeds the 64 MB size limit.");
-      }
-
-      const buffer = Buffer.from(await response.arrayBuffer());
-
-      if (!buffer.length) {
-        throw new Error("Downloaded video is empty.");
-      }
-
-      if (buffer.length > MAX_VIDEO_SIZE) {
-        throw new Error("Video exceeds the 64 MB size limit.");
-      }
-
-      return buffer;
-    };
+    const format =
+        \`bestvideo[height<=\${height}]+bestaudio/\` +
+        \`best[height<=\${height}]\`;
 
     try {
-      const input = String(args || "").trim();
-
-      if (!input) {
-        return sendText(
-          "Give a YouTube video *URL* or *Query*."
+        await runYtDlp(
+            [
+                "--format",
+                format,
+                "--merge-output-format",
+                "mp4",
+                "--remux-video",
+                "mp4",
+                "--max-filesize",
+                "64M",
+                "--no-part",
+                "--output",
+                output,
+                video.url
+            ],
+            240000
         );
-      }
+    } catch (error) {
+        const detail = String(
+            error.stderr || error.message || "Unknown error"
+        )
+            .trim()
+            .split("\n")
+            .slice(-5)
+            .join(" ");
 
-      if (!SPIDER_API_KEY) {
-        return sendText(
-          "SPIDER-API key is missing. Configure SPIDER_API_KEY before starting SPIDER-MD."
+        throw new Error(\`Video download failed: \${detail}\`);
+    }
+
+    const files = await fs.readdir(directory);
+
+    const videoFile = files.find(file =>
+        file.toLowerCase().endsWith(".mp4")
+    );
+
+    if (!videoFile) {
+        throw new Error("yt-dlp did not produce an MP4 video.");
+    }
+
+    const videoPath = path.join(directory, videoFile);
+    const stat = await fs.stat(videoPath);
+
+    if (!stat.size) {
+        throw new Error("Downloaded video is empty.");
+    }
+
+    if (stat.size > MAX_VIDEO_SIZE) {
+        throw new Error("Video exceeds the 64 MB WhatsApp limit.");
+    }
+
+    return {
+        path: videoPath,
+        size: stat.size
+    };
+}
+
+async function performDownload(sock, message, item, height) {
+    const jid = message.key.remoteJid;
+    let directory;
+
+    const reply = text =>
+        sock.sendMessage(
+            jid,
+            { text },
+            { quoted: message }
         );
-      }
 
-      await sendText("🔎 Searching YouTube...");
+    try {
+        await reply(
+            \`⬇️ Downloading \${item.title} (\${height}p)...\`
+        );
 
-      let videoUrl = extractYouTubeUrl(input);
+        directory = await fs.mkdtemp(
+            path.join(os.tmpdir(), "spider-ytv-")
+        );
 
-      if (!videoUrl) {
-        videoUrl = await searchYouTube(input);
-      }
+        const downloaded = await downloadVideo(
+            item,
+            height,
+            directory
+        );
 
-      const title = await getVideoTitle(videoUrl);
+        const buffer = await fs.readFile(downloaded.path);
 
-      await sendText(`_*downloading ${title}*_`);
+        await sock.sendMessage(
+            jid,
+            {
+                video: buffer,
+                mimetype: "video/mp4",
+                fileName: \`\${cleanName(item.title)}.mp4\`,
+                caption: "*_MADE BY SPIDER-MD_*�"
+            },
+            { quoted: message }
+        );
 
-      const videoBuffer = await downloadVideo(videoUrl);
-
-      await sock.sendMessage(
-        jid,
-        {
-          video: videoBuffer,
-          mimetype: "video/mp4",
-          fileName:
-            `${title.replace(/[^\w\s.-]/g, "").trim() || "video"}.mp4`,
-          caption: "*spider-md/blix-xer \u{1F90D}*"
-        },
-        { quoted: message }
-      );
+        console.log(
+            \`[SPIDER-MD] YTV completed: \${item.title} | \${height}p | \${downloaded.size} bytes\`
+        );
 
     } catch (error) {
-      console.error("[SPIDER-MD] YTV error:", error);
+        console.error("[SPIDER-MD] YTV download error:", error);
 
-      await sendText(
-        error.message || "Download failed due to an unknown error."
-      );
+        await reply(
+            \`❌ YTV failed:\n\${error.message || "Unknown error"}\`
+        );
+
+    } finally {
+        if (directory) {
+            await fs.rm(directory, {
+                recursive: true,
+                force: true
+            }).catch(() => {});
+        }
     }
-  }
+}
+
+export const ytv = {
+    name: "ytv",
+    aliases: ["ytvideo"],
+    category: "DOWNLOAD",
+    description: "Download YouTube videos with quality selection",
+
+    hasPendingReply(message) {
+        const key = getPendingKey(message);
+        const item = key ? pendingSelections.get(key) : null;
+
+        if (!item) return false;
+
+        if (Date.now() > item.expires) {
+            pendingSelections.delete(key);
+            return false;
+        }
+
+        return true;
+    },
+
+    async handleReply(sock, message, text) {
+        const context = getContextInfo(message);
+
+        if (!context?.stanzaId || !context?.quotedMessage) {
+            return false;
+        }
+
+        const key = getPendingKey(message);
+        if (!key) return false;
+
+        const item = pendingSelections.get(key);
+        if (!item || item.processing) return false;
+
+        if (getSender(message) !== item.sender) {
+            return false;
+        }
+
+        if (Date.now() > item.expires) {
+            pendingSelections.delete(key);
+
+            await sock.sendMessage(
+                message.key.remoteJid,
+                {
+                    text: "This YTV quality selection has expired. Please search again."
+                },
+                { quoted: message }
+            );
+
+            return true;
+        }
+
+        const choice = String(text || "").trim();
+
+        if (!/^\d+$/.test(choice)) {
+            return false;
+        }
+
+        const index = Number(choice) - 1;
+
+        if (index < 0 || index >= item.heights.length) {
+            await sock.sendMessage(
+                message.key.remoteJid,
+                {
+                    text: \`Please reply with a number from 1 to \${item.heights.length}.\`
+                },
+                { quoted: message }
+            );
+
+            return true;
+        }
+
+        item.processing = true;
+        pendingSelections.delete(key);
+
+        await performDownload(
+            sock,
+            message,
+            item.video,
+            item.heights[index]
+        );
+
+        return true;
+    },
+
+    async execute(sock, message, args) {
+        const jid = message.key.remoteJid;
+        const input = Array.isArray(args)
+            ? args.join(" ").trim()
+            : String(args || "").trim();
+
+        const sendText = text =>
+            sock.sendMessage(
+                jid,
+                { text },
+                { quoted: message }
+            );
+
+        if (!input) {
+            return sendText(
+                "Give a YouTube video URL or search query.\n\nExample:\n.ytv Alan Walker Faded"
+            );
+        }
+
+        let status;
+
+        try {
+            status = await sendText("🔎 Searching YouTube...");
+
+            let videoUrl = extractYouTubeUrl(input);
+
+            if (!videoUrl) {
+                videoUrl = await searchYouTube(input);
+            }
+
+            const video = await getVideoInfo(videoUrl);
+
+            const menu = [
+                \`*YOUTUBE VIDEO*\`,
+                "",
+                \`*Title:* \${video.title}\`,
+                \`*Duration:* \${video.duration}\`,
+                "",
+                "*AVAILABLE QUALITIES*",
+                "",
+                ...video.heights.map(
+                    (height, index) =>
+                        \`\${index + 1}. \${height}p\`
+                ),
+                "",
+                "Reply to this message with a quality number.",
+                \`Selection expires in \${Math.round(PENDING_TIME / 60000)} minutes.\`
+            ].join("\n");
+
+            const menuMessage = await sock.sendMessage(
+                jid,
+                { text: menu },
+                { quoted: message }
+            );
+
+            if (!menuMessage?.key?.id) {
+                throw new Error("Could not create the quality selection menu.");
+            }
+
+            const key = \`\${jid}:\${menuMessage.key.id}\`;
+
+            pendingSelections.set(key, {
+                video,
+                heights: video.heights,
+                sender: getSender(message),
+                expires: Date.now() + PENDING_TIME,
+                processing: false
+            });
+
+            console.log(
+                \`[SPIDER-MD] YTV selection created: \${video.title}\`
+            );
+
+        } catch (error) {
+            console.error("[SPIDER-MD] YTV error:", error);
+
+            await sendText(
+                \`❌ YTV failed:\n\${error.message || "Unknown error"}\`
+            );
+        }
+    }
 };
