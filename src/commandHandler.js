@@ -33,6 +33,7 @@ import {
     crop
 } from "./plugins/stickerTools.js";
 import { ytv } from "./plugins/ytv.js";
+import { yts } from "./plugins/yts.js";
 import { mp3 } from "./plugins/mp3.js";
 import { enhance } from "./plugins/enhance.js";
 import { pinterest } from "./plugins/pinterest.js";
@@ -88,6 +89,7 @@ const pluginList = [
     circle,
     crop,
     ytv,
+    yts,
     mp3,
     enhance,
     pinterest,
@@ -246,6 +248,35 @@ export async function handleMessage(sock, message) {
             }
 
             const handled = await ytv.handleReply(
+                sock,
+                message,
+                text
+            );
+
+            if (handled) return;
+        }
+
+        // YTS numbered search-result replies.
+        if (text && yts.hasPendingReply(message)) {
+            const ownerMessage = isOwnerMessage(
+                sock,
+                message,
+                config.ownerNumber
+            );
+
+            const currentMode = await getCurrentMode();
+
+            if (
+                currentMode === "private" &&
+                !ownerMessage
+            ) {
+                console.log(
+                    "[SPIDER-MD] Blocked YTS reply | Mode: PRIVATE"
+                );
+                return;
+            }
+
+            const handled = await yts.handleReply(
                 sock,
                 message,
                 text
