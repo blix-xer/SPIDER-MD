@@ -39,7 +39,16 @@ npm start
 
 ## ⚙️ Configuration
 
-Edit `src/config.js` to configure your bot settings, including its command prefix.
+Configure optional deployment environment variables in your hosting provider (for example, Render) or local `.env` loader:
+
+| Key | Value format | Purpose |
+|---|---|---|
+| `ALWAYS_ONLINE` | `on` / `off` | Keep WhatsApp presence online while connected. |
+| `SUDO` | `number` (multiple numbers may be comma/semicolon separated) | Give trusted numbers bot-owner-level command access, including in private mode. |
+| `BOT_INFO` | `bot name;owner name;menu image URL` | Customise the menu identity and menu image. |
+| `AUDIO_DATA` | `title;body;image URL` | Set title, artist/body and cover art for audio processed with `.take`. |
+
+See `.env.example` for a copyable template. These environment variables apply to the entire running service/deployment; they are not individual per-chat settings. Leave a key unset to use the existing SPIDER-MD defaults (always-online is off by default).
 
 ## 💬 Available Commands
 
