@@ -92,12 +92,28 @@ export async function loadProcessedMessages() {
             }
         });
 
-        addValidEntries(
-            (Array.isArray(rows) ? rows : []).map(row => ({
-                key: row.message_key,
-                timestamp: Date.parse(row.processed_at)
-            }))
-        );
+        if (Array.isArray(rows) && rows.length > 0) {
+            addValidEntries(
+                rows.map(row => ({
+                    key: row.message_key,
+                    timestamp: Date.parse(row.processed_at)
+                }))
+            );
+        } else {
+            // First deployment can import a local ledger if one is present.
+            await loadFromLocalFile();
+
+            if (entries.size > 0) {
+                await runtimeTableRequest("spider_processed_messages", {
+                    method: "POST",
+                    body: [...entries].map(([messageKey, processedAt]) => ({
+                        message_key: messageKey,
+                        processed_at: new Date(processedAt).toISOString()
+                    })),
+                    prefer: "resolution=merge-duplicates,return=minimal"
+                });
+            }
+        }
 
         await runtimeTableRequest("spider_processed_messages", {
             method: "DELETE",
