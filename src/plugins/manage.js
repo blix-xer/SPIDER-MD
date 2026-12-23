@@ -6,7 +6,9 @@ const DATA_FILE = path.join(DATA_DIR, "manage.json");
 const GROUP_SUFFIX = "@g.us";
 const OWNER_NUMBER = "918075298454";
 let schedulerStarted = false;
+let schedulerTimer = null;
 let schedulerSocket = null;
+let schedulerRunning = false;
 const pendingRoleChanges = new Set();
 
 async function readStore() {
@@ -589,38 +591,108 @@ export async function handleManageMessageUpdate(sock, updates) {
     }
 }
 
+export function stopManageScheduler(sock) {
+    if (schedulerSocket !== sock) return;
+
+    schedulerSocket = null;
+
+    if (schedulerTimer !== null) {
+        clearInterval(schedulerTimer);
+        schedulerTimer = null;
+    }
+
+    schedulerStarted = false;
+}
+
 export function startManageScheduler(sock) {
+    if (!sock) return;
+
     schedulerSocket = sock;
-    if (schedulerStarted) return;
+
+    if (schedulerStarted || schedulerTimer !== null) return;
+
     schedulerStarted = true;
-    setInterval(async () => {
+
+    schedulerTimer = setInterval(async () => {
+        // Prevent overlapping scheduler runs.
+        if (schedulerRunning) return;
+        schedulerRunning = true;
+
         try {
             const activeSock = schedulerSocket;
             if (!activeSock) return;
+
+            const isCurrentSocket = () =>
+                schedulerSocket === activeSock;
+
             const now = Date.now();
             const store = await readStore();
             let changed = false;
+
             for (const item of store.schedules) {
+                if (!isCurrentSocket()) return;
+
                 if (!item.sent && item.timestamp <= now) {
-                    try { await activeSock.sendMessage(item.jid, item.content); item.sent = true; changed = true; }
-                    catch (error) { console.error("[SPIDER-MD] Scheduled message failed:", error.message); }
+                    try {
+                        await activeSock.sendMessage(item.jid, item.content);
+                        if (!isCurrentSocket()) return;
+                        item.sent = true;
+                        changed = true;
+                    } catch (error) {
+                        console.error(
+                            "[SPIDER-MD] Scheduled message failed:",
+                            error.message
+                        );
+                    }
                 }
             }
+
             const parts = indiaParts();
             const dayKey = `${parts.year}-${parts.month}-${parts.day}`;
-            {
-                for (const [jid, cfg] of Object.entries(store.groups)) {
-                    for (const [field, setting] of [["automute", "announcement"], ["autounmute", "not_announcement"]]) {
-                        const item = cfg[field];
-                        if (!item?.enabled || item.hour !== Number(parts.hour) || item.minute !== Number(parts.minute) || item.lastRun === dayKey) continue;
-                        if (await isBotAdmin(activeSock, jid)) {
-                            try { await activeSock.groupSettingUpdate(jid, setting); item.lastRun = dayKey; changed = true; }
-                            catch (error) { console.error(`[SPIDER-MD] ${field} failed:`, error.message); }
+
+            for (const [jid, cfg] of Object.entries(store.groups)) {
+                for (const [field, setting] of [
+                    ["automute", "announcement"],
+                    ["autounmute", "not_announcement"]
+                ]) {
+                    const item = cfg[field];
+
+                    if (
+                        !item?.enabled ||
+                        item.hour !== Number(parts.hour) ||
+                        item.minute !== Number(parts.minute) ||
+                        item.lastRun === dayKey
+                    ) {
+                        continue;
+                    }
+
+                    if (!isCurrentSocket()) return;
+
+                    if (await isBotAdmin(activeSock, jid)) {
+                        if (!isCurrentSocket()) return;
+
+                        try {
+                            await activeSock.groupSettingUpdate(jid, setting);
+                            if (!isCurrentSocket()) return;
+                            item.lastRun = dayKey;
+                            changed = true;
+                        } catch (error) {
+                            console.error(
+                                `[SPIDER-MD] ${field} failed:`,
+                                error.message
+                            );
                         }
                     }
                 }
             }
-            if (changed) await writeStore(store);
-        } catch (error) { console.error("[SPIDER-MD] Manage scheduler error:", error); }
+
+            if (changed && isCurrentSocket()) {
+                await writeStore(store);
+            }
+        } catch (error) {
+            console.error("[SPIDER-MD] Manage scheduler error:", error);
+        } finally {
+            schedulerRunning = false;
+        }
     }, 15000);
 }
