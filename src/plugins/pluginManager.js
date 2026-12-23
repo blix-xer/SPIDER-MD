@@ -151,11 +151,83 @@ export const pluginManagerPlugins = [
                 args.shift() || ""
             ).toLowerCase();
 
+            if (action === "config") {
+                const name = args.shift();
+
+                if (!name || !validPluginName(name)) {
+                    return reply(
+                        sock,
+                        message,
+                        "Usage: .plugin config <name> <JSON settings>"
+                    );
+                }
+
+                const existing = await getPlugin(name);
+
+                if (!existing) {
+                    return reply(
+                        sock,
+                        message,
+                        `Plugin "${name}" is not registered.`
+                    );
+                }
+
+                const rawSettings = args.join(" ").trim();
+
+                if (!rawSettings) {
+                    return reply(
+                        sock,
+                        message,
+                        JSON.stringify(existing.settings || {}, null, 2)
+                    );
+                }
+
+                if (rawSettings.length > 8000) {
+                    return reply(
+                        sock,
+                        message,
+                        "Plugin settings are limited to 8 KB."
+                    );
+                }
+
+                let settings;
+
+                try {
+                    settings = JSON.parse(rawSettings);
+                } catch {
+                    return reply(
+                        sock,
+                        message,
+                        "Invalid JSON. Send a JSON object."
+                    );
+                }
+
+                if (
+                    !settings ||
+                    typeof settings !== "object" ||
+                    Array.isArray(settings)
+                ) {
+                    return reply(
+                        sock,
+                        message,
+                        "Plugin settings must be a JSON object."
+                    );
+                }
+
+                await savePluginSettings(name, settings);
+
+                return reply(
+                    sock,
+                    message,
+                    `Settings saved for plugin "${name}".`
+                );
+            }
+
             if (action !== "add") {
                 return reply(
                     sock,
                     message,
-                    "Usage: .plugin add <name>\nExample: .plugin add weather"
+                    "Usage: .plugin add <name>\\n.plugin config <name> <JSON settings>\\nExample: .plugin add weather"
                 );
             }
 
