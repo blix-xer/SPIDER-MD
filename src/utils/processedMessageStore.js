@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import {
     hasSupabaseRuntimeStorage,
-    runtimeTableRequest
+    runtimeTableRequest,
+    getRuntimeTenantId
 } from "./runtimeStore.js";
 
 const LEDGER_FILE = "data/processed-messages.json";
@@ -82,10 +83,12 @@ export async function loadProcessedMessages() {
 
     if (hasSupabaseRuntimeStorage()) {
         const cutoff = new Date(Date.now() - RETENTION_MS).toISOString();
+        const tenantId = getRuntimeTenantId();
 
-        const rows = await runtimeTableRequest("spider_processed_messages", {
+        const rows = await runtimeTableRequest("spider_bot_processed_messages", {
             filters: {
                 select: "message_key,processed_at",
+                tenant_id: "eq." + tenantId,
                 processed_at: `gte.${cutoff}`,
                 order: "processed_at.desc",
                 limit: String(MAX_MESSAGES)
@@ -104,9 +107,10 @@ export async function loadProcessedMessages() {
             await loadFromLocalFile();
 
             if (entries.size > 0) {
-                await runtimeTableRequest("spider_processed_messages", {
+                await runtimeTableRequest("spider_bot_processed_messages", {
                     method: "POST",
                     body: [...entries].map(([messageKey, processedAt]) => ({
+                        tenant_id: tenantId,
                         message_key: messageKey,
                         processed_at: new Date(processedAt).toISOString()
                     })),
@@ -115,9 +119,10 @@ export async function loadProcessedMessages() {
             }
         }
 
-        await runtimeTableRequest("spider_processed_messages", {
+        await runtimeTableRequest("spider_bot_processed_messages", {
             method: "DELETE",
             filters: {
+                tenant_id: "eq." + tenantId,
                 processed_at: `lt.${cutoff}`
             }
         });
@@ -161,10 +166,11 @@ export async function markProcessedMessage(key, timestamp = Date.now()) {
 
     const write = writeQueue.catch(() => {}).then(async () => {
         if (hasSupabaseRuntimeStorage()) {
-            await runtimeTableRequest("spider_processed_messages", {
+            await runtimeTableRequest("spider_bot_processed_messages", {
                 method: "POST",
-                filters: { on_conflict: "message_key" },
+                filters: { on_conflict: "tenant_id,message_key" },
                 body: {
+                    tenant_id: getRuntimeTenantId(),
                     message_key: key,
                     processed_at: new Date(timestamp).toISOString()
                 },
