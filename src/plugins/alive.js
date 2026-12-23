@@ -19,7 +19,7 @@ const DEFAULT_TEMPLATE = [
     "PLATFORM: &platform",
     "RUNTIME: &runtime",
     "",
-    "&botname is alive hello &user",
+    "Blix-xd is alive hello &user",
     "",
     "Ram : &ram",
     "Prefix : &prefix",
