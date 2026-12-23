@@ -44,6 +44,8 @@ jobs:
           node --check src/plugins/menu.js
           node --check src/plugins/alive.js
           node --check src/plugins/pluginManager.js
+          node --check src/plugins/socialTools.js
+          node --check src/commandHandler.js
           node --check src/index.js
 
       - name: Verify playback dependencies load
