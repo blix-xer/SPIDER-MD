@@ -85,7 +85,7 @@ export const config = {
 
         if (
             !prefix ||
-            /\s/.test(prefix)
+            /\\s/.test(prefix)
         ) {
             return ".";
         }
