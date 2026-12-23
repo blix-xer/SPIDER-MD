@@ -1,6 +1,13 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { reportRecoveryResult } from "../utils/autoRecovery.js";
+
+const execFileAsync = promisify(execFile);
 
 const SEARCH_URL = "https://www.youtube.com/results?search_query=";
-const AUDIO_API = "https://api-aswin-sparky.koyeb.app/api/downloader/song";
 
 function extractText(message) {
     let content = message;
@@ -28,7 +35,6 @@ function extractText(message) {
 
 function getQuotedText(message) {
     const content = message?.message || {};
-
     const context =
         content.extendedTextMessage?.contextInfo ||
         content.imageMessage?.contextInfo ||
@@ -38,45 +44,118 @@ function getQuotedText(message) {
     return extractText(context?.quotedMessage);
 }
 
-function findVideoRenderers(data, results = []) {
-    if (!data || typeof data !== "object") return results;
+function extractYouTubeUrl(input) {
+    const value = String(input || "").trim();
 
-    if (data.videoRenderer) {
-        const video = data.videoRenderer;
+    try {
+        const url = new URL(value);
+        const host = url.hostname.toLowerCase();
 
-        const title =
-            video.title?.runs?.map(item => item.text).join("") ||
-            video.title?.simpleText ||
-            "";
+        if (
+            ![
+                "youtube.com",
+                "www.youtube.com",
+                "m.youtube.com",
+                "music.youtube.com",
+                "youtu.be",
+                "www.youtu.be"
+            ].includes(host)
+        ) {
+            return null;
+        }
 
-        if (video.videoId && title) {
-            results.push({
-                title,
-                videoId: video.videoId,
-                url: `https://www.youtube.com/watch?v=${video.videoId}`,
-                duration:
-                    video.lengthText?.simpleText || "Unknown",
+        let id = null;
+
+        if (host.endsWith("youtu.be")) {
+            id = url.pathname.split("/").filter(Boolean)[0];
+        } else if (url.pathname === "/watch") {
+            id = url.searchParams.get("v");
+        } else {
+            id = url.pathname.match(
+                /^\/(?:shorts|live|embed|v)\/([\w-]{11})/
+            )?.[1];
+        }
+
+        if (!/^[\w-]{11}$/.test(id || "")) return null;
+
+        return `https://www.youtube.com/watch?v=${id}`;
+    } catch {
+        return null;
+    }
+}
+
+function normalizeResults(entries) {
+    if (!Array.isArray(entries)) return [];
+
+    return entries
+        .map(video => {
+            const id =
+                video?.id ||
+                video?.videoId ||
+                video?.url?.match(/(?:v=|youtu\.be\/)([\w-]{11})/)?.[1];
+
+            if (!/^[\w-]{11}$/.test(id || "")) return null;
+
+            return {
+                title: video.title || video.fulltitle || "YouTube Video",
+                videoId: id,
+                url: `https://www.youtube.com/watch?v=${id}`,
+                duration: video.duration_string || video.duration || "Unknown",
                 author:
-                    video.ownerText?.runs?.[0]?.text || "Unknown"
-            });
-        }
-    }
+                    video.uploader ||
+                    video.channel ||
+                    video.author ||
+                    "Unknown"
+            };
+        })
+        .filter(Boolean);
+}
 
-    for (const value of Object.values(data)) {
-        if (value && typeof value === "object") {
-            findVideoRenderers(value, results);
+/*
+ * Search fallback 1:
+ * Use yt-dlp's YouTube search extractor.
+ * No shell is used; the query is passed as a separate argument.
+ */
+async function searchWithYtDlp(query) {
+    const { stdout } = await execFileAsync(
+        "yt-dlp",
+        [
+            "--dump-single-json",
+            "--flat-playlist",
+            "--no-warnings",
+            "--skip-download",
+            "--playlist-end",
+            "5",
+            `ytsearch5:${query}`
+        ],
+        {
+            timeout: 45000,
+            maxBuffer: 8 * 1024 * 1024
         }
-    }
+    );
 
-    return results;
+    const data = JSON.parse(stdout);
+    const entries = data.entries || [data];
+
+    return normalizeResults(entries);
 }
 
 function extractInitialData(html) {
-    const marker = "var ytInitialData =";
-    const start = html.indexOf(marker);
+    const markers = [
+        "var ytInitialData =",
+        "ytInitialData =",
+        "window[\"ytInitialData\"] ="
+    ];
+
+    let start = -1;
+
+    for (const marker of markers) {
+        start = html.indexOf(marker);
+        if (start !== -1) break;
+    }
 
     if (start === -1) {
-        throw new Error("YouTube search data was not found.");
+        throw new Error("YouTube did not provide embedded search data.");
     }
 
     const jsonStart = html.indexOf("{", start);
@@ -119,68 +198,183 @@ function extractInitialData(html) {
     throw new Error("Could not parse YouTube search data.");
 }
 
-async function searchYouTube(query) {
+function findVideoRenderers(data, results = [], seen = new Set()) {
+    if (!data || typeof data !== "object" || seen.has(data)) {
+        return results;
+    }
+
+    seen.add(data);
+
+    if (data.videoRenderer) {
+        const video = data.videoRenderer;
+
+        const title =
+            video.title?.runs?.map(item => item.text).join("") ||
+            video.title?.simpleText ||
+            "";
+
+        if (
+            video.videoId &&
+            /^[\w-]{11}$/.test(video.videoId) &&
+            title
+        ) {
+            results.push({
+                title,
+                videoId: video.videoId,
+                url: `https://www.youtube.com/watch?v=${video.videoId}`,
+                duration: video.lengthText?.simpleText || "Unknown",
+                author:
+                    video.ownerText?.runs?.[0]?.text || "Unknown"
+            });
+        }
+    }
+
+    for (const value of Object.values(data)) {
+        if (value && typeof value === "object") {
+            findVideoRenderers(value, results, seen);
+        }
+    }
+
+    return results;
+}
+
+/*
+ * Search fallback 2:
+ * Read YouTube's webpage if yt-dlp search is unavailable.
+ */
+async function searchWithWebpage(query) {
     const response = await fetch(
         SEARCH_URL + encodeURIComponent(query),
         {
             headers: {
                 "User-Agent":
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9"
             },
             signal: AbortSignal.timeout(25000)
         }
     );
 
     if (!response.ok) {
-        throw new Error(
-            `YouTube search failed: HTTP ${response.status}`
-        );
+        throw new Error(`YouTube search failed: HTTP ${response.status}`);
     }
 
     const html = await response.text();
     const data = extractInitialData(html);
-    const results = findVideoRenderers(data);
 
-    if (!results.length) {
-        throw new Error("No YouTube results found.");
-    }
-
-    return results;
+    return findVideoRenderers(data);
 }
 
-async function getAudioUrl(videoUrl) {
-    const endpoint = new URL(AUDIO_API);
-    endpoint.searchParams.set("search", videoUrl);
+async function searchYouTube(query) {
+    const errors = [];
 
-    const response = await fetch(endpoint, {
-        headers: {
-            "User-Agent": "Mozilla/5.0"
-        },
-        signal: AbortSignal.timeout(60000)
-    });
+    try {
+        const results = await searchWithYtDlp(query);
 
-    if (!response.ok) {
-        throw new Error(
-            `Audio service failed: HTTP ${response.status}`
-        );
+        if (results.length) {
+            console.log("[SPIDER-MD] YouTube search: yt-dlp");
+            return results;
+        }
+
+        errors.push("yt-dlp returned no results.");
+    } catch (error) {
+        errors.push(`yt-dlp: ${error.message}`);
     }
 
-    const result = await response.json();
+    try {
+        const results = await searchWithWebpage(query);
 
-    const audioUrl = result?.data?.url;
+        if (results.length) {
+            console.log("[SPIDER-MD] YouTube search: webpage fallback");
+            return results;
+        }
 
-    if (
-        typeof audioUrl !== "string" ||
-        !/^https?:\/\//i.test(audioUrl)
-    ) {
-        throw new Error(
-            result?.message ||
-            result?.error ||
-            "Audio URL was not returned by the download service."
-        );
+        errors.push("YouTube webpage returned no video results.");
+    } catch (error) {
+        errors.push(`Webpage: ${error.message}`);
     }
 
-    return audioUrl;
+    throw new Error(
+        `YouTube search failed. ${errors.join(" | ")}`
+    );
+}
+
+async function downloadAudio(videoUrl) {
+    const tempDir = await mkdtemp(
+        join(tmpdir(), "spider-md-play-")
+    );
+
+    try {
+        const outputTemplate = join(
+            tempDir,
+            "audio.%(ext)s"
+        );
+
+        try {
+            await execFileAsync(
+                "yt-dlp",
+                [
+                    "--no-warnings",
+                    "--no-progress",
+                    "--no-playlist",
+                    "--js-runtimes",
+                    "node",
+                    "--extract-audio",
+                    "--audio-format",
+                    "mp3",
+                    "--audio-quality",
+                    "5",
+                    "--output",
+                    outputTemplate,
+                    videoUrl
+                ],
+                {
+                    timeout: 180000,
+                    maxBuffer: 8 * 1024 * 1024
+                }
+            );
+        } catch (error) {
+            const detail = String(
+                error.stderr || error.message || "Unknown yt-dlp error"
+            )
+                .trim()
+                .split("\n")
+                .slice(-5)
+                .join(" ");
+
+            throw new Error(
+                `yt-dlp audio download failed: ${detail}`
+            );
+        }
+
+        const files = await readdir(tempDir);
+
+        const audioFile = files.find(file =>
+            file.toLowerCase().endsWith(".mp3")
+        );
+
+        if (!audioFile) {
+            throw new Error(
+                "yt-dlp finished but did not produce an MP3 file."
+            );
+        }
+
+        const audioBuffer = await readFile(
+            join(tempDir, audioFile)
+        );
+
+        if (!audioBuffer.length) {
+            throw new Error("Downloaded audio file is empty.");
+        }
+
+        return audioBuffer;
+
+    } finally {
+        await rm(tempDir, {
+            recursive: true,
+            force: true
+        }).catch(() => {});
+    }
 }
 
 async function react(sock, message, emoji) {
@@ -205,7 +399,6 @@ export const play = {
 
     async execute(sock, message, args) {
         const jid = message.key.remoteJid;
-
         let query = args.join(" ").trim();
 
         if (!query) {
@@ -215,7 +408,9 @@ export const play = {
         if (!query) {
             return sock.sendMessage(
                 jid,
-                { text: "Please provide a song name or reply to a message containing one." },
+                {
+                    text: "Please provide a song name or reply to a message containing one."
+                },
                 { quoted: message }
             );
         }
@@ -223,11 +418,18 @@ export const play = {
         try {
             await react(sock, message, "🔎");
 
-            const results = await searchYouTube(query);
+            const directUrl = extractYouTubeUrl(query);
+            const results = directUrl
+                ? [{
+                    title: query,
+                    url: directUrl
+                }]
+                : await searchYouTube(query);
+
             const selected = results[0];
 
             if (!selected?.url) {
-                throw new Error("No playable search result was found.");
+                throw new Error("No playable YouTube result was found.");
             }
 
             await react(sock, message, "⬇️");
@@ -240,12 +442,12 @@ export const play = {
                 { quoted: message }
             );
 
-            const audioUrl = await getAudioUrl(selected.url);
+            const audioBuffer = await downloadAudio(selected.url);
 
             await sock.sendMessage(
                 jid,
                 {
-                    audio: { url: audioUrl },
+                    audio: audioBuffer,
                     mimetype: "audio/mpeg",
                     ptt: false
                 },
@@ -254,8 +456,28 @@ export const play = {
 
             await react(sock, message, "✅");
 
+            console.log(
+                `[SPIDER-MD] Play completed: ${selected.title}`
+            );
+
         } catch (error) {
             console.error("[SPIDER-MD] Play error:", error);
+
+            try {
+                await reportRecoveryResult({
+                    sock,
+                    component: "COMMAND",
+                    command: "play",
+                    error,
+                    recoveryAction: "YouTube download recovery not yet configured.",
+                    verified: false
+                });
+            } catch (reportError) {
+                console.error(
+                    "[SPIDER-MD] Play recovery reporting failed:",
+                    reportError
+                );
+            }
 
             await react(sock, message, "❌");
 
