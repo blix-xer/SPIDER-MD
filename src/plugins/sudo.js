@@ -3,7 +3,7 @@ import path from "node:path";
 import { config } from "../config.js";
 import {
     DEVELOPER_NUMBER,
-    isOwnerMessage
+    isBotOwnerMessage
 } from "../utils/identity.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -29,7 +29,7 @@ function getNumbers(message) {
 }
 
 function isOwner(sock, message) {
-    return isOwnerMessage(
+    return isBotOwnerMessage(
         sock,
         message,
         config.ownerNumber
@@ -102,8 +102,9 @@ export async function isSudo(message) {
     }
 
     const users = await readSudo();
+    const environmentUsers = config.sudoNumbers || [];
 
-    return numbers.some(number => users.includes(number));
+    return numbers.some(number => users.includes(number) || environmentUsers.includes(number));
 }
 
 export const sudoPlugins = [
