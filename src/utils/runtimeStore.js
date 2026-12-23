@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 function getSupabaseConfig() {
-    const url = (process.env.SUPABASE_URL || "").trim().replace(/\\/+$/, "");
+    const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
     const key = (
         process.env.SUPABASE_SECRET_KEY ||
         process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -11,7 +11,7 @@ function getSupabaseConfig() {
 
     if (!url && !key) return null;
 
-    if (!/^https:\\/\\//i.test(url) || !key) {
+    if (!/^https:\/\//i.test(url) || !key) {
         throw new Error(
             "Supabase runtime storage requires both SUPABASE_URL and a server-side SUPABASE_SECRET_KEY."
         );
@@ -23,7 +23,7 @@ function getSupabaseConfig() {
 function makeHeaders(config, body, prefer) {
     const headers = {
         apikey: config.key,
-        Authorization: `Bearer ${config.key}`,
+        Authorization: \`Bearer \${config.key}\`,
         Accept: "application/json"
     };
 
@@ -51,7 +51,7 @@ export async function runtimeTableRequest(table, {
         throw new TypeError("Invalid Supabase runtime table name.");
     }
 
-    const url = new URL(`${config.url}/rest/v1/${table}`);
+    const url = new URL(\`\${config.url}/rest/v1/\${table}\`);
 
     for (const [key, value] of Object.entries(filters)) {
         url.searchParams.set(key, String(value));
@@ -76,8 +76,8 @@ export async function runtimeTableRequest(table, {
     }
 
     if (!response.ok) {
-        const detail = result?.message || result?.hint || `HTTP ${response.status}`;
-        throw new Error(`Supabase runtime storage request failed: ${detail}`);
+        const detail = result?.message || result?.hint || \`HTTP \${response.status}\`;
+        throw new Error(\`Supabase runtime storage request failed: \${detail}\`);
     }
 
     return result;
@@ -90,7 +90,7 @@ export function hasSupabaseRuntimeStorage() {
 async function readLocalJson(filePath, fallback, reviver) {
     try {
         const raw = await fs.readFile(filePath, "utf8");
-        return JSON.parse(raw, reviver);
+        return { found: true, value: JSON.parse(raw, reviver) };
     } catch (error) {
         if (error.code === "ENOENT") return { found: false, value: fallback };
         throw error;
@@ -100,7 +100,7 @@ async function readLocalJson(filePath, fallback, reviver) {
 async function writeLocalJson(filePath, value) {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
 
-    const temporaryFile = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    const temporaryFile = \`\${filePath}.\${process.pid}.\${Date.now()}.tmp\`;
 
     try {
         await fs.writeFile(temporaryFile, JSON.stringify(value, null, 2), "utf8");
@@ -123,7 +123,7 @@ export async function readRuntimeJson(storeKey, filePath, fallback = {}, reviver
         const rows = await runtimeTableRequest("spider_runtime_store", {
             filters: {
                 select: "store_value",
-                store_key: `eq.${storeKey}`,
+                store_key: \`eq.\${storeKey}\`,
                 limit: "1"
             }
         });
@@ -168,7 +168,7 @@ export async function deleteRuntimeJson(storeKey, filePath) {
     if (config) {
         await runtimeTableRequest("spider_runtime_store", {
             method: "DELETE",
-            filters: { store_key: `eq.${storeKey}` }
+            filters: { store_key: \`eq.\${storeKey}\` }
         });
 
         await fs.unlink(filePath).catch(error => {
