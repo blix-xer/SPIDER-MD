@@ -15,6 +15,7 @@ import { createPairingAuthState } from "./utils/pairingAuthState.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
+import { handleAfkAuto } from "./plugins/afk.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
 import { reviveBuffers } from "./utils/viewOnce.js";
 import { saveContact } from "./utils/contacts.js";
@@ -672,6 +673,13 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
     );
 
     if (!commandHandlerSucceeded) return false;
+
+    void runHandler("AFK", () =>
+        activeSocket === sock
+            ? handleAfkAuto(sock, rawMessage)
+            : Promise.resolve()
+    );
+
     return activeSocket === sock;
 }
 
