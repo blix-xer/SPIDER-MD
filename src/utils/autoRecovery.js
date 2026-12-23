@@ -102,7 +102,7 @@ async function notifyOwner(sock, text) {
 
     try {
         await sock.sendMessage(
-            \`\${OWNER_NUMBER}@s.whatsapp.net\`,
+            `${OWNER_NUMBER}@s.whatsapp.net`,
             { text }
         );
 
@@ -153,7 +153,7 @@ export async function recoverOperation({
     const recovery = (async () => {
         const category = classifyError(error, component);
         const displayCommand = command
-            ? \`.\${String(command).replace(/^\./, "")}\`
+            ? `.${String(command).replace(/^\./, "")}`
             : "";
 
         console.error(
@@ -169,7 +169,7 @@ export async function recoverOperation({
         for (let attempt = 1; attempt <= attempts; attempt++) {
             try {
                 console.log(
-                    \`[SPIDER-MD AUTO RECOVERY] Attempt \${attempt}/\${attempts}\`
+                    `[SPIDER-MD AUTO RECOVERY] Attempt ${attempt}/${attempts}`
                 );
 
                 await operation(attempt);
@@ -186,8 +186,8 @@ export async function recoverOperation({
                     ? (
                         "[SPIDER-MD AUTO RECOVERY]\n\n" +
                         "Automatically error solved by SPIDER-MD system bruh!\n\n" +
-                        \`Command: \${displayCommand}\n\n\` +
-                        \`You can use the "\${displayCommand}" command from now on.\`
+                        `Command: ${displayCommand}\n\n` +
+                        `You can use the "${displayCommand}" command from now on.`
                     )
                     : (
                         "[SPIDER-MD AUTO RECOVERY]\n\n" +
@@ -208,7 +208,7 @@ export async function recoverOperation({
                 };
             } catch (recoveryError) {
                 console.error(
-                    \`[SPIDER-MD AUTO RECOVERY] Attempt \${attempt} failed:\`,
+                    `[SPIDER-MD AUTO RECOVERY] Attempt ${attempt} failed:`,
                     recoveryError
                 );
 
@@ -230,9 +230,9 @@ export async function recoverOperation({
             sock,
             "[SPIDER-MD AUTO RECOVERY]\n\n" +
             "Automatic recovery was unsuccessful.\n\n" +
-            \`Component: \${displayCommand || "SYSTEM"}\n\` +
-            \`Category: \${category}\n\` +
-            \`Attempts: \${attempts}\n\n\` +
+            `Component: ${displayCommand || "SYSTEM"}\n` +
+            `Category: ${category}\n` +
+            `Attempts: ${attempts}\n\n` +
             "Original error:\n" +
             errorMessage(error)
         );
@@ -277,15 +277,15 @@ export async function reportRecoveryResult({
     }
 
     const displayCommand = command
-        ? \`.\${String(command).replace(/^\./, "")}\`
+        ? `.${String(command).replace(/^\./, "")}`
         : "";
 
     const notification = displayCommand
         ? (
             "[SPIDER-MD AUTO RECOVERY]\n\n" +
             "Automatically error solved by SPIDER-MD system bruh!\n\n" +
-            \`Command: \${displayCommand}\n\n\` +
-            \`You can use the "\${displayCommand}" command from now on.\`
+            `Command: ${displayCommand}\n\n` +
+            `You can use the "${displayCommand}" command from now on.`
         )
         : (
             "[SPIDER-MD AUTO RECOVERY]\n\n" +
