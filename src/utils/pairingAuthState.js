@@ -9,6 +9,8 @@ import * as cryptoModule from "node:crypto";
 const logger = pino({ level: "silent" });
 const SESSION_CODE_PATTERN = /^Blix-xer:[a-f0-9]{10}$/;
 
+let cachedPairingSession = null;
+
 function getConfiguration() {
     const sessionCode = (process.env.PAIRING_SESSION_ID || "").trim();
     const supabaseUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
@@ -135,8 +137,13 @@ function deserialize(value) {
     return JSON.parse(value, BufferJSON.reviver);
 }
 
-export async function createPairingAuthState() {
-    const config = getConfiguration();
+async function getPairingSession(config) {
+    if (
+        cachedPairingSession &&
+        cachedPairingSession.sessionCode === config.sessionCode
+    ) {
+        return cachedPairingSession.session;
+    }
 
     const sessions = await supabaseRequest(config, "whatsapp_sessions", {
         filters: {
@@ -160,6 +167,31 @@ export async function createPairingAuthState() {
     if (!session.encrypted_creds) {
         throw new Error("The pairing website has no saved WhatsApp credentials for this Session ID.");
     }
+
+    await supabaseRequest(config, "spider_bot_tenants", {
+        method: "POST",
+        filters: { on_conflict: "id" },
+        body: { id: session.id, status: "active" },
+        prefer: "resolution=ignore-duplicates,return=minimal"
+    });
+
+    cachedPairingSession = {
+        sessionCode: config.sessionCode,
+        session
+    };
+
+    return session;
+}
+
+export async function resolvePairingTenantId() {
+    const config = getConfiguration();
+    const session = await getPairingSession(config);
+    return session.id;
+}
+
+export async function createPairingAuthState() {
+    const config = getConfiguration();
+    const session = await getPairingSession(config);
 
     const sessionId = session.id;
     const creds = deserialize(
@@ -249,6 +281,7 @@ export async function createPairingAuthState() {
     };
 
     return {
+        tenantId: sessionId,
         state: {
             creds,
             keys: makeCacheableSignalKeyStore(keyStore, logger)
