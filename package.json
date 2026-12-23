@@ -1,16 +1,19 @@
-
 {
   "name": "spider-md",
-  "version": "1.0.0",
-  "description": "A lightweight modular WhatsApp bot framework",
+  "version": "1.1.0",
+  "description": "A modular WhatsApp bot by BLIX-XER",
   "main": "src/index.js",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node src/index.js"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "latest",
-    "pino": "latest",
+    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "node-webpmux": "^3.2.1",
+    "pino": "^9.6.0",
     "qrcode-terminal": "^0.12.0"
   }
 }
