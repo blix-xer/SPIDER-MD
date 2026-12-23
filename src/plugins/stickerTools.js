@@ -430,29 +430,9 @@ export const exif = {
         return executeSafely("exif", sock, message, async () => {
             const target = getTarget(message);
 
-            if (!target) {
-                throw new Error("Reply to a sticker or audio message with this command.");
-            }
+            requireSticker(target, target?.media.animated === true);
 
             const buffer = await downloadMedia(sock, target.target);
-
-            if (target.media.type === "audio") {
-                return withTempDirectory(async directory => {
-                    const taggedAudio = await createTaggedAudio(buffer, directory);
-
-                    return sock.sendMessage(
-                        message.key.remoteJid,
-                        {
-                            audio: taggedAudio,
-                            mimetype: "audio/mpeg",
-                            ptt: false
-                        },
-                        { quoted: message }
-                    );
-                });
-            }
-
-            requireSticker(target, target.media.animated === true);
 
             return withTempDirectory(async directory => {
                 const inputPath = path.join(directory, "sticker.webp");
@@ -512,9 +492,29 @@ export const take = {
         return executeSafely("take", sock, message, async () => {
             const target = getTarget(message);
 
-            requireSticker(target, target?.media.animated === true);
+            if (!target) {
+                throw new Error("Reply to a sticker or audio message with this command.");
+            }
 
             const buffer = await downloadMedia(sock, target.target);
+
+            if (target.media.type === "audio") {
+                return withTempDirectory(async directory => {
+                    const taggedAudio = await createTaggedAudio(buffer, directory);
+
+                    return sock.sendMessage(
+                        message.key.remoteJid,
+                        {
+                            audio: taggedAudio,
+                            mimetype: "audio/mpeg",
+                            ptt: false
+                        },
+                        { quoted: message }
+                    );
+                });
+            }
+
+            requireSticker(target, target.media.animated === true);
             const custom = args.join(" ").trim();
             const parts = custom
                 ? custom.split(";")
