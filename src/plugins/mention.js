@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 
 import { config } from "../config.js";
+import { readRuntimeJson, writeRuntimeJson } from "../utils/runtimeStore.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const MENTION_FILE = path.join(DATA_DIR, "mention.json");
@@ -19,35 +20,20 @@ const DOWNLOAD_TIMEOUT = 30000;
 const FFMPEG_TIMEOUT = 60000;
 
 async function readMentionConfig() {
-    try {
-        const content = await fs.readFile(MENTION_FILE, "utf8");
-        const saved = JSON.parse(content);
+    const saved = await readRuntimeJson(
+        "mention",
+        MENTION_FILE,
+        DEFAULT_CONFIG
+    );
 
-        return {
-            status: String(saved?.status ?? "true"),
-            message: String(saved?.message ?? "")
-        };
-    } catch (error) {
-        if (error.code !== "ENOENT") {
-            console.error("[SPIDER-MD] Mention config read error:", error.message);
-        }
-
-        return { ...DEFAULT_CONFIG };
-    }
+    return {
+        status: String(saved?.status ?? "true"),
+        message: String(saved?.message ?? "")
+    };
 }
 
 async function saveMentionConfig(data) {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-
-    const temporaryFile = `${MENTION_FILE}.tmp`;
-
-    await fs.writeFile(
-        temporaryFile,
-        JSON.stringify(data, null, 2),
-        "utf8"
-    );
-
-    await fs.rename(temporaryFile, MENTION_FILE);
+    await writeRuntimeJson("mention", MENTION_FILE, data);
 }
 
 function extractJsonOptions(text) {
