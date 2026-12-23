@@ -9,7 +9,7 @@ import qrcode from "qrcode-terminal";
 import { createInterface } from "node:readline/promises";
 import pino from "pino";
 
-import { config } from "./config.js";
+import { config, loadConfigVariables } from "./config.js";
 import { createPairingAuthState } from "./utils/pairingAuthState.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
@@ -1274,6 +1274,8 @@ console.log("\n[SPIDER-MD] Initializing bot...");
 
 void (async () => {
     try {
+        await loadConfigVariables();
+
         const remembered = await loadProcessedMessages();
 
         console.log(
