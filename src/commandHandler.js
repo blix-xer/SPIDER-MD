@@ -56,6 +56,7 @@ import {
     mentionPlugin,
     handleMentionAuto
 } from "./plugins/mention.js";
+import { afkPlugin, channelInfoPlugin, votePlugin } from "./plugins/socialTools.js";
 
 import { introPlugin, introSetPlugin } from "./plugins/intro.js";
 import { urlPlugin } from "./plugins/url.js";
@@ -105,7 +106,10 @@ const pluginList = [
     welcomePlugin,
     goodbyePlugin,
     mentionPlugin,
-        introPlugin,
+    afkPlugin,
+    channelInfoPlugin,
+    votePlugin,
+    introPlugin,
     introSetPlugin,
     ...managePlugins,
     antigstatusPlugin,
