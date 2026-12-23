@@ -936,6 +936,17 @@ function registerConnectionListener(
                         "[SPIDER-MD] WhatsApp confirmed logout."
                     );
 
+                    // A website-issued Supabase session must not fall back to
+                    // local/Gist pairing or repeatedly retry invalid credentials.
+                    if (PAIRING_SESSION_ID) {
+                        console.error(
+                            "[SPIDER-MD] The Supabase pairing session was logged out. Remove or replace PAIRING_SESSION_ID before starting a fresh pairing."
+                        );
+                        shuttingDown = true;
+                        process.exitCode = 1;
+                        return;
+                    }
+
                     if (reconnecting) {
                         return;
                     }
