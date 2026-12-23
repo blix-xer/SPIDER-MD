@@ -11,7 +11,11 @@ import pino from "pino";
 import { createServer } from "node:http";
 
 import { config, loadConfigVariables } from "./config.js";
-import { createPairingAuthState } from "./utils/pairingAuthState.js";
+import {
+    createPairingAuthState,
+    resolvePairingTenantId
+} from "./utils/pairingAuthState.js";
+import { setRuntimeTenantId } from "./utils/runtimeStore.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
@@ -82,9 +86,7 @@ const PAIRING_SESSION_ID = (
 const SESSION_DIRECTORY = "./session";
 const LOGGED_OUT_MARKER = "./data/session-logged-out.json";
 
-const BOT_NAME = config.botName;
 const BOT_VERSION = config.version;
-const OWNER_NAME = config.ownerName;
 const OWNER_NUMBER = config.ownerNumber;
 
 const BAILEYS_VERSION = "7.2.4";
@@ -145,9 +147,9 @@ function logStartup() {
     console.log("\n========================================");
     console.log("             『 SPIDER-MD 』");
     console.log("========================================");
-    console.log(`Bot: ${BOT_NAME}`);
+    console.log(`Bot: ${config.botName}`);
     console.log(`Version: ${BOT_VERSION}`);
-    console.log(`Owner: ${OWNER_NAME}`);
+    console.log(`Owner: ${config.ownerName}`);
     console.log(`Owner number: ${OWNER_NUMBER}`);
     console.log(`Developer number: ${DEV_NUMBERS.join(", ")}`);
     console.log(`Prefix: ${config.prefix}`);
@@ -1203,6 +1205,7 @@ async function startSpider() {
         if (PAIRING_SESSION_ID) {
             console.log("[SPIDER-MD] Loading encrypted WhatsApp authentication from Supabase...");
             const pairingAuth = await createPairingAuthState();
+            setRuntimeTenantId(pairingAuth.tenantId);
             state = pairingAuth.state;
             saveCreds = pairingAuth.saveCreds;
         } else {
@@ -1379,6 +1382,9 @@ void (async () => {
     try {
         await startHealthServer();
         startRenderKeepAlive();
+
+        const tenantId = await resolvePairingTenantId();
+        setRuntimeTenantId(tenantId);
 
         await loadConfigVariables();
 
