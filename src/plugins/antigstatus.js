@@ -1,5 +1,5 @@
-import fs from "node:fs/promises";
 import path from "node:path";
+import { readRuntimeJson, writeRuntimeJson } from "../utils/runtimeStore.js";
 
 const DATA_FILE = path.join(
     process.cwd(),
@@ -18,36 +18,23 @@ const processedStatuses = new Set();
 async function loadData() {
     if (loaded) return;
 
-    try {
-        const saved = JSON.parse(
-            await fs.readFile(DATA_FILE, "utf8")
-        );
+    const saved = await readRuntimeJson(
+        "antigstatus",
+        DATA_FILE,
+        { groups: {} }
+    );
 
-        data = {
-            groups: saved.groups || {}
-        };
-    } catch (error) {
-        if (error.code !== "ENOENT") {
-            console.error("[SPIDER-MD] AntiStatus data error:", error);
-        }
-    }
+    data = {
+        groups: saved.groups && typeof saved.groups === "object"
+            ? saved.groups
+            : {}
+    };
 
     loaded = true;
 }
 
 async function saveData() {
-    await fs.mkdir(path.dirname(DATA_FILE), {
-        recursive: true
-    });
-
-    const temporary = `${DATA_FILE}.tmp`;
-
-    await fs.writeFile(
-        temporary,
-        JSON.stringify(data, null, 2)
-    );
-
-    await fs.rename(temporary, DATA_FILE);
+    await writeRuntimeJson("antigstatus", DATA_FILE, data);
 }
 
 function unwrap(content) {
