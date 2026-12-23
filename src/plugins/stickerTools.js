@@ -334,14 +334,12 @@ async function createTaggedAudio(buffer, directory) {
     if (!audio.length) throw new Error("Audio conversion produced an empty file.");
 
     const { image, mime } = await fetchAudioArtwork(imageUrl);
-    const description = Buffer.from([3, 0]);
     const artworkFrame = makeId3Frame(
         "APIC",
         Buffer.concat([
             Buffer.from([3]),
             Buffer.from(mime, "utf8"),
-            Buffer.from([0, 3]),
-            description,
+            Buffer.from([0, 3, 0]),
             image
         ])
     );
