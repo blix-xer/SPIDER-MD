@@ -21,7 +21,7 @@ export function getRuntimeTenantId() {
 }
 
 function getSupabaseConfig() {
-    const url = (process.env.SUPABASE_URL || "").trim().replace(/\\/+$/, "");
+    const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
     const key = (
         process.env.SUPABASE_SECRET_KEY ||
         process.env.SUPABASE_SERVICE_ROLE_KEY ||
