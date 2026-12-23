@@ -1,4 +1,8 @@
 import fs from "node:fs/promises";
+import {
+    hasSupabaseRuntimeStorage,
+    runtimeTableRequest
+} from "./runtimeStore.js";
 
 const LEDGER_FILE = "data/processed-messages.json";
 const MAX_MESSAGES = 10000;
@@ -24,9 +28,27 @@ function pruneEntries() {
     }
 }
 
-export async function loadProcessedMessages() {
-    if (loaded) return entries.size;
+function addValidEntries(messages) {
+    const now = Date.now();
 
+    for (const entry of messages) {
+        if (
+            typeof entry?.key !== "string" ||
+            !entry.key ||
+            !Number.isFinite(entry.timestamp) ||
+            entry.timestamp <= 0 ||
+            entry.timestamp > now + 60000
+        ) {
+            continue;
+        }
+
+        entries.set(entry.key, entry.timestamp);
+    }
+
+    pruneEntries();
+}
+
+async function loadFromLocalFile() {
     let parsed;
 
     try {
@@ -40,37 +62,54 @@ export async function loadProcessedMessages() {
         }
     }
 
-    if (parsed !== undefined) {
-        if (
-            !parsed ||
-            parsed.version !== 1 ||
-            !Array.isArray(parsed.messages)
-        ) {
-            throw new Error(
-                "Processed-message history has an invalid format. Startup stopped to protect against duplicate processing."
-            );
-        }
+    if (parsed === undefined) return;
 
-        const now = Date.now();
-
-        for (const entry of parsed.messages) {
-            if (
-                typeof entry?.key !== "string" ||
-                !entry.key ||
-                !Number.isFinite(entry.timestamp) ||
-                entry.timestamp <= 0 ||
-                entry.timestamp > now + 60000
-            ) {
-                continue;
-            }
-
-            entries.set(entry.key, entry.timestamp);
-        }
+    if (
+        !parsed ||
+        parsed.version !== 1 ||
+        !Array.isArray(parsed.messages)
+    ) {
+        throw new Error(
+            "Processed-message history has an invalid format. Startup stopped to protect against duplicate processing."
+        );
     }
 
-    pruneEntries();
-    loaded = true;
+    addValidEntries(parsed.messages);
+}
 
+export async function loadProcessedMessages() {
+    if (loaded) return entries.size;
+
+    if (hasSupabaseRuntimeStorage()) {
+        const cutoff = new Date(Date.now() - RETENTION_MS).toISOString();
+
+        const rows = await runtimeTableRequest("spider_processed_messages", {
+            filters: {
+                select: "message_key,processed_at",
+                processed_at: `gte.${cutoff}`,
+                order: "processed_at.desc",
+                limit: String(MAX_MESSAGES)
+            }
+        });
+
+        addValidEntries(
+            (Array.isArray(rows) ? rows : []).map(row => ({
+                key: row.message_key,
+                timestamp: Date.parse(row.processed_at)
+            }))
+        );
+
+        await runtimeTableRequest("spider_processed_messages", {
+            method: "DELETE",
+            filters: {
+                processed_at: `lt.${cutoff}`
+            }
+        });
+    } else {
+        await loadFromLocalFile();
+    }
+
+    loaded = true;
     return entries.size;
 }
 
@@ -102,21 +141,33 @@ export async function markProcessedMessage(key, timestamp = Date.now()) {
 
     entries.delete(key);
     entries.set(key, timestamp);
-
     pruneEntries();
 
-    const snapshot = {
-        version: 1,
-        messages: [...entries].map(([messageKey, messageTimestamp]) => ({
-            key: messageKey,
-            timestamp: messageTimestamp
-        }))
-    };
-
-    const content = JSON.stringify(snapshot, null, 2) + "\n";
-    const temporaryFile = `${LEDGER_FILE}.tmp`;
-
     const write = writeQueue.catch(() => {}).then(async () => {
+        if (hasSupabaseRuntimeStorage()) {
+            await runtimeTableRequest("spider_processed_messages", {
+                method: "POST",
+                filters: { on_conflict: "message_key" },
+                body: {
+                    message_key: key,
+                    processed_at: new Date(timestamp).toISOString()
+                },
+                prefer: "resolution=merge-duplicates,return=minimal"
+            });
+            return;
+        }
+
+        const snapshot = {
+            version: 1,
+            messages: [...entries].map(([messageKey, messageTimestamp]) => ({
+                key: messageKey,
+                timestamp: messageTimestamp
+            }))
+        };
+
+        const content = JSON.stringify(snapshot, null, 2) + "\n";
+        const temporaryFile = `${LEDGER_FILE}.tmp`;
+
         await fs.mkdir("data", { recursive: true });
 
         try {
@@ -133,6 +184,5 @@ export async function markProcessedMessage(key, timestamp = Date.now()) {
     });
 
     writeQueue = write;
-
     await write;
 }
