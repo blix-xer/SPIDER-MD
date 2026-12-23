@@ -3,7 +3,7 @@ services:
     name: spider-md
     runtime: docker
     repo: https://github.com/blix-xer/SPIDER-MD
-    branch: main
+    branch: feature/supabase-session-handoff-baileys-7-2-4-final
     region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
