@@ -20,6 +20,7 @@ import {
 } from "./plugins/runtime.js";
 
 import { play } from "./plugins/play.js";
+import { update } from "./plugins/update.js";
 import { insta } from "./plugins/insta.js";
 import { fb } from "./plugins/fb.js";
 import { song } from "./plugins/song.js";
@@ -76,6 +77,7 @@ const pluginList = [
     uptimePlugin,
     runtimePlugin,
     play,
+    update,
     insta,
     fb,
     song,
