@@ -436,7 +436,7 @@ plugins.push({
             return send(sock, message, "_Failed_");
         }
     }),
-    aliases: ["delcmd", "dlt"]
+    aliases: ["delcmd"]
 });
 
 plugins.push(makePlugin("listcmd", "List all media commands", async (sock, message, args, context) => {
