@@ -486,7 +486,7 @@ export const exif = {
 export const take = {
     name: "take",
     category: "CONVERTER",
-    description: "Change sticker pack metadata",
+    description: "Change sticker metadata or add audio tags and artwork",
 
     async execute(sock, message, args) {
         return executeSafely("take", sock, message, async () => {
