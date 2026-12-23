@@ -35,6 +35,9 @@ jobs:
         run: |
           node --check src/plugins/play.js
           node --check src/utils/youtubePlayback.js
+          node --check src/plugins/afk.js
+          node --check src/commandHandler.js
+          node --check src/index.js
 
       - name: Verify playback dependencies load
         run: node --input-type=module -e 'await import("./src/utils/youtubePlayback.js"); await import("youtubei.js"); await import("bgutils-js/botguard"); await import("bgutils-js/webpo"); await import("bgutils-js/utils"); await import("jsdom"); console.log("YouTube playback dependencies loaded successfully")'
