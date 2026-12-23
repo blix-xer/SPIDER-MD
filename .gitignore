@@ -18,3 +18,10 @@ data/acrcloud.json
 data/spider-api.json
 data/secrets.json
 data/lrclib.json
+
+# Private API credentials and runtime data
+data/acoustid.json
+data/group-extras.json
+data/processed-messages.json
+data/intro-photos/
+data/temp/
