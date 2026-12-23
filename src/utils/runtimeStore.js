@@ -1,8 +1,27 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+let runtimeTenantId = null;
+
+export function setRuntimeTenantId(tenantId) {
+    if (typeof tenantId !== "string" || !UUID_PATTERN.test(tenantId)) {
+        throw new TypeError("A valid verified SPIDER-MD tenant ID is required.");
+    }
+
+    runtimeTenantId = tenantId;
+}
+
+export function getRuntimeTenantId() {
+    if (!runtimeTenantId) {
+        throw new Error("SPIDER-MD tenant context has not been initialized.");
+    }
+
+    return runtimeTenantId;
+}
+
 function getSupabaseConfig() {
-    const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    const url = (process.env.SUPABASE_URL || "").trim().replace(/\\/+$/, "");
     const key = (
         process.env.SUPABASE_SECRET_KEY ||
         process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -116,20 +135,30 @@ function reviveJson(value, reviver) {
     return JSON.parse(JSON.stringify(value), reviver);
 }
 
+function runtimeSettingKey(storeKey) {
+    if (typeof storeKey !== "string" || !/^[a-zA-Z0-9_-]{1,120}$/.test(storeKey)) {
+        throw new TypeError("Invalid SPIDER-MD runtime setting key.");
+    }
+
+    return "runtime." + storeKey;
+}
+
 export async function readRuntimeJson(storeKey, filePath, fallback = {}, reviver) {
     const config = getSupabaseConfig();
 
     if (config) {
-        const rows = await runtimeTableRequest("spider_runtime_store", {
+        const tenantId = getRuntimeTenantId();
+        const rows = await runtimeTableRequest("spider_bot_settings", {
             filters: {
-                select: "store_value",
-                store_key: "eq." + storeKey,
+                select: "setting_value",
+                tenant_id: "eq." + tenantId,
+                setting_key: "eq." + runtimeSettingKey(storeKey),
                 limit: "1"
             }
         });
 
         if (Array.isArray(rows) && rows.length > 0) {
-            return reviveJson(rows[0].store_value, reviver);
+            return reviveJson(rows[0].setting_value, reviver);
         }
     }
 
@@ -146,12 +175,14 @@ export async function writeRuntimeJson(storeKey, filePath, value) {
     const config = getSupabaseConfig();
 
     if (config) {
-        await runtimeTableRequest("spider_runtime_store", {
+        const tenantId = getRuntimeTenantId();
+        await runtimeTableRequest("spider_bot_settings", {
             method: "POST",
-            filters: { on_conflict: "store_key" },
+            filters: { on_conflict: "tenant_id,setting_key" },
             body: {
-                store_key: storeKey,
-                store_value: value,
+                tenant_id: tenantId,
+                setting_key: runtimeSettingKey(storeKey),
+                setting_value: value,
                 updated_at: new Date().toISOString()
             },
             prefer: "resolution=merge-duplicates,return=minimal"
@@ -166,9 +197,13 @@ export async function deleteRuntimeJson(storeKey, filePath) {
     const config = getSupabaseConfig();
 
     if (config) {
-        await runtimeTableRequest("spider_runtime_store", {
+        const tenantId = getRuntimeTenantId();
+        await runtimeTableRequest("spider_bot_settings", {
             method: "DELETE",
-            filters: { store_key: "eq." + storeKey }
+            filters: {
+                tenant_id: "eq." + tenantId,
+                setting_key: "eq." + runtimeSettingKey(storeKey)
+            }
         });
 
         await fs.unlink(filePath).catch(error => {
