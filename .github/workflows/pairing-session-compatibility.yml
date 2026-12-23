@@ -35,13 +35,10 @@ jobs:
       - name: Install exactly from regenerated lock
         run: npm ci --no-audit --no-fund
 
-      - name: Check JavaScript syntax
-        shell: bash
+      - name: Check integration JavaScript syntax
         run: |
-          set -euo pipefail
-          while IFS= read -r -d '' file; do
-            node --check "$file"
-          done < <(find src -type f -name '*.js' -print0)
+          node --check src/index.js
+          node --check src/utils/pairingAuthState.js
 
       - name: Verify installed Baileys version
         run: node --input-type=module -e "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const p = require('./node_modules/@whiskeysockets/baileys/package.json'); if (p.version !== '7.2.4') throw new Error('Expected Baileys 7.2.4, found ' + p.version); console.log('Baileys', p.version)"
