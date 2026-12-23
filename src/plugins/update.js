@@ -219,7 +219,7 @@ async function deployLatest(sock, message) {
             apiKey,
             {
                 method: "POST",
-                body: { clearCache: false }
+                body: { clearCache: "do_not_clear" }
             }
         );
 
