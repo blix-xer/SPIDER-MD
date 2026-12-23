@@ -40,6 +40,10 @@ jobs:
           node --check src/utils/runtimeStore.js
           node --check src/utils/pairingAuthState.js
           node --check src/utils/processedMessageStore.js
+          node --check src/utils/tenantAssets.js
+          node --check src/plugins/menu.js
+          node --check src/plugins/alive.js
+          node --check src/plugins/pluginManager.js
           node --check src/index.js
 
       - name: Verify playback dependencies load
