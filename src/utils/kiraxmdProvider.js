@@ -2,8 +2,8 @@ const API_BASE = String(
     process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
 ).replace(/\/+$/, "");
 
-export const KIRAXMD_YTS_ENDPOINT = `${API_BASE}/api/yts`;
-export const KIRAXMD_YTA_ENDPOINT = `${API_BASE}/api/yta`;
+export const KIRAXMD_YTS_ENDPOINT = API_BASE + "/api/yts";
+export const KIRAXMD_YTA_ENDPOINT = API_BASE + "/api/yta";
 
 function videoIdFrom(value) {
     const text = String(value || "").trim();
@@ -70,7 +70,7 @@ function normalizeVideo(video) {
 
     return {
         videoId: id,
-        url: `https://www.youtube.com/watch?v=${id}`,
+        url: "https://www.youtube.com/watch?v=" + id,
         title: textValue(video?.title || video?.name, "YouTube Video"),
         duration: textValue(
             video?.duration ||
@@ -98,6 +98,35 @@ function normalizeVideo(video) {
     };
 }
 
+async function readJsonResponse(response, label) {
+    const body = await response.text();
+    let data;
+
+    try {
+        data = JSON.parse(body);
+    } catch {
+        throw new Error(label + " returned invalid JSON (HTTP " + response.status + ").");
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            data?.message ||
+            data?.error ||
+            label + " returned HTTP " + response.status + "."
+        );
+    }
+
+    if (data?.status !== true) {
+        throw new Error(
+            data?.message ||
+            data?.error ||
+            label + " did not return a successful status."
+        );
+    }
+
+    return data;
+}
+
 export async function searchYouTube(query) {
     const value = String(query || "").trim();
     if (!value) throw new Error("A YouTube search query is required.");
@@ -117,33 +146,7 @@ export async function searchYouTube(query) {
                 signal: AbortSignal.timeout(45000)
             });
 
-            const body = await response.text();
-            let data;
-
-            try {
-                data = JSON.parse(body);
-            } catch {
-                throw new Error(
-                    `KIRAXMD returned invalid JSON (HTTP ${response.status}).`
-                );
-            }
-
-            if (!response.ok) {
-                throw new Error(
-                    data?.message ||
-                    data?.error ||
-                    `KIRAXMD returned HTTP ${response.status}.`
-                );
-            }
-
-            if (data?.status !== true) {
-                throw new Error(
-                    data?.message ||
-                    data?.error ||
-                    "KIRAXMD search did not return a successful status."
-                );
-            }
-
+            const data = await readJsonResponse(response, "KIRAXMD YouTube search");
             const entries = Array.isArray(data.result)
                 ? data.result
                 : Array.isArray(data.result?.videos)
@@ -168,12 +171,95 @@ export async function searchYouTube(query) {
     }
 
     throw new Error(
-        `KIRAXMD YouTube search failed after 3 attempts: ${lastError?.message || "Unknown error"}`
+        "KIRAXMD YouTube search failed after 3 attempts: " +
+        (lastError?.message || "Unknown error")
     );
+}
+
+export async function downloadYouTubeAudio(videoUrl) {
+    const videoId = videoIdFrom(videoUrl);
+    if (!videoId) throw new Error("A valid YouTube video URL is required.");
+
+    const endpoint = new URL(KIRAXMD_YTA_ENDPOINT);
+    endpoint.searchParams.set(
+        "url",
+        "https://www.youtube.com/watch?v=" + videoId
+    );
+
+    const response = await fetch(endpoint, {
+        headers: {
+            "User-Agent": "Mozilla/5.0",
+            "Accept": "application/json"
+        },
+        signal: AbortSignal.timeout(90000)
+    });
+
+    const data = await readJsonResponse(response, "KIRAXMD audio service");
+    const result = data.result || data.data || {};
+    const downloadValue =
+        result.audio_url ||
+        result.download ||
+        result.download_url ||
+        result.url;
+
+    const downloadUrl = typeof downloadValue === "string"
+        ? downloadValue
+        : downloadValue?.url || downloadValue?.link;
+
+    if (!downloadUrl) {
+        throw new Error("KIRAXMD did not return an audio download URL.");
+    }
+
+    const audioUrl = new URL(downloadUrl, API_BASE);
+    if (audioUrl.protocol !== "https:") {
+        throw new Error("KIRAXMD returned a non-secure audio URL.");
+    }
+
+    const audioResponse = await fetch(audioUrl, {
+        headers: {
+            "User-Agent": "Mozilla/5.0",
+            "Accept": "audio/*,application/octet-stream"
+        },
+        signal: AbortSignal.timeout(90000)
+    });
+
+    if (!audioResponse.ok) {
+        throw new Error("Audio retrieval failed (HTTP " + audioResponse.status + ").");
+    }
+
+    const contentType = String(
+        audioResponse.headers.get("content-type") || ""
+    ).split(";")[0].trim().toLowerCase();
+
+    if (
+        contentType.includes("json") ||
+        contentType.includes("text/html") ||
+        contentType.startsWith("text/")
+    ) {
+        throw new Error("KIRAXMD returned a webpage or error instead of audio.");
+    }
+
+    const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
+    if (!audioBuffer.length) {
+        throw new Error("KIRAXMD returned an empty audio file.");
+    }
+
+    if (audioBuffer.length > 50 * 1024 * 1024) {
+        throw new Error("The returned audio file exceeds the 50 MB safety limit.");
+    }
+
+    return {
+        audio: audioBuffer,
+        title: textValue(result.title, "SPIDER-MD Audio"),
+        mimetype: contentType.startsWith("audio/")
+            ? contentType
+            : "audio/mpeg"
+    };
 }
 
 export default {
     KIRAXMD_YTS_ENDPOINT,
     KIRAXMD_YTA_ENDPOINT,
-    searchYouTube
+    searchYouTube,
+    downloadYouTubeAudio
 };
