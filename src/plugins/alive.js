@@ -10,6 +10,11 @@ import {
     writeRuntimeJson,
     deleteRuntimeJson
 } from "../utils/runtimeStore.js";
+import {
+    uploadTenantAsset,
+    downloadTenantAsset,
+    deleteTenantAsset
+} from "../utils/tenantAssets.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "alive.json");
@@ -232,19 +237,16 @@ async function saveQuotedMedia(sock, message, data) {
         throw new Error("Media is too large. Maximum supported size is 25 MB.");
     }
 
-    await fs.mkdir(MEDIA_DIR, { recursive: true });
-
     const extension = mediaType === "video" ? "mp4" : "jpg";
     const fileName = `alive.${extension}`;
-    const filePath = path.join(MEDIA_DIR, fileName);
-    const temporary = `${filePath}.tmp`;
+    const mimeType = mediaType === "video" ? "video/mp4" : "image/jpeg";
 
-    await fs.writeFile(temporary, buffer);
-    await fs.rename(temporary, filePath);
+    await uploadTenantAsset("alive-media", buffer, mimeType);
 
     data.media = {
         type: mediaType,
-        file: fileName
+        file: fileName,
+        assetKey: "alive-media"
     };
 
     return true;
@@ -271,11 +273,25 @@ async function sendAlive(sock, message) {
         data.media?.file &&
         ["image", "video"].includes(data.media.type)
     ) {
-        const mediaPath = path.join(MEDIA_DIR, data.media.file);
+        let buffer = null;
 
-        try {
-            const buffer = await fs.readFile(mediaPath);
+        const storedAsset = await downloadTenantAsset(
+            data.media.assetKey || "alive-media"
+        );
 
+        if (storedAsset?.buffer) {
+            buffer = storedAsset.buffer;
+        } else {
+            const mediaPath = path.join(MEDIA_DIR, data.media.file);
+
+            try {
+                buffer = await fs.readFile(mediaPath);
+            } catch (error) {
+                if (error.code !== "ENOENT") throw error;
+            }
+        }
+
+        if (buffer) {
             if (data.media.type === "video") {
                 return await sock.sendMessage(
                     jid,
@@ -297,12 +313,10 @@ async function sendAlive(sock, message) {
                 },
                 { quoted: message }
             );
-        } catch (error) {
-            if (error.code !== "ENOENT") throw error;
-
-            delete data.media;
-            await saveData(data);
         }
+
+        delete data.media;
+        await saveData(data);
     }
 
     return sock.sendMessage(
@@ -432,6 +446,7 @@ export const alivePlugins = [
             if (!isOwner(sock, message)) return;
 
             await deleteRuntimeJson("alive", DATA_FILE);
+            await deleteTenantAsset("alive-media");
             await fs.rm(MEDIA_DIR, {
                 recursive: true,
                 force: true
