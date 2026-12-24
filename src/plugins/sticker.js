@@ -14,7 +14,7 @@ const MAX_STICKER_SIZE = 1024 * 1024;
 
 function runFFmpeg(args) {
     return new Promise((resolve, reject) => {
-        const child = spawn("ffmpeg", args, {
+        const child = spawn(config.ffmpegPath, args, {
             stdio: ["ignore", "ignore", "pipe"]
         });
 
