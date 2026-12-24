@@ -126,6 +126,29 @@ export const config = {
         return getBooleanEnv("ALWAYS_ONLINE", false);
     },
 
+    get readMessages() {
+        return getBooleanEnv("READ_MSG", false);
+    },
+
+    get logMessages() {
+        return getBooleanEnv("LOG_MSG", true);
+    },
+
+    get disableGroups() {
+        return getBooleanEnv("DISABLE_GRP", false);
+    },
+
+    get disablePrivate() {
+        return getBooleanEnv("DISABLE_PM", false);
+    },
+
+    get banChats() {
+        return String(process.env.BAN_CHATS || "")
+            .split(",")
+            .map(jid => jid.trim().toLowerCase())
+            .filter(Boolean);
+    },
+
     get botInfo() {
         return String(process.env.BOT_INFO || "").split(";");
     },
