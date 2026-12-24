@@ -153,6 +153,15 @@ export const config = {
         return process.env.FFMPEG_PATH?.trim() || "ffmpeg";
     },
 
+    get warnCount() {
+        const value = Number.parseInt(process.env.WARN_COUNT || "3", 10);
+        return Number.isInteger(value) ? Math.min(Math.max(value, 1), 20) : 3;
+    },
+
+    get kickBlock() {
+        return getBooleanEnv("KICK_BLOCK", false);
+    },
+
     get rejectCalls() {
         return getBooleanEnv(
             "REJECT_CALL",
