@@ -186,12 +186,12 @@ function renderTemplate(template, message, speed) {
     const now = new Date();
 
     const date = new Intl.DateTimeFormat("en-IN", {
-        timeZone: "Asia/Kolkata",
+        timeZone: config.timezone,
         dateStyle: "long"
     }).format(now);
 
     const time = new Intl.DateTimeFormat("en-IN", {
-        timeZone: "Asia/Kolkata",
+        timeZone: config.timezone,
         timeStyle: "medium"
     }).format(now);
 
@@ -276,7 +276,7 @@ async function sendAlive(sock, message) {
     const template =
         typeof data.template === "string"
             ? data.template
-            : DEFAULT_TEMPLATE;
+            : (config.aliveData || DEFAULT_TEMPLATE);
 
     const caption = renderTemplate(
         template,
