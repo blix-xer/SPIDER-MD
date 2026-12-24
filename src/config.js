@@ -60,13 +60,25 @@ function getSetting(key, fallback, maxLength = 40) {
     return value.trim();
 }
 
+const DEFAULT_AUDIO_DATA = Object.freeze({
+    title: "ʙʟɪx-xᴇʀ",
+    artist: "ꜱᴩɪᴅᴇʀ-ᴍᴅ",
+    imageUrl: "https://i.ibb.co/MyzQHyQw/temp-1798082769166-fgde38.jpg"
+});
+
 function parseAudioData() {
-    const parts = String(process.env.AUDIO_DATA || "").split(";");
+    const rawValue = String(process.env.AUDIO_DATA || "").trim();
+
+    if (!rawValue) {
+        return { ...DEFAULT_AUDIO_DATA };
+    }
+
+    const parts = rawValue.split(";");
 
     return {
-        title: (parts[0] || "").trim(),
-        artist: (parts[1] || "").trim(),
-        imageUrl: parts.slice(2).join(";").trim()
+        title: parts[0]?.trim() || DEFAULT_AUDIO_DATA.title,
+        artist: parts[1]?.trim() || DEFAULT_AUDIO_DATA.artist,
+        imageUrl: parts.slice(2).join(";").trim() || DEFAULT_AUDIO_DATA.imageUrl
     };
 }
 
@@ -111,7 +123,7 @@ export const config = {
 
         if (
             !prefix ||
-            /\s/.test(prefix)
+            /\\s/.test(prefix)
         ) {
             return ".";
         }
