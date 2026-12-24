@@ -99,12 +99,12 @@ function extractYouTubeUrl(input) {
     }
 }
 
-async function fetchJsonWithRetry(url, attempts = 3, extraHeaders = {}) {
+async function fetchJsonWithRetry(url, attempts = 3, extraHeaders = {}, timeoutMs = API_TIMEOUT) {
     let lastError;
 
     for (let attempt = 1; attempt <= attempts; attempt++) {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), API_TIMEOUT);
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
 
         try {
             const response = await fetch(url, {
@@ -200,8 +200,9 @@ async function getVideoDownloadUrl(video, height) {
 
     const data = await fetchJsonWithRetry(
         `${YTV_API_BASE}/api/ytv2?url=${encodeURIComponent(video.url)}&quality=${encodeURIComponent(height)}`,
-        3,
-        { "x-api-key": YTV_API_KEY }
+        1,
+        { "x-api-key": YTV_API_KEY },
+        26_000
     );
 
     const result = data?.result || {};
