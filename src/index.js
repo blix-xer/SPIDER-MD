@@ -12,6 +12,7 @@ import pino from "pino";
 import { config } from "./config.js";
 import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js";
 import { handleAutoReaction } from "./utils/autoReaction.js";
+import { handleStatusAutomation } from "./utils/statusAutomation.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
@@ -496,6 +497,17 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
     const jid = key?.remoteJid;
 
     if (!jid) return false;
+
+    if (jid === "status@broadcast") {
+        void handleStatusAutomation(sock, rawMessage).catch(error => {
+            console.error(
+                "[SPIDER-MD] Status automation failed:",
+                error?.message || error
+            );
+        });
+
+        return true;
+    }
 
     if (
         config.readMessages &&
