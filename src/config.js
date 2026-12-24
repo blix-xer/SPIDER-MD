@@ -178,7 +178,10 @@ export const config = {
     },
 
     get disablePrivate() {
-        return getBooleanEnv("DISABLE_PM", false);
+        return getBooleanEnv(
+            "DISABLE_PM",
+            getBooleanEnv("PM_BLOCKER", false)
+        );
     },
 
     get banChats() {
@@ -265,8 +268,10 @@ export const config = {
     ownerNumber: "918075298454",
 
     get prefix() {
-        const prefix = process.env.PREFIX?.trim() ||
-            getSetting("prefix", ".", 5);
+        const configuredPrefix = process.env.PREFIX?.trim();
+        const prefix = configuredPrefix && configuredPrefix.length <= 5
+            ? configuredPrefix
+            : getSetting("prefix", ".", 5);
 
         if (
             !prefix ||
