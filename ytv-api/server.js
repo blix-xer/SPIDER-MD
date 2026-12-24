@@ -24,7 +24,7 @@ const send = (res, status, payload) => {
 function isYouTubeUrl(value) {
   try {
     const parsed = new URL(value);
-    const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     return parsed.protocol === "https:" &&
       ["youtube.com", "m.youtube.com", "youtu.be", "music.youtube.com"].includes(host);
   } catch {
@@ -81,7 +81,7 @@ async function searchVideos(query, requestId) {
   const video = data.entries?.[0] || data;
   const id = video?.id || video?.videoId;
 
-  if (!/^[\\w-]{11}$/.test(id || "")) {
+  if (!/^[\w-]{11}$/.test(id || "")) {
     throw new Error("YouTube search returned no valid video.");
   }
 
@@ -108,7 +108,7 @@ async function getVideo(url, quality, requestId) {
   ], "video-resolution", requestId, 90_000);
 
   const info = JSON.parse(stdout);
-  if (!info?.url || !/^https:\\/\\//i.test(info.url)) {
+  if (!info?.url || !/^https:\/\/\//i.test(info.url)) {
     throw new Error("yt-dlp did not return a direct single-file video stream.");
   }
 
