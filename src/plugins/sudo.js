@@ -39,6 +39,12 @@ function isOwner(sock, message) {
 async function readSudo() {
     await fs.mkdir(DATA_DIR, { recursive: true });
 
+    const ownerNumber = String(
+        config.ownerNumber || ""
+    ).replace(/\D/g, "");
+
+    let storedUsers = [];
+
     try {
         const content = await fs.readFile(SUDO_FILE, "utf8");
         const data = JSON.parse(content);
@@ -47,22 +53,20 @@ async function readSudo() {
             throw new Error("Invalid sudo database.");
         }
 
-        const ownerNumber = String(
-            config.ownerNumber || ""
-        ).replace(/\D/g, "");
-
-        return [...new Set(
-            data.filter(number =>
-                typeof number === "string" &&
-                /^\d{8,15}$/.test(number) &&
-                number !== ownerNumber &&
-                number !== DEVELOPER_NUMBER
-            )
-        )];
+        storedUsers = data;
     } catch (error) {
-        if (error.code === "ENOENT") return [];
-        throw error;
+        if (error.code !== "ENOENT") throw error;
     }
+
+    return [...new Set([
+        ...config.sudoNumbers,
+        ...storedUsers
+    ].filter(number =>
+        typeof number === "string" &&
+        /^\d{8,15}$/.test(number) &&
+        number !== ownerNumber &&
+        number !== DEVELOPER_NUMBER
+    ))];
 }
 
 async function saveSudo(users) {
@@ -147,6 +151,17 @@ export const sudoPlugins = [
                     sock,
                     message,
                     "The bot owner and SPIDER-MD developer already have privileged access."
+                );
+            }
+
+            if (
+                action === "remove" &&
+                config.sudoNumbers.includes(number)
+            ) {
+                return reply(
+                    sock,
+                    message,
+                    "This number is configured through the SUDO environment variable. Remove it from the hosting environment to revoke access."
                 );
             }
 
