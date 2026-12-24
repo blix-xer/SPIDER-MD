@@ -75,8 +75,9 @@ async function initializeSQLite(location) {
 async function initializePostgres(url) {
     const { Pool } = await import("pg");
     const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30000 });
-    await pool.query("SELECT 1");
-    await pool.query(`
+    try {
+        await pool.query("SELECT 1");
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS app_documents (
             key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at BIGINT NOT NULL
         );
@@ -96,8 +97,12 @@ async function initializePostgres(url) {
             jid TEXT NOT NULL, name TEXT NOT NULL, value JSONB NOT NULL,
             updated_at BIGINT NOT NULL, PRIMARY KEY (jid, name)
         );
-    `);
-    return { type: "postgres", pool, location: "PostgreSQL" };
+        `);
+        return { type: "postgres", pool, location: "PostgreSQL" };
+    } catch (error) {
+        await pool.end().catch(() => {});
+        throw error;
+    }
 }
 
 async function initializeMongo(url) {
@@ -106,16 +111,21 @@ async function initializeMongo(url) {
         maxPoolSize: 5,
         serverSelectionTimeoutMS: 10000
     });
-    await client.connect();
-    const db = client.db();
-    await Promise.all([
+    try {
+        await client.connect();
+        const db = client.db();
+        await Promise.all([
         db.collection("app_documents").createIndex({ key: 1 }, { unique: true }),
         db.collection("personal_records").createIndex({ jid: 1, name: 1 }, { unique: true }),
         db.collection("scheduled_records").createIndex({ id: 1 }, { unique: true }),
         db.collection("scheduled_records").createIndex({ jid: 1, date: 1 }),
         db.collection("chat_settings").createIndex({ jid: 1, name: 1 }, { unique: true })
-    ]);
-    return { type: "mongodb", client, db, location: db.databaseName };
+        ]);
+        return { type: "mongodb", client, db, location: db.databaseName };
+    } catch (error) {
+        await client.close().catch(() => {});
+        throw error;
+    }
 }
 
 export async function initializeDatabase(options = {}) {
