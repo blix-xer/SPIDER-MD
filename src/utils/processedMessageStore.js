@@ -228,9 +228,9 @@ export async function flushProcessedMessages() {
 
     try {
         await currentFlush;
-        for (const resolve of waiters) resolve();
+        for (const waiter of waiters) waiter.resolve();
     } catch (error) {
-        for (const reject of waiters) reject(error);
+        for (const waiter of waiters) waiter.reject(error);
         throw error;
     } finally {
         if (flushPromise === currentFlush) {
@@ -262,13 +262,11 @@ export async function markProcessedMessage(key, timestamp = Date.now()) {
 
         if (pending) {
             pending.timestamp = timestamp;
-            pending.waiters.push(resolve);
-            pending.rejectors.push(reject);
+            pending.waiters.push({ resolve, reject });
         } else {
             pendingWrites.set(key, {
                 timestamp,
-                waiters: [resolve],
-                rejectors: [reject]
+                waiters: [{ resolve, reject }]
             });
         }
 
