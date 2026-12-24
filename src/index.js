@@ -13,6 +13,7 @@ import { config } from "./config.js";
 import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js";
 import { handleAutoReaction } from "./utils/autoReaction.js";
 import { handleStatusAutomation } from "./utils/statusAutomation.js";
+import { handleAutoDownload } from "./plugins/autodl.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
@@ -555,6 +556,15 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
         void handleAutoReaction(sock, rawMessage, eventType).catch(error => {
             console.error(
                 "[SPIDER-MD] Automatic reaction failed:",
+                error?.message || error
+            );
+        });
+    }
+
+    if (eventType === "notify" && !key.fromMe) {
+        void handleAutoDownload(sock, rawMessage, eventType).catch(error => {
+            console.error(
+                "[SPIDER-MD] AutoDL handler failed:",
                 error?.message || error
             );
         });
