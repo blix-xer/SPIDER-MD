@@ -113,13 +113,7 @@ export const sudoPlugins = [
         description: "Add or remove sudo users",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
+            if (!isOwner(sock, message)) return;
 
             const action = args[0]?.toLowerCase();
             const number = (args[1] || "").replace(/\D/g, "");
@@ -197,13 +191,7 @@ export const sudoPlugins = [
         description: "Display sudo users",
 
         async execute(sock, message) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
+            if (!isOwner(sock, message)) return;
 
             const users = await readSudo();
 
