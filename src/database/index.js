@@ -74,7 +74,12 @@ async function initializeSQLite(location) {
 
 async function initializePostgres(url) {
     const { Pool } = await import("pg");
-    const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30000 });
+    const pool = new Pool({
+        connectionString: url,
+        ssl: { rejectUnauthorized: false },
+        max: 5,
+        idleTimeoutMillis: 30000
+    });
     try {
         await pool.query("SELECT 1");
         await pool.query(`
