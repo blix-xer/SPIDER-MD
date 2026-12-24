@@ -83,7 +83,7 @@ const BOT_VERSION = config.version;
 const OWNER_NAME = config.ownerName;
 const OWNER_NUMBER = config.ownerNumber;
 
-const BAILEYS_VERSION = "7.0.0-rc14";
+const BAILEYS_VERSION = "7.3.0";
 
 const isTermux = Boolean(
     process.env.TERMUX_VERSION ||
