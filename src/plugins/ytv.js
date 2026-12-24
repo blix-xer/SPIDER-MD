@@ -1,4 +1,3 @@
-const API_BASE = (process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com").replace(/\/+$/, "");
 const YTV_API_BASE = (process.env.SPIDER_YTV_API || "https://spider-ytv-api.onrender.com").replace(/\/+$/, "");
 const YTV_API_KEY = process.env.YTV_API_KEY;
 const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
@@ -120,7 +119,7 @@ async function fetchJsonWithRetry(url, attempts = 3, extraHeaders = {}) {
             const body = await response.text();
 
             if (!response.ok) {
-                throw new Error(`KIRAXMD API returned HTTP ${response.status}.`);
+                throw new Error(`SPIDER YTV API returned HTTP ${response.status}.`);
             }
 
             let data;
@@ -128,11 +127,11 @@ async function fetchJsonWithRetry(url, attempts = 3, extraHeaders = {}) {
             try {
                 data = JSON.parse(body);
             } catch {
-                throw new Error("KIRAXMD API returned invalid JSON.");
+                throw new Error("SPIDER YTV API returned invalid JSON.");
             }
 
             if (data?.status !== true) {
-                throw new Error(data?.message || data?.error || "KIRAXMD API request failed.");
+                throw new Error(data?.message || data?.error || "SPIDER YTV API request failed.");
             }
 
             return data;
@@ -148,8 +147,8 @@ async function fetchJsonWithRetry(url, attempts = 3, extraHeaders = {}) {
     }
 
     throw new Error(lastError?.name === "AbortError"
-        ? "KIRAXMD API request timed out."
-        : (lastError?.message || "KIRAXMD API request failed."));
+        ? "SPIDER YTV API request timed out."
+        : (lastError?.message || "SPIDER YTV API request failed."));
 }
 
 function normalizeSearchResult(video) {
@@ -170,7 +169,9 @@ function normalizeSearchResult(video) {
 
 async function searchYouTube(query) {
     const data = await fetchJsonWithRetry(
-        `${API_BASE}/api/yts?q=${encodeURIComponent(query)}`
+        `${YTV_API_BASE}/api/yts?q=${encodeURIComponent(query)}`,
+        3,
+        { "x-api-key": YTV_API_KEY }
     );
 
     const results = Array.isArray(data.result) ? data.result : [];
@@ -207,7 +208,7 @@ async function getVideoDownloadUrl(video, height) {
     const downloadUrl = result.download || result.stream_url;
 
     if (typeof downloadUrl !== "string" || !/^https?:\/\//i.test(downloadUrl)) {
-        throw new Error("KIRAXMD API did not return a valid video download URL.");
+        throw new Error("SPIDER YTV API did not return a valid video download URL.");
     }
 
     return {
