@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import qrcode from "qrcode-terminal";
 import { createInterface } from "node:readline/promises";
 import pino from "pino";
+import { createServer } from "node:http";
 
 import { config } from "./config.js";
 import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js";
@@ -46,6 +47,45 @@ import {
     createSessionBackup,
     restoreSession
 } from "./utils/sessionManager.js";
+
+/* =========================================================
+   RENDER WEB SERVICE HEALTH ENDPOINT
+========================================================= */
+
+const healthServer = createServer((request, response) => {
+    if (
+        request.url === "/health" &&
+        (request.method === "GET" || request.method === "HEAD")
+    ) {
+        response.writeHead(200, {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store"
+        });
+
+        response.end(
+            request.method === "HEAD"
+                ? undefined
+                : JSON.stringify({
+                    ok: true,
+                    service: "SPIDER-MD"
+                })
+        );
+        return;
+    }
+
+    response.writeHead(404, {
+        "content-type": "application/json; charset=utf-8"
+    });
+    response.end(JSON.stringify({ ok: false, error: "Not found" }));
+});
+
+const healthPort = Number(process.env.PORT) || 10000;
+
+healthServer.listen(healthPort, "0.0.0.0", () => {
+    console.log(
+        `[SPIDER-MD] Health endpoint listening on port ${healthPort}`
+    );
+});
 
 /* =========================================================
    SPIDER-MD DEVELOPER CONFIGURATION
