@@ -88,10 +88,11 @@ SPIDER-MD's Render Blueprint follows an independent-deployment setup: every fork
    | `BOT_INFO` | Bot name;owner name;optional media URL, separated by semicolons. |
    | `PREFIX` | Command prefix (up to five characters). |
    | `SUDO` | Optional comma-separated list of trusted phone numbers with country codes. |
+   | `RENDER_API_KEY` | Your private Render API key, used only by the owner-only `.update` command. |
 
 5. Keep session and database values private, then apply the Blueprint and check the Render deploy logs.
 
-The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, and `SUDO` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
+The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, `SUDO`, and `RENDER_API_KEY` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
 
 **Render update command:** the owner-only `.update` command (also `.redeploy`) requests a fresh deployment through Render's API. Add your own `RENDER_API_KEY` during initial Blueprint setup. Render automatically supplies `RENDER_SERVICE_ID`, so no service ID needs to be copied into the environment. Create an API key in your Render account with permission to run deployments for the workspace containing this service. Keep it private; never commit or share it. The command clears the build cache and triggers the latest commit on the service's configured branch. It does not pull changes from the upstream SPIDER-MD repository into your fork.
 
