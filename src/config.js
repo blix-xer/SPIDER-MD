@@ -213,24 +213,6 @@ export const config = {
         return getBooleanEnv("REJECT_GROUP_CALL", false);
     },
 
-    get disableGroups() {
-        return getBooleanEnv("DISABLE_GRP", false);
-    },
-
-    get disablePrivate() {
-        return getBooleanEnv(
-            "DISABLE_PM",
-            getBooleanEnv("PM_BLOCKER", false)
-        );
-    },
-
-    get banChats() {
-        return String(process.env.BAN_CHATS || "")
-            .split(",")
-            .map(jid => jid.trim().toLowerCase())
-            .filter(Boolean);
-    },
-
     get botInfo() {
         return String(process.env.BOT_INFO || "").split(";");
     },
@@ -262,37 +244,6 @@ export const config = {
 
     get aliveData() {
         return process.env.ALIVE_DATA || "";
-    },
-
-    get welcomeMessage() {
-        return process.env.WELCOME_MSG || "";
-    },
-
-    get goodbyeMessage() {
-        return process.env.GOODBYE_MSG || "";
-    },
-
-    get antiGStatusMessage() {
-        return process.env.ANTIGSTATUS_MSG ||
-            "Group status is not allowed in this group.";
-    },
-
-    get antiLinkMessage() {
-        return process.env.ANTILINK_MSG ||
-            "Links are not allowed in this group.";
-    },
-
-    get antiWordMessage() {
-        return process.env.ANTIWORD_MSG ||
-            "This word is not allowed in this group.";
-    },
-
-    get autoMuteMessage() {
-        return process.env.AUTOMUTE_MSG || "Group automuted.";
-    },
-
-    get autoUnmuteMessage() {
-        return process.env.AUTOUNMUTE_MSG || "Group autounmuted.";
     },
 
     get stickerPackName() {
