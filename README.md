@@ -73,15 +73,29 @@ Keep pairing codes, session IDs, QR codes, and authentication data private. Neve
 
 ### Render
 
-SPIDER-MD includes a Render Blueprint and Dockerfile.
+SPIDER-MD's Render Blueprint follows an independent-deployment setup: every fork owner supplies their own WhatsApp session and database connection. The Blueprint creates **only the free web service**. It does not create a Render database or any other datastore.
 
-1. Fork this repository.
-2. Open the Render Dashboard.
-3. Create a new Blueprint and connect your repository.
-4. During the initial Blueprint setup, provide your own `DATABASE_URL`. SPIDER-MD does not create or provision a database in `render.yaml`. Use a PostgreSQL or MongoDB connection URI from a database you control. Each independent deployment should use its own database; do not reuse another deployer's connection string.
-5. Keep the database URL private, then deploy the service and check its logs.
+1. Fork this repository to your GitHub account.
+2. In Render, choose **New → Blueprint** and connect your fork (or its public repository URL).
+3. Review the service. It uses the **Free** web-service plan and builds from this fork's Dockerfile.
+4. During the initial Blueprint setup, enter these values:
 
-If you do not configure `DATABASE_URL`, SPIDER-MD uses its existing local SQLite/JSON compatibility fallback. The Blueprint only prompts for the value; it does not create a Render Postgres database or any other database resource.
+   | Variable | Purpose |
+   | --- | --- |
+   | `SESSION_ID` | Your private SPIDER-MD session ID. Required to restore WhatsApp on Render. |
+   | `DATABASE_URL` | Your own PostgreSQL or MongoDB connection URL. Do not share it with another deployment. |
+   | `WORK_TYPE` | `public` or `private`. |
+   | `BOT_INFO` | Bot name;owner name;optional media URL, separated by semicolons. |
+   | `PREFIX` | Command prefix (up to five characters). |
+   | `SUDO` | Optional comma-separated list of trusted phone numbers with country codes. |
+
+5. Keep session and database values private, then apply the Blueprint and check the Render deploy logs.
+
+The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, and `SUDO` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
+
+**Monitoring with Better Stack:** after deployment, create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. SPIDER-MD already exposes this health endpoint, so no Better Stack API key or extra bot plugin is required. This endpoint confirms that the web process is responding; it does not prove that the WhatsApp session is connected. Better Stack alerts are for monitoring, not a guarantee that a free Render service will stay continuously awake.
+
+**Compatibility note:** JARVIS-specific `RENDER_API_KEY` and `AUDIO_DATA` are not currently consumed by SPIDER-MD. They are intentionally not requested as misleading, unused settings. The SPIDER-MD variables above are already supported by its current configuration.
 
 ### Docker
 
