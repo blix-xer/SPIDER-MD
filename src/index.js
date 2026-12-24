@@ -1217,7 +1217,7 @@ async function shutdown(signal) {
     }
 
     try {
-        closeDatabase();
+        await closeDatabase();
     } catch (error) {
         console.error("[SPIDER-MD] Database shutdown error:", error);
     }
