@@ -107,7 +107,7 @@ async function getVideo(url, quality, requestId) {
     "--format-sort", "res,ext:mp4:m4a",
     "--dump-single-json",
     url
-  ], "video-resolution", requestId, 90_000);
+  ], "video-resolution", requestId, 22_000);
 
   const info = JSON.parse(stdout);
   if (!info?.url || !/^https:\/\//i.test(info.url)) {
