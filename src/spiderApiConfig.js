@@ -23,7 +23,7 @@ try {
         )
     );
 } catch {
-    // Environment variables can provide the configuration.
+    // The private file is the only source for API credentials.
 }
 
 export const SPIDER_API_URL = (
@@ -32,8 +32,4 @@ export const SPIDER_API_URL = (
 ).replace(/\/+$/, "");
 
 export const SPIDER_API_KEY =
-    savedSecrets.spiderApiKey ||
-    savedConfig.apiKey ||
-    process.env.SPIDER_API_KEY ||
-    process.env.API_KEY ||
-    "";
+    String(savedSecrets.spiderApiKey || savedConfig.apiKey || "").trim();
