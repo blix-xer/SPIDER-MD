@@ -133,7 +133,7 @@ async function channelInfoCommand(sock, message, args) {
     const input = args.join(" ").trim() || quotedText(message);
     const currentJid = message.key.remoteJid;
     const match = input.match(
-        /(?:https?:\\/\\/)?(?:www\\.)?whatsapp\\.com\\/channel\\/([A-Za-z0-9_-]+)/i
+        /(?:https?:\/\/)?(?:www\.)?whatsapp\.com\/channel\/([A-Za-z0-9_-]+)/i
     );
 
     let lookupType;
@@ -149,7 +149,7 @@ async function channelInfoCommand(sock, message, args) {
         return reply(
             sock,
             message,
-            "*Channel link required.*\n\nUsage: .cinfo https://whatsapp.com/channel/CHANNEL_ID\nOr use .cinfo inside a channel chat."
+            `*Channel link required.*\n\nUsage: ${config.prefix}cinfo https://whatsapp.com/channel/CHANNEL_ID\nOr use ${config.prefix}cinfo inside a channel chat.`
         );
     }
 
@@ -227,7 +227,7 @@ async function waMeCommand(sock, message, args) {
         return reply(
             sock,
             message,
-            "*Unable to identify a phone number.*\n\nReply to a user's message, mention them, or use .wm 919876543210."
+            `*Unable to identify a phone number.*\n\nReply to a user's message, mention them, or use ${config.prefix}wm 919876543210.`
         );
     }
 
