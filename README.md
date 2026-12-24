@@ -151,6 +151,8 @@ docker run -d \
   --name spider-md \
   --restart unless-stopped \
   --env-file config.env \
+  -e PORT=10000 \
+  -p 10000:10000 \
   spider-md
 ```
 
