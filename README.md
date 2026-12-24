@@ -2,18 +2,9 @@
 
 # SPIDER-MD
 
-**A modular WhatsApp automation bot built with Node.js and Baileys.**
+**A multi-device WhatsApp bot built with Node.js and Baileys.**
 
-A multi-device bot framework by **BLIX-XER**, with a plugin-based command system, media tools, group management, and flexible deployment options.
-
-<p>
-  <img src="https://img.shields.io/badge/Version-1.1.1-222222?style=flat-square" alt="Version 1.1.1" />
-  <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 20+" />
-  <img src="https://img.shields.io/badge/Baileys-7.2.4-25D366?style=flat-square&logo=whatsapp&logoColor=white" alt="Baileys 7.2.4" />
-  <img src="https://img.shields.io/badge/License-MIT-2563EB?style=flat-square" alt="MIT License" />
-</p>
-
-[Getting Started](#getting-started) · [Deployment](#deployment) · [Features](#features) · [Commands](#commands) · [Configuration](#configuration)
+A modular and multi-functional WhatsApp automation project developed by BLIX-XER.
 
 </div>
 
@@ -21,65 +12,74 @@ A multi-device bot framework by **BLIX-XER**, with a plugin-based command system
 
 ## About
 
-SPIDER-MD is a multi-device WhatsApp bot developed by **BLIX-XER**. It uses the Baileys library and a modular JavaScript architecture to provide messaging utilities, media processing, group tools, and automation features.
+SPIDER-MD is a WhatsApp bot built with JavaScript and the Baileys library. It provides a modular plugin system, media utilities, group management, and messaging automation.
 
-The project can be run on a Linux server, Docker host, Render, or Android through Termux.
+The project is designed to run on cloud hosting platforms, Linux servers, Docker, and Android devices using Termux.
 
-## Getting Started
+## Features
 
-### Requirements
+- Multi-device WhatsApp connection
+- QR code and phone-number pairing modes
+- Session ID support and session restoration
+- Modular plugin-based architecture
+- Media downloading and processing
+- Audio and sticker utilities
+- Group management and moderation
+- Greetings, AFK, and messaging automation
+- Runtime configuration and recovery utilities
+- Docker and Render deployment support
+
+## Requirements
 
 - Node.js 20 or newer
 - Git
 - FFmpeg
 - yt-dlp
-- A WhatsApp account to link with the bot
 
-The included Dockerfile installs the system dependencies required for supported media features.
+## Installation
 
-### Installation
-
-Clone the repository and install its dependencies:
+Clone the repository:
 
 ```bash
 git clone https://github.com/blix-xer/SPIDER-MD.git
 cd SPIDER-MD
+```
+
+Install dependencies:
+
+```bash
 npm ci
 ```
 
-Start the bot:
+Start SPIDER-MD:
 
 ```bash
 npm start
 ```
 
-On first launch, SPIDER-MD uses QR pairing by default. Follow the terminal instructions to link your WhatsApp account.
+QR pairing is enabled by default. Follow the startup instructions to connect your WhatsApp account.
 
-## Connection and Session
+## Pairing and Session
 
-SPIDER-MD supports these connection methods, depending on the deployment configuration:
+SPIDER-MD supports QR pairing, phone-number pairing, and session restoration.
 
-- **QR pairing** — scan the QR code shown during startup.
-- **Phone-number pairing** — use the configured phone-number pairing mode where enabled.
-- **Session restoration** — restore an existing session using the supported session configuration.
-- **Hosted pairing handoff** — deployments configured with the Supabase pairing service can receive a delivered session through `PAIRING_SESSION_ID`.
+- **QR pairing:** Scan the QR code displayed when the bot starts.
+- **Phone pairing:** Configure the phone pairing mode and number in the hosting environment.
+- **Session restoration:** Configure the session ID when restoring an existing connection.
 
-Keep session IDs, pairing codes, QR codes, and authentication files private. Never commit them to GitHub or share them publicly.
+Keep pairing codes, session IDs, QR codes, and authentication data private. Never share or commit them.
 
 ## Deployment
 
 ### Render
 
-SPIDER-MD includes a `render.yaml` Blueprint and a Dockerfile.
+SPIDER-MD includes a Render Blueprint and Dockerfile.
 
-1. Fork this repository to your GitHub account.
-2. Open the [Render Dashboard](https://dashboard.render.com/).
-3. Create a new Blueprint and connect your fork.
-4. Review the services and environment variables defined in `render.yaml`.
-5. Add the required secret values in the Render environment settings.
-6. Deploy and review the service logs and health endpoint.
-
-The included service configuration uses Docker and the `/health` health-check path. Hosting limits and availability depend on the selected Render plan.
+1. Fork this repository.
+2. Open the Render Dashboard.
+3. Create a new Blueprint and connect your repository.
+4. Review the service configuration and provide the required environment values.
+5. Deploy the service and check its logs.
 
 ### Docker
 
@@ -89,148 +89,46 @@ Build the image:
 docker build -t spider-md .
 ```
 
-Create a private `config.env` file containing the variables required for your setup, then run:
+Run the container with your private environment file:
 
 ```bash
-docker run -d \
-  --name spider-md \
-  --restart unless-stopped \
-  --env-file config.env \
-  -e PORT=10000 \
-  -p 10000:10000 \
-  spider-md
+docker run -d --name spider-md --restart unless-stopped --env-file config.env spider-md
 ```
-
-Do not upload `config.env` to your repository.
 
 ### Linux / VPS
 
-Install Node.js 20 or newer, Git, FFmpeg, and yt-dlp on your server. Clone the repository, install dependencies with `npm ci`, configure your environment, and start the bot with `npm start`.
+Install the required dependencies, clone the repository, install packages with `npm ci`, configure your environment, and start the bot with `npm start`.
 
-Use a process manager or service supervisor if you need automatic restarts.
+A process manager or service supervisor can be used to restart the process when required.
 
 ### Android / Termux
 
-SPIDER-MD can also run in Termux on compatible Android devices.
+Install Node.js, Git, FFmpeg, and yt-dlp in Termux. Clone the repository, install dependencies, configure the bot, and run `npm start`.
 
-Install Node.js, Git, FFmpeg, and yt-dlp in Termux, then follow the same installation steps. Android background restrictions, battery management, available storage, and network stability can affect long-running sessions.
-
-## Features
-
-- **Multi-device connection** — connect through supported WhatsApp pairing and session methods.
-- **Plugin architecture** — modular commands with aliases and access controls.
-- **Media tools** — audio, video, sticker, image, and media conversion utilities.
-- **Music tools** — YouTube search and audio workflows, plus supported music integrations.
-- **Audio tagging** — add title, artist, and cover artwork to supported audio with `.take`.
-- **Group tools** — group administration, participant utilities, greetings, and moderation features.
-- **Chat utilities** — AFK replies, mentions, WhatsApp link tools, and scheduled messaging.
-- **Runtime tools** — configuration, platform information, uptime, recovery reporting, and health checks.
-
-## Commands
-
-The default command prefix is `.`. It can be changed through the bot's runtime configuration.
-
-| Command | Description |
-| :--- | :--- |
-| `.menu` | Display the available command menu. |
-| `.ping` | Check the bot response. |
-| `.play <song>` | Search for a song and request audio. |
-| `.yts <query>` | Search YouTube. |
-| `.ytv` | Use the video search and download workflow. |
-| `.take` | Process replied media, including supported audio metadata tagging. |
-| `.afk` | Manage the AFK status. |
-| `.calendar` | Display date and time information. |
-| `.cinfo <channel-link>` | Retrieve WhatsApp Channel information. |
-| `.wm <number>` | Create a WhatsApp chat link. |
-
-This is a short command overview, not the complete command list. Available commands can depend on the plugins and configuration in your running version. Use `.menu` in WhatsApp to see the commands currently available to you.
+Android background restrictions, battery management, storage, and network conditions can affect long-running operation.
 
 ## Configuration
 
-SPIDER-MD reads environment variables from the hosting environment. Runtime settings such as the bot name, command prefix, and public/private mode are managed through the project's runtime configuration.
+SPIDER-MD reads deployment variables from the hosting environment and runtime settings from its data configuration.
 
-| Variable | Purpose |
-| :--- | :--- |
-| `PAIRING_MODE` | Select the configured connection mode. QR is the default. |
-| `PAIRING_SESSION_ID` | Delivered session identifier for the hosted Supabase pairing handoff. |
-| `SESSION_ID` | Existing session identifier for deployments using session restoration. |
-| `SUPABASE_URL` | Supabase project URL for the hosted pairing service. |
-| `SUPABASE_SECRET_KEY` | Server-side Supabase secret. Keep it private. |
-| `SESSION_ENCRYPTION_KEY` | Encryption key required by the hosted pairing handoff. |
-| `AUDIO_DATA` | Optional audio metadata in the format `title;artist;cover_image_url`. |
-| `PORT` | HTTP health-server port supplied by the hosting platform. |
+Common connection settings include:
 
-### Audio metadata
+- `PAIRING_MODE` — selects the connection method; QR is the default.
+- `PAIRING_NUMBER` — phone number used for phone-number pairing.
+- `SESSION_ID` — session identifier used for session restoration.
 
-The optional `AUDIO_DATA` value uses this format:
+Set private values through your hosting provider's environment settings. Do not put credentials or session data in public files.
 
-```env
-AUDIO_DATA=Your Title;Your Artist;https://example.com/cover.jpg
-```
+## Note
 
-If it is not configured, SPIDER-MD uses its built-in default audio metadata. A configured value takes precedence.
+SPIDER-MD uses the Baileys library to connect to WhatsApp. Connection stability and availability may depend on WhatsApp Web changes, network conditions, and the hosting environment. No uninterrupted service is guaranteed.
 
-### Security
+## Legal
 
-- Never commit environment files, session IDs, pairing codes, QR codes, API keys, or database credentials.
-- Keep Supabase secrets and encryption keys in your hosting provider's secret settings.
-- Do not publish WhatsApp authentication files or private runtime data.
+SPIDER-MD is an independent, unofficial project. It is not affiliated with, authorized by, sponsored by, or endorsed by WhatsApp or Meta.
 
-## Project Structure
-
-```text
-SPIDER-MD/
-├── src/
-│   ├── index.js
-│   ├── config.js
-│   ├── commandHandler.js
-│   ├── plugins/
-│   └── utils/
-├── data/                 # Private runtime data
-├── supabase/             # Database migrations
-├── scripts/
-├── .github/workflows/
-├── Dockerfile
-├── render.yaml
-├── package.json
-└── README.md
-```
-
-## Development
-
-Check the syntax of a JavaScript file:
-
-```bash
-node --check path/to/file.js
-```
-
-Install dependencies and start the project:
-
-```bash
-npm ci
-npm start
-```
-
-Contributions should preserve existing command permissions and keep credentials, session files, and private runtime data out of commits.
-
-## Disclaimer
-
-SPIDER-MD is an independent project and is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta. It uses the Baileys library to connect to WhatsApp. Use the project responsibly and follow applicable platform terms.
-
-## Credits
-
-- **Developer:** [BLIX-XER](https://github.com/blix-xer)
-- **WhatsApp library:** [Baileys](https://github.com/WhiskeySockets/Baileys)
-- **Project inspiration:** [JARVIS](https://github.com/Loki-Xer/jarvis) and [X-BOT-MD](https://github.com/Aswin-Sparky/XBOTMD)
+WhatsApp and related names and marks belong to their respective owners. Use the software responsibly and follow applicable terms and laws.
 
 ## License
 
-SPIDER-MD is released under the [MIT License](LICENSE).
-
----
-
-<div align="center">
-
-**SPIDER-MD — Developed by BLIX-XER**
-
-</div>
+SPIDER-MD is distributed under the MIT License. See the [LICENSE](LICENSE) file for details.
