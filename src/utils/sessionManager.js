@@ -6,6 +6,7 @@ import {
 import pino from "pino";
 
 import fs from "node:fs/promises";
+import fsSync from "node:fs";
 import path from "node:path";
 import {
     randomBytes,
@@ -29,10 +30,6 @@ const CHUNK_SIZE = 400 * 1024;
 const MAX_CHUNKS = 100;
 
 async function getGithubToken() {
-    if (process.env.GITHUB_TOKEN?.trim()) {
-        return process.env.GITHUB_TOKEN.trim();
-    }
-
     try {
         const secretsPath = path.join(
             process.cwd(),
@@ -53,7 +50,7 @@ async function getGithubToken() {
     } catch {}
 
     throw new Error(
-        "GitHub token not found. Set GITHUB_TOKEN or save githubToken in data/secrets.json."
+        "GitHub token not found. Add githubToken to the private data/secrets.json file or Render secret file."
     );
 }
 
@@ -557,7 +554,17 @@ const supabaseSessionLogger = pino({ level: "silent" });
 
 function getSupabaseSessionConfig() {
     const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+    let savedSecrets = {};
+    try {
+        savedSecrets = JSON.parse(
+            fsSync.readFileSync(
+                path.join(process.cwd(), "data", "secrets.json"),
+                "utf8"
+            )
+        );
+    } catch {}
     const key = (
+        savedSecrets.supabaseSecretKey ||
         process.env.SUPABASE_SECRET_KEY ||
         process.env.SUPABASE_SERVICE_ROLE_KEY ||
         ""
