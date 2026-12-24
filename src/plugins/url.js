@@ -48,7 +48,7 @@ function runFFmpeg(args) {
             if (code === 0) return resolve();
 
             reject(new Error(
-                errorOutput.slice(-1200) || \`FFmpeg exited with code \${code}\`
+                errorOutput.slice(-1200) || `FFmpeg exited with code ${code}`
             ));
         });
     });
@@ -173,7 +173,7 @@ export const urlPlugin = {
 
         const inputPath = path.join(
             tempDir,
-            \`input.\${details.extension}\`
+            `input.${details.extension}`
         );
 
         const outputPath = path.join(tempDir, "output.mp4");
@@ -216,7 +216,7 @@ export const urlPlugin = {
 
                 uploadBuffer = mediaBuffer;
                 uploadMime = details.mime;
-                uploadFilename = \`image.\${extension}\`;
+                uploadFilename = `image.${extension}`;
 
             } else if (details.type === "audio") {
                 await runFFmpeg([
@@ -290,7 +290,7 @@ export const urlPlugin = {
             form.append("kind", "video");
 
             const response = await fetch(
-                \`\${SPIDER_API_URL}/api/url/upload\`,
+                `${SPIDER_API_URL}/api/url/upload`,
                 {
                     method: "POST",
                     headers: {
@@ -310,7 +310,7 @@ export const urlPlugin = {
 
             if (!response.ok || !result.status || !result.url) {
                 throw new Error(
-                    result.error || \`Upload failed (\${response.status}).\`
+                    result.error || `Upload failed (${response.status}).`
                 );
             }
 
@@ -322,7 +322,7 @@ export const urlPlugin = {
             console.error("[SPIDER-MD URL]", error);
 
             await sock.sendMessage(jid, {
-                text: \`URL upload failed: \${error.message}\`
+                text: `URL upload failed: ${error.message}`
             }, { quoted: message });
 
         } finally {
