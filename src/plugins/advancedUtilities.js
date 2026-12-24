@@ -30,7 +30,7 @@ async function writeStore(file, value) {
 }
 
 export function parseScheduleInput(input, now = Date.now()) {
-    const match = String(input || "").match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?:\s+|\s*\|\s*)([\s\S]+)$/);
+    const match = String(input || "").match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?:\s*\|\s*|\s+)([\s\S]+)$/);
     if (!match) return null;
     const dueAt = Date.parse(match[1]);
     const message = match[2].trim();
