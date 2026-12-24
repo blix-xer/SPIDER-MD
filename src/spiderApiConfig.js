@@ -1,4 +1,17 @@
 import fs from "node:fs";
+import path from "node:path";
+
+let savedSecrets = {};
+try {
+    savedSecrets = JSON.parse(
+        fs.readFileSync(
+            path.join(process.cwd(), "data", "secrets.json"),
+            "utf8"
+        )
+    );
+} catch {
+    // Secret file is optional during local setup.
+}
 
 let savedConfig = {};
 
@@ -19,7 +32,8 @@ export const SPIDER_API_URL = (
 ).replace(/\/+$/, "");
 
 export const SPIDER_API_KEY =
+    savedSecrets.spiderApiKey ||
+    savedConfig.apiKey ||
     process.env.SPIDER_API_KEY ||
     process.env.API_KEY ||
-    savedConfig.apiKey ||
     "";
