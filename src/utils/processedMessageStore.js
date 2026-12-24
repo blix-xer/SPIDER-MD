@@ -7,11 +7,15 @@ import {
 const LEDGER_FILE = "data/processed-messages.json";
 const MAX_MESSAGES = 10000;
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const WRITE_BATCH_DELAY_MS = 25;
+const MAX_WRITE_BATCH_SIZE = 100;
 
 const entries = new Map();
+const pendingWrites = new Map();
 
 let loaded = false;
-let writeQueue = Promise.resolve();
+let flushTimer = null;
+let flushPromise = null;
 
 function pruneEntries() {
     const cutoff = Date.now() - RETENTION_MS;
@@ -142,6 +146,100 @@ export function getProcessedMessageEntries() {
     }));
 }
 
+async function persistBatch(batch) {
+    if (hasSupabaseRuntimeStorage()) {
+        await runtimeTableRequest("spider_processed_messages", {
+            method: "POST",
+            filters: { on_conflict: "message_key" },
+            body: batch.map(([key, timestamp]) => ({
+                message_key: key,
+                processed_at: new Date(timestamp).toISOString()
+            })),
+            prefer: "resolution=merge-duplicates,return=minimal"
+        });
+        return;
+    }
+
+    const snapshot = {
+        version: 1,
+        messages: [...entries].map(([messageKey, messageTimestamp]) => ({
+            key: messageKey,
+            timestamp: messageTimestamp
+        }))
+    };
+
+    const content = JSON.stringify(snapshot, null, 2) + "\n";
+    const temporaryFile = `${LEDGER_FILE}.tmp`;
+
+    await fs.mkdir("data", { recursive: true });
+
+    try {
+        await fs.writeFile(temporaryFile, content, {
+            encoding: "utf8",
+            mode: 0o600
+        });
+
+        await fs.rename(temporaryFile, LEDGER_FILE);
+    } catch (error) {
+        await fs.unlink(temporaryFile).catch(() => {});
+        throw error;
+    }
+}
+
+function scheduleFlush() {
+    if (flushTimer || flushPromise || pendingWrites.size === 0) return;
+
+    flushTimer = setTimeout(() => {
+        flushTimer = null;
+        void flushProcessedMessages().catch(error => {
+            console.error(
+                "[SPIDER-MD] Processed-message batch persistence failed:",
+                error
+            );
+        });
+    }, WRITE_BATCH_DELAY_MS);
+}
+
+export async function flushProcessedMessages() {
+    if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+    }
+
+    if (flushPromise) {
+        await flushPromise;
+        if (pendingWrites.size > 0) {
+            return flushProcessedMessages();
+        }
+        return;
+    }
+
+    if (pendingWrites.size === 0) return;
+
+    const batch = [...pendingWrites].map(([key, item]) => [
+        key,
+        item.timestamp
+    ]);
+    const waiters = [...pendingWrites.values()].flatMap(item => item.waiters);
+    pendingWrites.clear();
+
+    const currentFlush = persistBatch(batch);
+    flushPromise = currentFlush;
+
+    try {
+        await currentFlush;
+        for (const resolve of waiters) resolve();
+    } catch (error) {
+        for (const reject of waiters) reject(error);
+        throw error;
+    } finally {
+        if (flushPromise === currentFlush) {
+            flushPromise = null;
+        }
+        scheduleFlush();
+    }
+}
+
 export async function markProcessedMessage(key, timestamp = Date.now()) {
     if (!loaded) {
         throw new Error("Processed-message history is not loaded.");
@@ -159,46 +257,30 @@ export async function markProcessedMessage(key, timestamp = Date.now()) {
     entries.set(key, timestamp);
     pruneEntries();
 
-    const write = writeQueue.catch(() => {}).then(async () => {
-        if (hasSupabaseRuntimeStorage()) {
-            await runtimeTableRequest("spider_processed_messages", {
-                method: "POST",
-                filters: { on_conflict: "message_key" },
-                body: {
-                    message_key: key,
-                    processed_at: new Date(timestamp).toISOString()
-                },
-                prefer: "resolution=merge-duplicates,return=minimal"
+    return new Promise((resolve, reject) => {
+        const pending = pendingWrites.get(key);
+
+        if (pending) {
+            pending.timestamp = timestamp;
+            pending.waiters.push(resolve);
+            pending.rejectors.push(reject);
+        } else {
+            pendingWrites.set(key, {
+                timestamp,
+                waiters: [resolve],
+                rejectors: [reject]
             });
-            return;
         }
 
-        const snapshot = {
-            version: 1,
-            messages: [...entries].map(([messageKey, messageTimestamp]) => ({
-                key: messageKey,
-                timestamp: messageTimestamp
-            }))
-        };
-
-        const content = JSON.stringify(snapshot, null, 2) + "\n";
-        const temporaryFile = `${LEDGER_FILE}.tmp`;
-
-        await fs.mkdir("data", { recursive: true });
-
-        try {
-            await fs.writeFile(temporaryFile, content, {
-                encoding: "utf8",
-                mode: 0o600
+        if (pendingWrites.size >= MAX_WRITE_BATCH_SIZE) {
+            void flushProcessedMessages().catch(error => {
+                console.error(
+                    "[SPIDER-MD] Processed-message batch persistence failed:",
+                    error
+                );
             });
-
-            await fs.rename(temporaryFile, LEDGER_FILE);
-        } catch (error) {
-            await fs.unlink(temporaryFile).catch(() => {});
-            throw error;
+        } else {
+            scheduleFlush();
         }
     });
-
-    writeQueue = write;
-    await write;
 }
