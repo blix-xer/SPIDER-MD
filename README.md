@@ -41,6 +41,14 @@ npm start
 
 Edit `src/config.js` to configure your bot settings, including its command prefix.
 
+For audio metadata in the `.take` command, add this environment variable to your hosting service:
+
+```env
+AUDIO_DATA=title;artist;https://example.com/cover.jpg
+```
+
+Reply to an audio message with `.take` to return an MP3 with the configured title, artist and cover artwork. This environment variable is shared by every bot instance using the same service.
+
 ## 💬 Available Commands
 
 | Command | Description |
