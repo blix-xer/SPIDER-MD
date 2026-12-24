@@ -496,6 +496,22 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
 
     if (!jid) return false;
 
+    if (
+        config.readMessages &&
+        key?.id &&
+        key.fromMe !== true &&
+        typeof sock.readMessages === "function"
+    ) {
+        void Promise.resolve()
+            .then(() => sock.readMessages([key]))
+            .catch(error => {
+                console.error(
+                    "[SPIDER-MD] Automatic read receipt failed:",
+                    error?.message || error
+                );
+            });
+    }
+
     void saveContact(
         key.remoteJidAlt || jid,
         jid,
@@ -534,14 +550,16 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
     const message = serializeMessage(rawMessage);
     if (!message) return false;
 
-    console.log("[SPIDER-MD] Received message:", {
-        event: eventType || "unknown",
-        id: message.id,
-        jid: message.jid,
-        fromMe: message.fromMe,
-        messageType: message.mtype,
-        hasText: Boolean(message.body)
-    });
+    if (config.logMessages) {
+        console.log("[SPIDER-MD] Received message:", {
+            event: eventType || "unknown",
+            id: message.id,
+            jid: message.jid,
+            fromMe: message.fromMe,
+            messageType: message.mtype,
+            hasText: Boolean(message.body)
+        });
+    }
 
     if (activeSocket !== sock) return false;
 
@@ -624,9 +642,11 @@ function registerMessageListener(sock) {
 
         const type = event.type || "unknown";
 
-        console.log(
-            `[SPIDER-MD] Message event: ${type}, count: ${messages.length}`
-        );
+        if (config.logMessages) {
+            console.log(
+                `[SPIDER-MD] Message event: ${type}, count: ${messages.length}`
+            );
+        }
 
         for (const rawMessage of messages) {
             const jid = rawMessage?.key?.remoteJid;
