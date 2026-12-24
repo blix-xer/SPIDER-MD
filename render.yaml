@@ -13,3 +13,7 @@ services:
         value: production
       - key: PAIRING_MODE
         value: qr
+      # Each deployer supplies their own external database connection.
+      # This does not provision or create a Render database.
+      - key: DATABASE_URL
+        sync: false
