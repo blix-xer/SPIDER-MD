@@ -563,19 +563,14 @@ function getSupabaseSessionConfig() {
             )
         );
     } catch {}
-    const key = (
-        savedSecrets.supabaseSecretKey ||
-        process.env.SUPABASE_SECRET_KEY ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        ""
-    ).trim();
+    const key = String(savedSecrets.supabaseSecretKey || "").trim();
     const encryptionKey = (
         process.env.SESSION_ENCRYPTION_KEY || ""
     ).trim();
 
     if (!url || !key) {
         throw new Error(
-            "Supabase session restore requires SUPABASE_URL and SUPABASE_SECRET_KEY."
+            "Supabase session restore requires SUPABASE_URL and supabaseSecretKey in the private data/secrets.json file."
         );
     }
 
