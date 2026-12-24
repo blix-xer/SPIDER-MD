@@ -60,6 +60,16 @@ function getSetting(key, fallback, maxLength = 40) {
     return value.trim();
 }
 
+function parseAudioData() {
+    const parts = String(process.env.AUDIO_DATA || "").split(";");
+
+    return {
+        title: (parts[0] || "").trim(),
+        artist: (parts[1] || "").trim(),
+        imageUrl: parts.slice(2).join(";").trim()
+    };
+}
+
 function detectPlatform() {
     if (process.env.RENDER) return "RENDER";
     if (process.env.RAILWAY_ENVIRONMENT) return "RAILWAY";
@@ -88,6 +98,10 @@ export const config = {
 
     get ownerName() {
         return getSetting("ownername", "BLIX-XER");
+    },
+
+    get audioData() {
+        return parseAudioData();
     },
 
     ownerNumber: "918075298454",
