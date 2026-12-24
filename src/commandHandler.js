@@ -45,7 +45,7 @@ import { vv } from "./plugins/vv.js";
 import { whatsappPlugins } from "./plugins/whatsapp.js";
 import { groupPlugins } from "./plugins/group.js";
 import { groupExtraPlugins } from "./plugins/groupExtras.js";
-import { managePlugins, getMediaCommand } from "./plugins/manage.js";
+import { managePlugins, getMediaCommand, isChatBlocked } from "./plugins/manage.js";
 import { antigstatusPlugin } from "./plugins/antigstatus.js";
 
 import {
@@ -215,13 +215,12 @@ export async function handleMessage(sock, message, eventType = "notify") {
         });
 
         if (!ownerBypass) {
-            if (config.banChats.includes(chatJid)) return;
-
             const isGroupChat = chatJid.endsWith("@g.us");
-            const isPrivateChat = chatJid.endsWith("@s.whatsapp.net");
+            const isPrivateChat =
+                chatJid.endsWith("@s.whatsapp.net") ||
+                chatJid.endsWith("@lid");
 
-            if (config.disableGroups && isGroupChat) return;
-            if (config.disablePrivate && isPrivateChat) return;
+            if (await isChatBlocked(chatJid, isGroupChat, isPrivateChat)) return;
         }
 
         const prefix = String(config.prefix || ".");
