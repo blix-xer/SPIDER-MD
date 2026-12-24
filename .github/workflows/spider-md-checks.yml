@@ -37,6 +37,8 @@ jobs:
           node --check src/utils/youtubePlayback.js
           node --check src/plugins/afk.js
           node --check src/plugins/jarvismdinspired.js
+          node --check src/plugins/stickerTools.js
+          node --check src/config.js
           node --check src/commandHandler.js
           node --check src/index.js
 
