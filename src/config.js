@@ -57,6 +57,57 @@ function getBooleanEnv(name, fallback = false) {
     );
 }
 
+function getReactionSettings() {
+    const raw = String(process.env.AUTO_REACTION || "off").trim();
+    const [modePart, ...emojiParts] = raw.split("|");
+    const mode = modePart.trim().toLowerCase();
+    const disabled = ["", "0", "false", "no", "off", "disabled"];
+    const knownModes = ["auto", "cmd", "command", "all", "on", "true", "yes", "enabled", "1"];
+
+    if (disabled.includes(mode)) {
+        return {
+            autoEnabled: false,
+            commandEnabled: false,
+            emojis: ["❤️", "🔥", "👍"]
+        };
+    }
+
+    const customEmojiList = emojiParts.length
+        ? emojiParts.join("|").trim()
+        : (knownModes.includes(mode) ? "" : raw);
+
+    const emojis = (customEmojiList || "❤️,🔥,👍")
+        .split(",")
+        .map(value => value.trim())
+        .filter(value => value && [...value].length <= 16)
+        .slice(0, 20);
+
+    const selectedMode = knownModes.includes(mode) ? mode : "all";
+    const both = ["all", "on", "true", "yes", "enabled", "1"].includes(selectedMode);
+
+    return {
+        autoEnabled: both || selectedMode === "auto",
+        commandEnabled: both || ["cmd", "command"].includes(selectedMode),
+        emojis: emojis.length ? emojis : ["❤️", "🔥", "👍"]
+    };
+}
+
+function getStatusReplySettings() {
+    const raw = String(process.env.STATUS_REPLY || "").trim();
+
+    if (!raw || ["0", "false", "no", "off", "disabled"].includes(raw.toLowerCase())) {
+        return { enabled: false, message: "" };
+    }
+
+    const match = raw.match(/^(?:on|true|yes|enabled|1)\s*[|:]\s*([\s\S]*)$/i);
+    const message = (match ? match[1] : raw).trim().slice(0, 1000);
+
+    return {
+        enabled: Boolean(message),
+        message
+    };
+}
+
 function readVariables() {
     try {
         const content = fs.readFileSync(VAR_FILE, "utf8");
@@ -142,21 +193,15 @@ export const config = {
     },
 
     get commandReaction() {
-        return getBooleanEnv("CMD_REACTION", false);
+        return getReactionSettings().commandEnabled;
     },
 
     get autoReaction() {
-        return getBooleanEnv("AUTO_REACTION", false);
+        return getReactionSettings().autoEnabled;
     },
 
     get autoReactionEmojis() {
-        const values = String(process.env.AUTO_REACTION_EMOJI || "❤️,🔥,👍")
-            .split(",")
-            .map(value => value.trim())
-            .filter(value => value && [...value].length <= 16)
-            .slice(0, 20);
-
-        return values.length ? values : ["❤️", "🔥", "👍"];
+        return getReactionSettings().emojis;
     },
 
     get autoStatusView() {
@@ -178,11 +223,11 @@ export const config = {
     },
 
     get statusReply() {
-        return getBooleanEnv("STATUS_REPLY", false);
+        return getStatusReplySettings().enabled;
     },
 
     get statusReplyMessage() {
-        return String(process.env.STATUS_REPLY_MSG || "").trim().slice(0, 1000);
+        return getStatusReplySettings().message;
     },
 
     get language() {
