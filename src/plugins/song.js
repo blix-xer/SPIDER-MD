@@ -1,5 +1,12 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const execFileAsync = promisify(execFile);
 const SEARCH_URL = "https://www.youtube.com/results?search_query=";
-const AUDIO_API = "https://api-aswin-sparky.koyeb.app/api/downloader/song";
+const MAX_AUDIO_SIZE = 50 * 1024 * 1024;
 
 function unwrap(content) {
     let current = content;
@@ -160,36 +167,75 @@ async function searchYouTube(query) {
     return results;
 }
 
-async function getAudioUrl(videoUrl) {
-    const endpoint = new URL(AUDIO_API);
-    endpoint.searchParams.set("search", videoUrl);
+async function downloadAudio(videoUrl) {
+    const tempDir = await mkdtemp(
+        join(tmpdir(), "spider-md-song-")
+    );
 
-    const response = await fetch(endpoint, {
-        headers: {
-            "User-Agent": "Mozilla/5.0"
-        },
-        signal: AbortSignal.timeout(60000)
-    });
+    try {
+        const outputTemplate = join(tempDir, "audio.%(ext)s");
 
-    if (!response.ok) {
-        throw new Error(`Audio service failed: HTTP ${response.status}`);
-    }
+        try {
+            await execFileAsync(
+                "yt-dlp",
+                [
+                    "--no-warnings",
+                    "--no-progress",
+                    "--no-playlist",
+                    "--js-runtimes",
+                    "node",
+                    "--extract-audio",
+                    "--audio-format",
+                    "mp3",
+                    "--audio-quality",
+                    "5",
+                    "--output",
+                    outputTemplate,
+                    videoUrl
+                ],
+                {
+                    timeout: 180000,
+                    maxBuffer: 8 * 1024 * 1024
+                }
+            );
+        } catch (error) {
+            const detail = String(
+                error.stderr || error.message || "Unknown yt-dlp error"
+            )
+                .trim()
+                .split("\n")
+                .slice(-5)
+                .join(" ");
 
-    const result = await response.json();
-    const audioUrl = result?.data?.url;
+            throw new Error(`yt-dlp audio download failed: ${detail}`);
+        }
 
-    if (
-        typeof audioUrl !== "string" ||
-        !/^https?:\/\//i.test(audioUrl)
-    ) {
-        throw new Error(
-            result?.message ||
-            result?.error ||
-            "Audio URL was not returned by the download service."
+        const files = await readdir(tempDir);
+        const audioFile = files.find(file =>
+            file.toLowerCase().endsWith(".mp3")
         );
-    }
 
-    return audioUrl;
+        if (!audioFile) {
+            throw new Error("yt-dlp finished but did not produce an MP3 file.");
+        }
+
+        const audioBuffer = await readFile(join(tempDir, audioFile));
+
+        if (!audioBuffer.length) {
+            throw new Error("Downloaded audio file is empty.");
+        }
+
+        if (audioBuffer.length > MAX_AUDIO_SIZE) {
+            throw new Error("Audio exceeds the 50 MB WhatsApp sending limit.");
+        }
+
+        return audioBuffer;
+    } finally {
+        await rm(tempDir, {
+            recursive: true,
+            force: true
+        }).catch(() => {});
+    }
 }
 
 function getFriendlyError(error) {
@@ -267,12 +313,12 @@ export const song = {
                 `_*downloading ${selected.title}*_`
             );
 
-            const audioUrl = await getAudioUrl(selected.url);
+            const audioBuffer = await downloadAudio(selected.url);
 
             await sock.sendMessage(
                 jid,
                 {
-                    audio: { url: audioUrl },
+                    audio: audioBuffer,
                     mimetype: "audio/mpeg",
                     ptt: false
                 },
