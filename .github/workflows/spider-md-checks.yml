@@ -35,6 +35,7 @@ jobs:
         run: |
           node --check src/plugins/play.js
           node --check src/utils/youtubePlayback.js
+          node --check src/utils/processedMessageStore.js
           node --check src/plugins/afk.js
           node --check src/plugins/jarvismdinspired.js
           node --check src/plugins/stickerTools.js
