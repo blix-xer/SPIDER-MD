@@ -1,5 +1,3 @@
-import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import {
@@ -46,7 +44,12 @@ function getFileExtension(mime, filename, fallback = "bin") {
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"xlsx",
         "application/vnd.ms-powerpoint":"ppt",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation":"pptx",
-        "application/zip":"zip", "application/json":"json"
+        "application/zip":"zip", "application/json":"json",
+        "application/vnd.oasis.opendocument.text":"odt",
+        "application/vnd.oasis.opendocument.spreadsheet":"ods",
+        "application/vnd.oasis.opendocument.presentation":"odp",
+        "application/epub+zip":"epub", "application/x-7z-compressed":"7z",
+        "application/x-rar-compressed":"rar", "application/gzip":"gz", "application/x-tar":"tar"
     };
     return map[mime] || fallback;
 }
@@ -95,7 +98,7 @@ export const urlPlugin = {
     name: "url",
     aliases: [],
     category: "TOOLS",
-    description: "Upload replied media and generate a public URL.",
+    description: "Upload replied media or documents without changing their original format and generate a public URL.",
 
     async execute(sock, message) {
         const jid = message.key.remoteJid;
@@ -104,7 +107,7 @@ export const urlPlugin = {
 
         if (!context?.quotedMessage || !context?.stanzaId) {
             return sock.sendMessage(jid, {
-                text: "Reply to an image, video, audio or sticker with .url"
+                text: "Reply to an image, video, audio, sticker or document with .url"
             }, { quoted: message });
         }
 
