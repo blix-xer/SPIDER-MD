@@ -252,7 +252,7 @@ export const autoDl = {
         }
 
         if (action !== "on" && action !== "off") {
-            return sendText("Use .autodl on, .autodl off, or .autodl status.");
+            return sendText("Use " + config.prefix + "autodl on, " + config.prefix + "autodl off, or " + config.prefix + "autodl status.");
         }
 
         const enabled = action === "on";
