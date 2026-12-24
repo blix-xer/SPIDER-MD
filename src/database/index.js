@@ -18,6 +18,8 @@ function parseDatabaseUrl(value) {
         return { type: "mongodb", url: configured };
     }
 
+    if (configured === ":memory:") return { type: "sqlite", location: ":memory:" };
+
     let location = configured;
     if (location.startsWith("sqlite://")) {
         location = decodeURIComponent(location.slice("sqlite://".length));
