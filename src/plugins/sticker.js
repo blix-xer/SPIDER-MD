@@ -3,10 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import webpmux from "node-webpmux";
+import { config } from "../config.js";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 
-const PACK_NAME = "SPIDER-MD/BLIX-XER";
-const PACK_PUBLISHER = "BLIX-XER";
+const PACK_NAME = `${config.stickerPackName}/${config.stickerPackPublisher}`;
+const PACK_PUBLISHER = config.stickerPackPublisher;
 
 const MAX_VIDEO_SECONDS = 6;
 const MAX_STICKER_SIZE = 1024 * 1024;
