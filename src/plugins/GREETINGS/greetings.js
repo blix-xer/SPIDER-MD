@@ -101,7 +101,7 @@ function getMentionName(jid) {
 }
 
 function getDate() {
-    return new Date().toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" });
+    return new Date().toLocaleDateString("en", { timeZone: config.timezone, year: "numeric", month: "long", day: "numeric" });
 }
 
 function getPlatform() {
@@ -241,12 +241,26 @@ export async function handleGroupParticipantsUpdate(sock, update) {
         if (action !== "add" && action !== "remove") return;
 
         const settings = await readSettings();
-        const groupSettings = settings[jid];
-        if (!groupSettings) return;
+        const groupSettings = settings[jid] || {};
 
         const type = action === "add" ? "welcome" : "goodbye";
-        const greeting = groupSettings[type];
-        if (!greeting || greeting.status !== "true" || !greeting.message) return;
+        const configuredGreeting = groupSettings[type];
+        const environmentMessage = type === "welcome"
+            ? config.welcomeMessage
+            : config.goodbyeMessage;
+        const greeting = configuredGreeting || (
+            environmentMessage
+                ? { status: "true", message: environmentMessage }
+                : null
+        );
+
+        if (
+            !greeting ||
+            greeting.status !== "true" ||
+            !greeting.message
+        ) {
+            return;
+        }
 
         const metadata = await getGroup(sock, jid);
         if (!metadata) return;
