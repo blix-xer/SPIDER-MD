@@ -1,4 +1,4 @@
-import { config } from "../config.js";
+import { getGroupManageMessage } from "./manage.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -597,8 +597,12 @@ export async function handleGroupStatus(sock, message) {
 
         const mention = `@${displayMention(targetJid)}`;
 
+        const warningMessage =
+            await getGroupManageMessage(groupJid, "antigstatus") ||
+            "Group status is not allowed in this group.";
+
         await sock.sendMessage(groupJid, {
-            text: `${mention} ${config.antiGStatusMessage}`,
+            text: `${mention} ${warningMessage}`,
             mentions: [targetJid]
         });
 
