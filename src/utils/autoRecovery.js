@@ -89,6 +89,10 @@ function cleanErrorCache() {
 async function notifyOwner(sock, text) {
     console.log(text);
 
+    if (!config.errorMessages) {
+        return false;
+    }
+
     if (
         !sock ||
         typeof sock.sendMessage !== "function" ||
