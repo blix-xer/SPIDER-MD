@@ -1,20 +1,25 @@
 services:
-  - type: worker
+  - type: web
     name: spider-md
     runtime: docker
+    plan: free
     repo: https://github.com/blix-xer/SPIDER-MD
-    branch: main
+    branch: feature/supabase-session-handoff-baileys-7-2-4-final
     region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: production
       - key: PAIRING_MODE
         value: qr
-      - key: GITHUB_TOKEN
+      - key: PAIRING_SESSION_ID
         sync: false
-    disk:
-      name: spider-md-data
-      mountPath: /app/data
-      sizeGB: 1
+      - key: SUPABASE_URL
+        value: https://rfhyeiiybfsltkiggptt.supabase.co
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SESSION_ENCRYPTION_KEY
+        sync: false

@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import webpmux from "node-webpmux";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { config } from "../config.js";
 
 const { Image } = webpmux;
 const PACK_NAME = "SPIDER-MD/BLIX-XER";
@@ -79,6 +80,7 @@ function getContext(content) {
         content.videoMessage?.contextInfo ||
         content.documentMessage?.contextInfo ||
         content.stickerMessage?.contextInfo ||
+        content.audioMessage?.contextInfo ||
         null
     );
 }
@@ -98,6 +100,10 @@ function getMedia(content) {
         return { type: "image", content: current };
     }
 
+    if (current.audioMessage) {
+        return { type: "audio", content: current };
+    }
+
     if (current.videoMessage) {
         return { type: "video", content: current };
     }
@@ -113,6 +119,10 @@ function getMedia(content) {
 
         if (mime.startsWith("video/")) {
             return { type: "video", content: current };
+        }
+
+        if (mime.startsWith("audio/")) {
+            return { type: "audio", content: current };
         }
     }
 
@@ -175,6 +185,113 @@ async function downloadMedia(sock, target) {
     }
 
     return buffer;
+}
+
+async function downloadAudioArtwork(urlValue) {
+    let url;
+
+    try {
+        url = new URL(urlValue);
+    } catch {
+        throw new Error("AUDIO_DATA must contain a valid artwork URL.");
+    }
+
+    if (!["http:", "https:"].includes(url.protocol)) {
+        throw new Error("The AUDIO_DATA artwork URL must use HTTP or HTTPS.");
+    }
+
+    const response = await fetch(url, {
+        signal: AbortSignal.timeout(15000),
+        headers: { accept: "image/jpeg,image/png,image/webp,image/gif" }
+    });
+
+    if (!response.ok) {
+        throw new Error(`Artwork server returned HTTP ${response.status}.`);
+    }
+
+    const mime = String(response.headers.get("content-type") || "")
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
+
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)) {
+        throw new Error("The AUDIO_DATA artwork URL must return a JPEG, PNG, WEBP or GIF image.");
+    }
+
+    const declaredSize = Number(response.headers.get("content-length") || 0);
+
+    if (declaredSize > 5 * 1024 * 1024) {
+        throw new Error("Audio cover artwork must be 5 MB or smaller.");
+    }
+
+    if (!response.body) {
+        throw new Error("Unable to download the audio cover artwork.");
+    }
+
+    const chunks = [];
+    let total = 0;
+
+    for await (const chunk of response.body) {
+        total += chunk.length;
+
+        if (total > 5 * 1024 * 1024) {
+            throw new Error("Audio cover artwork must be 5 MB or smaller.");
+        }
+
+        chunks.push(Buffer.from(chunk));
+    }
+
+    if (!total) {
+        throw new Error("The audio cover artwork is empty.");
+    }
+
+    return Buffer.concat(chunks);
+}
+
+async function createTaggedAudio(buffer, directory) {
+    const { title, artist, imageUrl } = config.audioData;
+
+    if (!title || !artist || !imageUrl) {
+        throw new Error("Configure AUDIO_DATA as title;artist;image_url in the service environment.");
+    }
+
+    if (title.length > 200 || artist.length > 200) {
+        throw new Error("AUDIO_DATA title and artist must each be 200 characters or fewer.");
+    }
+
+    const inputPath = path.join(directory, "audio-input");
+    const artworkPath = path.join(directory, "audio-cover");
+    const outputPath = path.join(directory, "audio-tagged.mp3");
+
+    await fs.writeFile(inputPath, buffer);
+    await fs.writeFile(artworkPath, await downloadAudioArtwork(imageUrl));
+
+    await runFFmpeg([
+        "-y",
+        "-i", inputPath,
+        "-i", artworkPath,
+        "-map", "0:a:0",
+        "-map", "1:v:0",
+        "-map_metadata", "-1",
+        "-c:a", "libmp3lame",
+        "-q:a", "2",
+        "-c:v", "mjpeg",
+        "-id3v2_version", "3",
+        "-metadata", `title=${title}`,
+        "-metadata", `artist=${artist}`,
+        "-metadata:s:v", "title=Album cover",
+        "-metadata:s:v", "comment=Cover (front)",
+        "-disposition:v:0", "attached_pic",
+        outputPath
+    ]);
+
+    const result = await fs.readFile(outputPath);
+
+    if (!result.length) {
+        throw new Error("Audio metadata processing produced an empty file.");
+    }
+
+    return result;
 }
 
 function buildExif(packName = PACK_NAME, publisher = PACK_PUBLISHER) {
@@ -360,15 +477,37 @@ export const exif = {
 export const take = {
     name: "take",
     category: "CONVERTER",
-    description: "Change sticker pack metadata",
+    description: "Change sticker metadata or add audio tags and cover artwork",
 
     async execute(sock, message, args) {
         return executeSafely("take", sock, message, async () => {
             const target = getTarget(message);
 
-            requireSticker(target, target?.media.animated === true);
+            if (!target) {
+                throw new Error("Reply to a sticker or audio file with this command.");
+            }
 
             const buffer = await downloadMedia(sock, target.target);
+
+            if (target.media.type === "audio") {
+                return withTempDirectory(async directory => {
+                    const taggedAudio = await createTaggedAudio(buffer, directory);
+
+                    return sock.sendMessage(
+                        message.key.remoteJid,
+                        {
+                            audio: taggedAudio,
+                            mimetype: "audio/mpeg",
+                            fileName: "SPIDER-MD.mp3",
+                            ptt: false
+                        },
+                        { quoted: message }
+                    );
+                });
+            }
+
+            requireSticker(target, target.media.animated === true);
+
             const custom = args.join(" ").trim();
             const parts = custom
                 ? custom.split(";")

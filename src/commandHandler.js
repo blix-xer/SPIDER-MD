@@ -20,6 +20,7 @@ import {
 } from "./plugins/runtime.js";
 
 import { play } from "./plugins/play.js";
+import { update } from "./plugins/update.js";
 import { insta } from "./plugins/insta.js";
 import { fb } from "./plugins/fb.js";
 import { song } from "./plugins/song.js";
@@ -33,6 +34,7 @@ import {
     crop
 } from "./plugins/stickerTools.js";
 import { ytv } from "./plugins/ytv.js";
+import { yts } from "./plugins/yts.js";
 import { mp3 } from "./plugins/mp3.js";
 import { enhance } from "./plugins/enhance.js";
 import { pinterest } from "./plugins/pinterest.js";
@@ -61,6 +63,8 @@ import { fancy } from "./plugins/fancy.js";
 import { trim } from "./plugins/trim.js";
 import { tts } from "./plugins/tts.js";
 import { lyrics } from "./plugins/lyrics.js";
+import { afkPlugin } from "./plugins/afk.js";
+import { jarvisInspiredPlugins } from "./plugins/jarvismdinspired.js";
 
 const pluginList = [
     ping,
@@ -75,6 +79,7 @@ const pluginList = [
     uptimePlugin,
     runtimePlugin,
     play,
+    update,
     insta,
     fb,
     song,
@@ -88,14 +93,17 @@ const pluginList = [
     circle,
     crop,
     ytv,
+    yts,
     mp3,
     enhance,
     pinterest,
     spotify,
     find,
     lyrics,
+    afkPlugin,
     vv,
     ...whatsappPlugins,
+    ...jarvisInspiredPlugins,
     ...groupPlugins,
     ...groupExtraPlugins,
     welcomePlugin,
@@ -246,6 +254,35 @@ export async function handleMessage(sock, message) {
             }
 
             const handled = await ytv.handleReply(
+                sock,
+                message,
+                text
+            );
+
+            if (handled) return;
+        }
+
+        // YTS numbered search-result replies.
+        if (text && yts.hasPendingReply(message)) {
+            const ownerMessage = isOwnerMessage(
+                sock,
+                message,
+                config.ownerNumber
+            );
+
+            const currentMode = await getCurrentMode();
+
+            if (
+                currentMode === "private" &&
+                !ownerMessage
+            ) {
+                console.log(
+                    "[SPIDER-MD] Blocked YTS reply | Mode: PRIVATE"
+                );
+                return;
+            }
+
+            const handled = await yts.handleReply(
                 sock,
                 message,
                 text

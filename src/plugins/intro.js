@@ -7,6 +7,7 @@ import path from "path";
 import dns from "dns/promises";
 import net from "net";
 import { downloadMediaMessage, jidNormalizedUser } from "@whiskeysockets/baileys";
+import { readRuntimeJson, writeRuntimeJson } from "../utils/runtimeStore.js";
 
 const DATA_FILE = path.join(process.cwd(), "data", "intro-profiles.json");
 const PHOTO_DIR = path.join(process.cwd(), "data", "intro-photos");
@@ -27,29 +28,11 @@ function withProfileLock(task) {
 }
 
 async function readProfiles() {
-    await introDirsReady;
-
-    try {
-        return JSON.parse(
-            await fs.promises.readFile(DATA_FILE, "utf8")
-        );
-    } catch {
-        return {};
-    }
+    return readRuntimeJson("intro-profiles", DATA_FILE, {});
 }
 
 async function saveProfiles(data) {
-    await introDirsReady;
-
-    const temporaryFile =
-        `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
-
-    await fs.promises.writeFile(
-        temporaryFile,
-        JSON.stringify(data, null, 2)
-    );
-
-    await fs.promises.rename(temporaryFile, DATA_FILE);
+    await writeRuntimeJson("intro-profiles", DATA_FILE, data);
 }
 
 function getSender(message, sock) {

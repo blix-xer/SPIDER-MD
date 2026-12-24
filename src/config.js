@@ -1,6 +1,7 @@
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
+import { readRuntimeJson } from "./utils/runtimeStore.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const VAR_FILE = path.join(DATA_DIR, "variables.json");
@@ -34,6 +35,17 @@ export function updateConfigVariables(data) {
     variablesCache = { ...data };
 }
 
+export async function loadConfigVariables() {
+    const data = await readRuntimeJson("variables", VAR_FILE, variablesCache);
+
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new TypeError("Stored configuration variables are invalid.");
+    }
+
+    updateConfigVariables(data);
+    return variablesCache;
+}
+
 function getSetting(key, fallback, maxLength = 40) {
     const value = variablesCache[key];
 
@@ -46,6 +58,28 @@ function getSetting(key, fallback, maxLength = 40) {
     }
 
     return value.trim();
+}
+
+const DEFAULT_AUDIO_DATA = Object.freeze({
+    title: "ʙʟɪx-xᴇʀ",
+    artist: "ꜱᴩɪᴅᴇʀ-ᴍᴅ",
+    imageUrl: "https://i.ibb.co/MyzQHyQw/temp-1798082769166-fgde38.jpg"
+});
+
+function parseAudioData() {
+    const rawValue = String(process.env.AUDIO_DATA || "").trim();
+
+    if (!rawValue) {
+        return { ...DEFAULT_AUDIO_DATA };
+    }
+
+    const parts = rawValue.split(";");
+
+    return {
+        title: parts[0]?.trim() || DEFAULT_AUDIO_DATA.title,
+        artist: parts[1]?.trim() || DEFAULT_AUDIO_DATA.artist,
+        imageUrl: parts.slice(2).join(";").trim() || DEFAULT_AUDIO_DATA.imageUrl
+    };
 }
 
 function detectPlatform() {
@@ -78,6 +112,10 @@ export const config = {
         return getSetting("ownername", "BLIX-XER");
     },
 
+    get audioData() {
+        return parseAudioData();
+    },
+
     ownerNumber: "918075298454",
 
     get prefix() {
@@ -85,7 +123,7 @@ export const config = {
 
         if (
             !prefix ||
-            /\s/.test(prefix)
+            /\\s/.test(prefix)
         ) {
             return ".";
         }
@@ -93,7 +131,7 @@ export const config = {
         return prefix;
     },
 
-    version: "1.1.0",
+    version: "1.1.1",
     get mode() {
         return String(variablesCache.mode || "private").toLowerCase() === "public"
             ? "public"

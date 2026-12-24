@@ -1,38 +1,17 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-
 import { config, updateConfigVariables } from "../config.js";
+import { readRuntimeJson, writeRuntimeJson } from "../utils/runtimeStore.js";
 import { isOwnerMessage } from "../utils/identity.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "variables.json");
 
 async function readVariables() {
-    try {
-        const raw = await fs.readFile(DATA_FILE, "utf8");
-        const data = JSON.parse(raw);
-
-        return data && typeof data === "object" && !Array.isArray(data)
-            ? data
-            : {};
-    } catch (error) {
-        if (error.code === "ENOENT") return {};
-        throw error;
-    }
+    return readRuntimeJson("variables", DATA_FILE, {});
 }
 
 async function saveVariables(data) {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-
-    const temporary = \`${DATA_FILE}.tmp\`;
-
-    await fs.writeFile(
-        temporary,
-        JSON.stringify(data, null, 2),
-        "utf8"
-    );
-
-    await fs.rename(temporary, DATA_FILE);
+    await writeRuntimeJson("variables", DATA_FILE, data);
 }
 
 function getCurrentMode(data) {
@@ -64,7 +43,7 @@ export const modePlugin = {
                     text:
                         "╭━━━〔 SPIDER-MD MODE 〕━━━\n" +
                         "┃\n" +
-                        \`┃ Current Mode : \${currentMode.toUpperCase()}\n\` +
+                        `┃ Current Mode : ${currentMode.toUpperCase()}\n` +
                         "┃\n" +
                         "┃ .mode private\n" +
                         "┃ .mode public\n" +
@@ -93,8 +72,8 @@ export const modePlugin = {
             jid,
             {
                 text:
-                    \`SPIDER-MD mode changed successfully.\n\n\` +
-                    \`New Mode : \${requestedMode.toUpperCase()}\`
+                    `SPIDER-MD mode changed successfully.\n\n` +
+                    `New Mode : ${requestedMode.toUpperCase()}`
             },
             { quoted: message }
         );

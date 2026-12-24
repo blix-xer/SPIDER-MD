@@ -64,13 +64,7 @@ export const ownerPlugins = [
         description: "Save a custom bot variable",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
+            if (!isOwner(sock, message)) return;
 
             const key = args.shift();
             const value = args.join(" ");
@@ -115,13 +109,7 @@ export const ownerPlugins = [
         description: "Read a saved bot variable",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
+            if (!isOwner(sock, message)) return;
 
             const key = args[0];
 
@@ -153,13 +141,7 @@ export const ownerPlugins = [
         description: "Delete a saved bot variable",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
+            if (!isOwner(sock, message)) return;
 
             const key = args[0];
 

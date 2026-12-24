@@ -3,7 +3,7 @@ FROM node:24-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app
 
-ARG YT_DLP_VERSION=2026.10.26
+ARG YT_DLP_VERSION=2026.12.12
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -12,6 +12,7 @@ RUN apt-get update \
         ffmpeg \
         gosu \
         libchromaprint-tools \
+        python3 \
     && curl -fsSL \
         "https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp" \
         -o /usr/local/bin/yt-dlp \
@@ -19,7 +20,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev \
+RUN npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
+    && npm ci --omit=dev --no-audit --no-fund \
     && npm cache clean --force
 
 COPY --chown=node:node . .

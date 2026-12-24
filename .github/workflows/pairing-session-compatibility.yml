@@ -1,0 +1,61 @@
+name: Pairing Session Compatibility
+
+on:
+  push:
+    branches:
+      - feature/supabase-session-handoff-baileys-7-2-4-final
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pairing-session-compatibility
+  cancel-in-progress: false
+
+jobs:
+  verify-and-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/supabase-session-handoff-baileys-7-2-4-final
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Regenerate package lock
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install exactly from regenerated lock
+        run: npm ci --no-audit --no-fund
+
+      - name: Check all repository JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          find . -type f -name '*.js' -not -path './node_modules/*' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+          find . -type f -name '*.mjs' -not -path './node_modules/*' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+          find . -type f -name '*.cjs' -not -path './node_modules/*' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+
+      - name: Verify installed Baileys version
+        run: node --input-type=module -e "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const p = require('./node_modules/@whiskeysockets/baileys/package.json'); if (p.version !== '7.2.4') throw new Error('Expected Baileys 7.2.4, found ' + p.version); console.log('Baileys', p.version)"
+
+      - name: Commit regenerated lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "package-lock.json is already current."
+          else
+            git commit -m "Regenerate lockfile for Baileys 7.2.4"
+            git push origin HEAD:feature/supabase-session-handoff-baileys-7-2-4-final
+          fi

@@ -81,13 +81,7 @@ export const pluginManagerPlugins = [
         description: "Register an external plugin",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
+            if (!isOwner(sock, message)) return;
 
             const action = (
                 args.shift() || ""
@@ -144,13 +138,7 @@ export const pluginManagerPlugins = [
         description: "List registered external plugins",
 
         async execute(sock, message) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
+            if (!isOwner(sock, message)) return;
 
             const registered = await readRegistry();
 

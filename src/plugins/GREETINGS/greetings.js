@@ -1,26 +1,16 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-
 import { config } from "../../config.js";
+import { readRuntimeJson, writeRuntimeJson } from "../../utils/runtimeStore.js";
 
 const DATA_FILE = path.join(process.cwd(), "data", "greetings.json");
 const GROUP_SUFFIX = "@g.us";
 
 async function readSettings() {
-    try {
-        const data = JSON.parse(await fs.readFile(DATA_FILE, "utf8"));
-        return data && typeof data === "object" ? data : {};
-    } catch (error) {
-        if (error.code !== "ENOENT") console.error("[SPIDER-MD] Greetings settings read error:", error);
-        return {};
-    }
+    return readRuntimeJson("greetings", DATA_FILE, {});
 }
 
 async function writeSettings(data) {
-    await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
-    const temporaryFile = DATA_FILE + ".tmp";
-    await fs.writeFile(temporaryFile, JSON.stringify(data, null, 2), "utf8");
-    await fs.rename(temporaryFile, DATA_FILE);
+    await writeRuntimeJson("greetings", DATA_FILE, data);
 }
 
 function canonicalJid(value) {
