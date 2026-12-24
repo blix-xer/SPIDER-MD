@@ -11,7 +11,7 @@
     "start": "node src/index.js"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "@whiskeysockets/baileys": "^7.3.0",
     "node-webpmux": "^3.2.1",
     "pino": "^9.6.0",
     "qrcode-terminal": "^0.12.0"
