@@ -126,18 +126,40 @@ export const config = {
         return getBooleanEnv("ALWAYS_ONLINE", false);
     },
 
+    get botInfo() {
+        return String(process.env.BOT_INFO || "").split(";");
+    },
+
     get botName() {
-        return getSetting("botname", "SPIDER-MD");
+        return this.botInfo[0]?.trim() ||
+            getSetting("botname", "SPIDER-MD");
     },
 
     get ownerName() {
-        return getSetting("ownername", "BLIX-XER");
+        return this.botInfo[1]?.trim() ||
+            getSetting("ownername", "BLIX-XER");
+    },
+
+    get botInfoMedia() {
+        return this.botInfo[2]?.trim() || "";
+    },
+
+    get sudoNumbers() {
+        return String(process.env.SUDO || "")
+            .split(",")
+            .map(number => number.replace(/\\D/g, ""))
+            .filter(number => /^\\d{8,15}$/.test(number));
+    },
+
+    get timezone() {
+        return process.env.TIMEZONE?.trim() || "Asia/Kolkata";
     },
 
     ownerNumber: "918075298454",
 
     get prefix() {
-        const prefix = getSetting("prefix", ".", 5);
+        const prefix = process.env.PREFIX?.trim() ||
+            getSetting("prefix", ".", 5);
 
         if (
             !prefix ||
@@ -151,9 +173,11 @@ export const config = {
 
     version: "1.1.0",
     get mode() {
-        return String(variablesCache.mode || "private").toLowerCase() === "public"
-            ? "public"
-            : "private";
+        const selectedMode = String(
+            process.env.WORK_TYPE || process.env.MODE || variablesCache.mode || "private"
+        ).toLowerCase();
+
+        return selectedMode === "public" ? "public" : "private";
     },
     platform: detectPlatform()
 };
