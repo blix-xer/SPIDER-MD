@@ -342,7 +342,7 @@ async function sendMenu(sock, message, context) {
         const gifPlayback = /&gif$/i.test(botInfoMedia);
         const mediaUrl = botInfoMedia.replace(/&gif$/i, "");
 
-        if (/\\.(?:mp4|gif)(?:\\?.*)?$/i.test(mediaUrl) || gifPlayback) {
+        if (/\.(?:mp4|gif)(?:\?.*)?$/i.test(mediaUrl) || gifPlayback) {
             return sock.sendMessage(
                 message.key.remoteJid,
                 {
