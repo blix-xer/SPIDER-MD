@@ -1,7 +1,6 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import {
     SPIDER_API_URL,
@@ -30,100 +29,65 @@ function unwrapMessage(message) {
     return content || {};
 }
 
-function runFFmpeg(args) {
-    return new Promise((resolve, reject) => {
-        const process = spawn("ffmpeg", args, {
-            stdio: ["ignore", "ignore", "pipe"]
-        });
 
-        let errorOutput = "";
+function getFileExtension(mime, filename, fallback = "bin") {
+    const ext = path.extname(filename || "").toLowerCase();
+    if (/^\.[a-z0-9]{1,8}$/.test(ext)) return ext.slice(1);
 
-        process.stderr.on("data", chunk => {
-            errorOutput += chunk.toString();
-        });
+    const map = {
+        "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp", "image/gif":"gif",
+        "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov", "video/x-matroska":"mkv",
+        "audio/mpeg":"mp3", "audio/mp4":"m4a", "audio/aac":"aac", "audio/wav":"wav",
+        "audio/x-wav":"wav", "audio/ogg":"ogg", "audio/webm":"weba", "audio/flac":"flac",
+        "application/pdf":"pdf", "text/plain":"txt", "text/csv":"csv", "application/rtf":"rtf",
+        "application/msword":"doc",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document":"docx",
+        "application/vnd.ms-excel":"xls",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"xlsx",
+        "application/vnd.ms-powerpoint":"ppt",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation":"pptx",
+        "application/zip":"zip", "application/json":"json"
+    };
+    return map[mime] || fallback;
+}
 
-        process.on("error", reject);
-
-        process.on("close", code => {
-            if (code === 0) return resolve();
-
-            reject(new Error(
-                errorOutput.slice(-1200) || `FFmpeg exited with code ${code}`
-            ));
-        });
-    });
+function safeFilename(value, fallback) {
+    const base = path.basename(String(value || fallback || "file"));
+    const cleaned = base.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 120);
+    return cleaned || fallback || "file.bin";
 }
 
 function getMediaDetails(message) {
     const content = unwrapMessage(message);
-
     for (const [key, value] of Object.entries(content)) {
         if (!value || typeof value !== "object") continue;
 
         if (key === "imageMessage") {
-            return {
-                type: "image",
-                mime: value.mimetype || "image/jpeg",
-                extension: "jpg"
-            };
+            const mime = value.mimetype || "image/jpeg";
+            return { mime, filename: `image.${getFileExtension(mime, "", "jpg")}` };
         }
-
         if (key === "videoMessage") {
-            return {
-                type: "video",
-                mime: value.mimetype || "video/mp4",
-                extension: "mp4"
-            };
+            const mime = value.mimetype || "video/mp4";
+            return { mime, filename: `video.${getFileExtension(mime, "", "mp4")}` };
         }
-
         if (key === "audioMessage") {
-            return {
-                type: "audio",
-                mime: value.mimetype || "audio/ogg",
-                extension: "ogg"
-            };
+            const mime = value.mimetype || "audio/ogg";
+            return { mime, filename: `audio.${getFileExtension(mime, "", "ogg")}` };
         }
-
         if (key === "stickerMessage") {
-            return {
-                type: "sticker",
-                mime: "image/webp",
-                extension: "webp"
-            };
+            return { mime: "image/webp", filename: "sticker.webp" };
         }
-
         if (key === "documentMessage") {
-            const mime = value.mimetype || "";
-            const filename = value.fileName || "";
-            const extension =
-                path.extname(filename).replace(".", "").toLowerCase();
-
-            if (mime.startsWith("image/")) {
-                return {
-                    type: "image",
-                    mime,
-                    extension: extension || "jpg"
-                };
-            }
-
-            if (mime.startsWith("video/")) {
-                return {
-                    type: "video",
-                    mime,
-                    extension: extension || "mp4"
-                };
-            }
-
-            if (mime.startsWith("audio/")) {
-                return {
-                    type: "audio",
-                    mime,
-                    extension: extension || "ogg"
-                };
-            }
+            const mime = value.mimetype || "application/octet-stream";
+            const filename = safeFilename(value.fileName, `document.${getFileExtension(mime)}`);
+            return {
+                mime,
+                filename: filename.includes(".")
+                    ? filename
+                    : `${filename}.${getFileExtension(mime)}`
+            };
         }
     }
-
     return null;
 }
 
@@ -154,7 +118,7 @@ export const urlPlugin = {
 
         if (!details) {
             return sock.sendMessage(jid, {
-                text: "Unsupported media. Reply to an image, video, audio or sticker."
+                text: "Unsupported file. Reply to an image, video, audio, sticker or document with .url"
             }, { quoted: message });
         }
 
@@ -166,17 +130,6 @@ export const urlPlugin = {
                 ? { participant: context.participant }
                 : {})
         };
-
-        const tempDir = await fs.mkdtemp(
-            path.join(os.tmpdir(), "spider-url-")
-        );
-
-        const inputPath = path.join(
-            tempDir,
-            `input.${details.extension}`
-        );
-
-        const outputPath = path.join(tempDir, "output.mp4");
 
         try {
             const mediaBuffer = await downloadMediaMessage(
@@ -192,102 +145,15 @@ export const urlPlugin = {
             );
 
             if (!mediaBuffer?.length) {
-                throw new Error("Could not download the quoted media.");
-            }
-
-            await fs.writeFile(inputPath, mediaBuffer);
-
-            let uploadBuffer;
-            let uploadMime;
-            let uploadFilename;
-
-            if (details.type === "image") {
-                const imageExtensions = {
-                    "image/jpeg": "jpg",
-                    "image/png": "png",
-                    "image/webp": "webp"
-                };
-
-                const extension = imageExtensions[details.mime];
-
-                if (!extension) {
-                    throw new Error("Only JPG, PNG and WEBP images are supported.");
-                }
-
-                uploadBuffer = mediaBuffer;
-                uploadMime = details.mime;
-                uploadFilename = `image.${extension}`;
-
-            } else if (details.type === "audio") {
-                await runFFmpeg([
-                    "-f", "lavfi",
-                    "-i", "color=c=black:s=640x360:r=25",
-                    "-i", inputPath,
-                    "-map", "0:v:0",
-                    "-map", "1:a:0",
-                    "-c:v", "libx264",
-                    "-preset", "ultrafast",
-                    "-pix_fmt", "yuv420p",
-                    "-c:a", "aac",
-                    "-b:a", "128k",
-                    "-shortest",
-                    "-movflags", "+faststart",
-                    "-y", outputPath
-                ]);
-
-                uploadBuffer = await fs.readFile(outputPath);
-                uploadMime = "video/mp4";
-                uploadFilename = "audio.mp4";
-
-            } else if (details.type === "sticker") {
-                await runFFmpeg([
-                    "-stream_loop", "-1",
-                    "-i", inputPath,
-                    "-t", "3",
-                    "-vf",
-                    "scale=640:640:force_original_aspect_ratio=decrease," +
-                    "pad=640:640:(ow-iw)/2:(oh-ih)/2:color=black,fps=25",
-                    "-an",
-                    "-c:v", "libx264",
-                    "-preset", "ultrafast",
-                    "-pix_fmt", "yuv420p",
-                    "-movflags", "+faststart",
-                    "-y", outputPath
-                ]);
-
-                uploadBuffer = await fs.readFile(outputPath);
-                uploadMime = "video/mp4";
-                uploadFilename = "sticker.mp4";
-
-            } else {
-                await runFFmpeg([
-                    "-i", inputPath,
-                    "-map", "0:v:0",
-                    "-map", "0:a?",
-                    "-c:v", "libx264",
-                    "-preset", "ultrafast",
-                    "-crf", "23",
-                    "-pix_fmt", "yuv420p",
-                    "-c:a", "aac",
-                    "-b:a", "128k",
-                    "-movflags", "+faststart",
-                    "-y", outputPath
-                ]);
-
-                uploadBuffer = await fs.readFile(outputPath);
-                uploadMime = "video/mp4";
-                uploadFilename = "video.mp4";
+                throw new Error("Could not download the quoted file.");
             }
 
             const form = new FormData();
-
             form.append(
                 "media",
-                new Blob([uploadBuffer], { type: uploadMime }),
-                uploadFilename
+                new Blob([mediaBuffer], { type: details.mime }),
+                details.filename
             );
-
-            form.append("kind", "video");
 
             const response = await fetch(
                 `${SPIDER_API_URL}/api/url/upload`,
@@ -324,12 +190,6 @@ export const urlPlugin = {
             await sock.sendMessage(jid, {
                 text: `URL upload failed: ${error.message}`
             }, { quoted: message });
-
-        } finally {
-            await fs.rm(tempDir, {
-                recursive: true,
-                force: true
-            });
         }
     }
 };
