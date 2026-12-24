@@ -2,15 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 
 let savedSecrets = {};
-try {
-    savedSecrets = JSON.parse(
-        fs.readFileSync(
-            path.join(process.cwd(), "data", "secrets.json"),
-            "utf8"
-        )
-    );
-} catch {
-    // Secret file is optional during local setup.
+for (const secretsPath of [
+    "/etc/secrets/secrets.json",
+    path.join(process.cwd(), "data", "secrets.json")
+]) {
+    try {
+        savedSecrets = JSON.parse(
+            fs.readFileSync(secretsPath, "utf8")
+        );
+        break;
+    } catch {
+        // Try the next supported private-file location.
+    }
 }
 
 let savedConfig = {};
