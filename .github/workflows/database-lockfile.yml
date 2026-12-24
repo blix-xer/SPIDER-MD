@@ -1,0 +1,36 @@
+name: Database adapters validation
+
+on:
+  push:
+    branches:
+      - database/network-adapters
+    paths:
+      - package.json
+      - package-lock.json
+      - src/**
+      - test/**
+      - .github/workflows/database-lockfile.yml
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: database/network-adapters
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/database/index.js
+          node --check src/plugins/advancedUtilities.js
+          node --check src/index.js
+      - name: Run tests
+        run: node --test test/*.test.js
