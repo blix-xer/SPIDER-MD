@@ -11,6 +11,7 @@ import pino from "pino";
 
 import { config } from "./config.js";
 import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js";
+import { handleAutoReaction } from "./utils/autoReaction.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
@@ -536,6 +537,15 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
                 });
         }
         return false;
+    }
+
+    if (eventType === "notify" && !key.fromMe) {
+        void handleAutoReaction(sock, rawMessage, eventType).catch(error => {
+            console.error(
+                "[SPIDER-MD] Automatic reaction failed:",
+                error?.message || error
+            );
+        });
     }
 
     void Promise.resolve()
