@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -516,9 +517,12 @@ export async function handleManageMessage(sock, message) {
     if (!await isBotAdmin(sock, jid)) return;
     try { await sock.sendMessage(jid, { delete: message.key }); } catch (error) { console.error("[SPIDER-MD] Manage delete failed:", error.message); }
     const [rule, action] = checks[0];
-    if (action === "warn") await sock.sendMessage(jid, { text: `@${sender.split("@")[0]}: your message was removed by ${rule}.`, mentions: [sender] });
+    const moderationMessage = rule === "antiword"
+        ? config.antiWordMessage
+        : config.antiLinkMessage;
+    if (action === "warn") await sock.sendMessage(jid, { text: `@${sender.split("@")[0]}: ${moderationMessage}`, mentions: [sender] });
     if (action === "kick") {
-        await sock.sendMessage(jid, { text: `@${sender.split("@")[0]}: removed for violating ${rule}.`, mentions: [sender] });
+        await sock.sendMessage(jid, { text: `@${sender.split("@")[0]}: ${moderationMessage}`, mentions: [sender] });
         try { await sock.groupParticipantsUpdate(jid, [sender], "remove"); } catch (error) { console.error("[SPIDER-MD] Manage kick failed:", error.message); }
     }
 }
@@ -673,6 +677,12 @@ export function startManageScheduler(sock) {
 
                         try {
                             await activeSock.groupSettingUpdate(jid, setting);
+                            if (!isCurrentSocket()) return;
+                            await activeSock.sendMessage(jid, {
+                                text: field === "automute"
+                                    ? config.autoMuteMessage
+                                    : config.autoUnmuteMessage
+                            });
                             if (!isCurrentSocket()) return;
                             item.lastRun = dayKey;
                             changed = true;
