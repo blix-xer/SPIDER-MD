@@ -145,6 +145,20 @@ export const config = {
         return getBooleanEnv("CMD_REACTION", false);
     },
 
+    get autoReaction() {
+        return getBooleanEnv("AUTO_REACTION", false);
+    },
+
+    get autoReactionEmojis() {
+        const values = String(process.env.AUTO_REACTION_EMOJI || "❤️,🔥,👍")
+            .split(",")
+            .map(value => value.trim())
+            .filter(value => value && [...value].length <= 16)
+            .slice(0, 20);
+
+        return values.length ? values : ["❤️", "🔥", "👍"];
+    },
+
     get language() {
         return (process.env.LANGUAGE || "EN").trim().toLowerCase();
     },
