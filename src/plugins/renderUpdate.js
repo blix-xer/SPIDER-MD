@@ -172,9 +172,10 @@ async function triggerUpdate(sock, message, updateInfo) {
     };
 
     await setDocument(PENDING_UPDATE_KEY, pending);
-    await sendReply(sock, message, UPDATING_MESSAGE);
 
     try {
+        await sendReply(sock, message, UPDATING_MESSAGE);
+
         const response = await fetch(
             `${RENDER_API_BASE}/services/${encodeURIComponent(serviceId)}/deploys`,
             {
