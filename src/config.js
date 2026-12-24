@@ -5,6 +5,58 @@ import path from "node:path";
 const DATA_DIR = path.join(process.cwd(), "data");
 const VAR_FILE = path.join(DATA_DIR, "variables.json");
 
+function readEnvironmentFile() {
+    const file = path.join(process.cwd(), "config.env");
+
+    try {
+        const content = fs.readFileSync(file, "utf8");
+
+        for (const line of content.split(/\r?\n/)) {
+            const match = line.match(
+                /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/
+            );
+
+            if (!match || process.env[match[1]] !== undefined) {
+                continue;
+            }
+
+            let value = match[2];
+
+            if (
+                (value.startsWith('"') && value.endsWith('"')) ||
+                (value.startsWith("'") && value.endsWith("'"))
+            ) {
+                value = value.slice(1, -1);
+            } else {
+                value = value.replace(/\s+#.*$/, "");
+            }
+
+            process.env[match[1]] = value;
+        }
+    } catch (error) {
+        if (error.code !== "ENOENT") {
+            console.error(
+                "[SPIDER-MD] Environment file could not be read:",
+                error.message
+            );
+        }
+    }
+}
+
+readEnvironmentFile();
+
+function getBooleanEnv(name, fallback = false) {
+    const value = process.env[name];
+
+    if (value === undefined || !String(value).trim()) {
+        return fallback;
+    }
+
+    return ["1", "true", "yes", "on", "enabled"].includes(
+        String(value).trim().toLowerCase()
+    );
+}
+
 function readVariables() {
     try {
         const content = fs.readFileSync(VAR_FILE, "utf8");
@@ -70,6 +122,10 @@ function detectPlatform() {
 }
 
 export const config = {
+    get alwaysOnline() {
+        return getBooleanEnv("ALWAYS_ONLINE", false);
+    },
+
     get botName() {
         return getSetting("botname", "SPIDER-MD");
     },
