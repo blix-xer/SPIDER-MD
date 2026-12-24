@@ -251,7 +251,7 @@ function buildMenu(message, context, mode) {
     }
 
     const dateTime = new Date().toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
+        timeZone: config.timezone,
         dateStyle: "medium",
         timeStyle: "short"
     });
@@ -332,6 +332,31 @@ async function sendMenu(sock, message, context) {
         return sock.sendMessage(
             message.key.remoteJid,
             { image, caption },
+            { quoted: message }
+        );
+    }
+
+    const botInfoMedia = config.botInfoMedia;
+
+    if (botInfoMedia) {
+        const gifPlayback = /&gif$/i.test(botInfoMedia);
+        const mediaUrl = botInfoMedia.replace(/&gif$/i, "");
+
+        if (/\\.(?:mp4|gif)(?:\\?.*)?$/i.test(mediaUrl) || gifPlayback) {
+            return sock.sendMessage(
+                message.key.remoteJid,
+                {
+                    video: { url: mediaUrl },
+                    caption,
+                    gifPlayback
+                },
+                { quoted: message }
+            );
+        }
+
+        return sock.sendMessage(
+            message.key.remoteJid,
+            { image: { url: mediaUrl }, caption },
             { quoted: message }
         );
     }
