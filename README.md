@@ -109,15 +109,18 @@ Android background restrictions, battery management, storage, and network condit
 
 ## Configuration
 
-SPIDER-MD reads deployment variables from the hosting environment and runtime settings from its data configuration.
+SPIDER-MD reads deployment variables from the hosting environment and can also load local settings from a private `config.env` file. Hosting-provider variables take priority over values in `config.env`. See `config.env.example` for a safe template.
 
-Common connection settings include:
+Common settings include:
 
+- `ALWAYS_ONLINE` — set to `on` to refresh WhatsApp's online presence while connected, or `off` to leave presence unchanged. Defaults to `off`.
 - `PAIRING_MODE` — selects the connection method; QR is the default.
 - `PAIRING_NUMBER` — phone number used for phone-number pairing.
 - `SESSION_ID` — session identifier used for session restoration.
+- `SPIDER_API_URL` and `SPIDER_API_KEY` — configure the SPIDER-API integration.
+- `GITHUB_TOKEN` — enables GitHub-backed session backup.
 
-Set private values through your hosting provider's environment settings. Do not put credentials or session data in public files.
+The always-online option refreshes presence periodically; it cannot guarantee uninterrupted WhatsApp connectivity. Keeping the account marked online can also affect push notifications on the paired phone. Set private values through your hosting provider's environment settings or a private local `config.env` file. Never commit credentials or session data.
 
 ## Note
 
