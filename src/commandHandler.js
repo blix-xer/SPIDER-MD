@@ -33,6 +33,7 @@ import {
     crop
 } from "./plugins/stickerTools.js";
 import { ytv } from "./plugins/ytv.js";
+import { autoDl } from "./plugins/autodl.js";
 import { mp3 } from "./plugins/mp3.js";
 import { enhance } from "./plugins/enhance.js";
 import { pinterest } from "./plugins/pinterest.js";
@@ -88,6 +89,7 @@ const pluginList = [
     circle,
     crop,
     ytv,
+    autoDl,
     mp3,
     enhance,
     pinterest,
