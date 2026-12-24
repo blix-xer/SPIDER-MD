@@ -44,8 +44,6 @@ import {
 } from "./plugins/manage.js";
 
 import {
-    createSessionBackup,
-    restoreSession,
     restoreSupabaseSession
 } from "./utils/sessionManager.js";
 
@@ -335,159 +333,13 @@ async function prepareSession() {
         return await restoreSupabaseSession(SESSION_ID);
     }
 
+    // Termux uses its local Baileys auth directory.
+    // Remote session restoration is handled by Supabase on Render.
     console.log(
-        "[SPIDER-MD] Restoring encrypted session from GitHub..."
-    );
-
-    const restoredFiles = await restoreSession(
-        SESSION_ID,
-        SESSION_DIRECTORY
-    );
-
-    console.log(
-        `[SPIDER-MD] Session restored successfully. Files: ${restoredFiles}`
+        "[SPIDER-MD] No local session found. Starting local pairing."
     );
 
     return null;
-}
-
-/* =========================================================
-   SESSION ID GENERATION AND DELIVERY
-========================================================= */
-
-async function createAndSendSessionId(sock) {
-    if (sessionBackupStarted || SESSION_ID) return;
-
-    sessionBackupStarted = true;
-
-    const pendingFile = "./data/session-id-pending.json";
-    const completedFile = "./data/session-id.json";
-
-    try {
-        const accountJid = sock.user?.id;
-
-        if (!accountJid) {
-            throw new Error(
-                "Could not identify the linked WhatsApp account."
-            );
-        }
-
-        await sleep(2000);
-
-        let generatedSessionId = null;
-
-        // Reuse a pending Session ID after a failed delivery.
-        try {
-            const pending = JSON.parse(
-                await fs.readFile(pendingFile, "utf8")
-            );
-
-            if (
-                typeof pending.sessionId === "string" &&
-                /^Blix-xer:[A-Za-z0-9]{10}$/.test(
-                    pending.sessionId
-                )
-            ) {
-                generatedSessionId = pending.sessionId;
-            }
-        } catch {}
-
-        // Reuse an already completed Session ID.
-        if (!generatedSessionId) {
-            try {
-                const completed = JSON.parse(
-                    await fs.readFile(completedFile, "utf8")
-                );
-
-                if (
-                    typeof completed.sessionId === "string" &&
-                    /^Blix-xer:[A-Za-z0-9]{10}$/.test(
-                        completed.sessionId
-                    )
-                ) {
-                    sessionBackupStarted = false;
-                    sessionIdConfirmed = true;
-
-                    console.log(
-                        "[SPIDER-MD] A saved Session ID already exists."
-                    );
-
-                    return;
-                }
-            } catch {}
-        }
-
-        // Create a backup only when no existing ID is available.
-        if (!generatedSessionId) {
-            console.log(
-                "[SPIDER-MD] Creating encrypted session backup..."
-            );
-
-            generatedSessionId = await createSessionBackup(
-                SESSION_DIRECTORY
-            );
-
-            await fs.mkdir("./data", {
-                recursive: true
-            });
-
-            await fs.writeFile(
-                pendingFile,
-                JSON.stringify({
-                    sessionId: generatedSessionId
-                }),
-                { mode: 0o600 }
-            );
-        }
-
-        // Remove the device suffix from the account JID.
-        const recipient = accountJid.replace(
-            /:\d+(?=@)/,
-            ""
-        );
-
-        await sock.sendMessage(recipient, {
-            text:
-                "『 SPIDER-MD SESSION 』\n\n" +
-                generatedSessionId +
-                "\n\n" +
-                "Keep this Session ID private. You will need it to restore your bot session."
-        });
-
-        await confirmGeneratedSessionId(
-            generatedSessionId
-        );
-
-        await fs.writeFile(
-            completedFile,
-            JSON.stringify(
-                { sessionId: generatedSessionId },
-                null,
-                2
-            ),
-            { mode: 0o600 }
-        );
-
-        await fs.unlink(pendingFile).catch(() => {});
-
-        sessionIdConfirmed = true;
-
-        console.log(
-            "[SPIDER-MD] Session ID delivered and verified successfully."
-        );
-
-    } catch (error) {
-        sessionBackupStarted = false;
-
-        console.error(
-            "[SPIDER-MD] Session backup/delivery failed:",
-            error.message
-        );
-
-        console.error(
-            "[SPIDER-MD] A pending Session ID will be reused on the next connection."
-        );
-    }
 }
 
 /* =========================================================
@@ -1039,28 +891,6 @@ function registerConnectionListener(
                     });
                 }
 
-                // Generate a Session ID only after fresh pairing.
-                if (
-                    !hadRegisteredSession &&
-                    !SESSION_ID
-                ) {
-                    const hasPendingSessionId =
-                        await fileExists(
-                            "./data/session-id-pending.json"
-                        );
-
-                    const hasCompletedSessionId =
-                        await fileExists(
-                            "./data/session-id.json"
-                        );
-
-                    if (
-                        hasPendingSessionId ||
-                        !hasCompletedSessionId
-                    ) {
-                        await createAndSendSessionId(sock);
-                    }
-                }
             }
 
             // Disconnection and reconnection.
