@@ -18,6 +18,7 @@ import { handleStatusAutomation } from "./utils/statusAutomation.js";
 import { handleAutoDownload } from "./plugins/autodl.js";
 import { startScheduledMessages } from "./plugins/advancedUtilities.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
+import { notifyRenderUpdateCompleted } from "./plugins/renderUpdate.js";
 
 import { handleMessage } from "./commandHandler.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
@@ -876,6 +877,10 @@ function registerConnectionListener(
                 );
 
                 reconnecting = false;
+
+                void notifyRenderUpdateCompleted(sock).catch(error => {
+                    console.error("[SPIDER-MD] Update completion notification failed:", error?.message || error);
+                });
 
                 if (connectionRecoveryPending) {
                     const recoveredError = connectionRecoveryError;
