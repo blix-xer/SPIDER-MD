@@ -244,15 +244,7 @@ export async function handleGroupParticipantsUpdate(sock, update) {
         const groupSettings = settings[jid] || {};
 
         const type = action === "add" ? "welcome" : "goodbye";
-        const configuredGreeting = groupSettings[type];
-        const environmentMessage = type === "welcome"
-            ? config.welcomeMessage
-            : config.goodbyeMessage;
-        const greeting = configuredGreeting || (
-            environmentMessage
-                ? { status: "true", message: environmentMessage }
-                : null
-        );
+        const greeting = groupSettings[type];
 
         if (
             !greeting ||
