@@ -115,7 +115,9 @@ let PAIRING_NUMBER = (
 ).replace(/\D/g, "");
 
 let SESSION_ID = (
-    process.env.SESSION_ID || ""
+    process.env.SESSION_ID ||
+    process.env.PAIRING_SESSION_ID ||
+    ""
 ).trim();
 
 const SESSION_DIRECTORY = "./session";
