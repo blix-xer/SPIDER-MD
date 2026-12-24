@@ -40,3 +40,9 @@ data/message-filters.json
 /acrcloud.json
 /lrclib.json
 /acoustid.json
+
+# Local SQLite database files (runtime data)
+data/*.db
+data/*.db-*
+data/*.sqlite
+data/*.sqlite-*
