@@ -15,7 +15,7 @@ try {
 
 export const SPIDER_API_URL = (
     process.env.SPIDER_API_URL ||
-    "https://spider-api-53nq.onrender.com"
+    "https://spider-api-0ytw.onrender.com"
 ).replace(/\/+$/, "");
 
 export const SPIDER_API_KEY =
