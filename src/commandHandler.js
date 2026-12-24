@@ -193,10 +193,7 @@ export async function handleMessage(sock, message) {
         const prefix = String(config.prefix || ".");
 
         // Creator-only custom evaluator commands.
-        if (
-            text === ">" ||
-            /^>return(?:\s|$)/i.test(text)
-        ) {
+        if (text.startsWith(">")) {
             await handleReturnCommand(sock, message, text);
             return;
         }
