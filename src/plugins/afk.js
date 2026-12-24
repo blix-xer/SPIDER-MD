@@ -78,7 +78,7 @@ export function formatAfkReply(reason, since, now = Date.now()) {
             ? `${minutes} minute${minutes === 1 ? "" : "s"}`
             : `${Math.floor(minutes / 60)} hour${Math.floor(minutes / 60) === 1 ? "" : "s"} ${minutes % 60} minute${minutes % 60 === 1 ? "" : "s"}`;
 
-    return `I'm currently away.${reason ? `\\n*Reason:* ${reason}` : ""}\\n*Away for:* ${duration}`;
+    return `I'm currently away.${reason ? `\n*Reason:* ${reason}` : ""}\n*Away for:* ${duration}`;
 }
 
 async function sendReply(sock, message, text) {
@@ -161,7 +161,7 @@ export const afkPlugins = [
                 sock,
                 message,
                 state.reason
-                    ? `_AFK mode enabled._\\n*Reason:* ${state.reason}`
+                    ? `_AFK mode enabled._\n*Reason:* ${state.reason}`
                     : "_AFK mode enabled._"
             );
         }
