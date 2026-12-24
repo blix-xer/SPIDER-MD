@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
+import { getDocument, setDocument } from "../database/index.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const SCHEDULE_FILE = path.join(DATA_DIR, "scheduled-messages.json");
@@ -10,11 +11,33 @@ const MAX_SCHEDULES = 100;
 const MAX_FILTERS = 100;
 
 async function readStore(file, fallback) {
+    const key = path.basename(file);
+
+    try {
+        const stored = getDocument(key);
+        if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+            return stored;
+        }
+    } catch (error) {
+        console.error("[SPIDER-MD] Automation database read failed:", error.message);
+    }
+
     try {
         const value = JSON.parse(await fs.readFile(file, "utf8"));
-        return value && typeof value === "object" && !Array.isArray(value)
+        const valid = value && typeof value === "object" && !Array.isArray(value)
             ? value
             : fallback;
+
+        // Import existing JSON data on first use; keep the original file as a backup.
+        if (valid !== fallback) {
+            try {
+                setDocument(key, valid);
+            } catch (error) {
+                console.error("[SPIDER-MD] Automation database import failed:", error.message);
+            }
+        }
+
+        return valid;
     } catch (error) {
         if (error.code === "ENOENT") return fallback;
         console.error("[SPIDER-MD] Automation store read failed:", error.message);
@@ -27,6 +50,9 @@ async function writeStore(file, value) {
     const temporary = `${file}.tmp`;
     await fs.writeFile(temporary, JSON.stringify(value, null, 2), { mode: 0o600 });
     await fs.rename(temporary, file);
+
+    // Keep JSON backups for compatibility while the database becomes the primary store.
+    setDocument(path.basename(file), value);
 }
 
 export function parseScheduleInput(input, now = Date.now()) {
