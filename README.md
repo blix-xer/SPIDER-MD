@@ -78,8 +78,10 @@ SPIDER-MD includes a Render Blueprint and Dockerfile.
 1. Fork this repository.
 2. Open the Render Dashboard.
 3. Create a new Blueprint and connect your repository.
-4. Review the service configuration and provide the required environment values.
-5. Deploy the service and check its logs.
+4. During the initial Blueprint setup, provide your own `DATABASE_URL`. SPIDER-MD does not create or provision a database in `render.yaml`. Use a PostgreSQL or MongoDB connection URI from a database you control. Each independent deployment should use its own database; do not reuse another deployer's connection string.
+5. Keep the database URL private, then deploy the service and check its logs.
+
+If you do not configure `DATABASE_URL`, SPIDER-MD uses its existing local SQLite/JSON compatibility fallback. The Blueprint only prompts for the value; it does not create a Render Postgres database or any other database resource.
 
 ### Docker
 
