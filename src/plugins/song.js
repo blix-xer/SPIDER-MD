@@ -161,7 +161,7 @@ export const song = {
                 sock,
                 jid,
                 message,
-                `❌ *SONG DOWNLOAD FAILED*\\n\\n${getFriendlyError(error)}`
+                `❌ *SONG DOWNLOAD FAILED*\n\n${getFriendlyError(error)}`
             );
         }
     }
