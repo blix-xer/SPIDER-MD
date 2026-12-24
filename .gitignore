@@ -29,3 +29,7 @@ data/temp/
 
 # Per-chat AutoDL settings (contains WhatsApp chat identifiers)
 data/autodl.json
+
+# Private scheduled messages and per-chat automatic reply filters
+data/scheduled-messages.json
+data/message-filters.json
