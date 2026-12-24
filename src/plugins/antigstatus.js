@@ -1,4 +1,4 @@
-import { getGroupManageMessage } from "./manage.js";
+import { getGroupManageMessage, setGroupManageMessage } from "./manage.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -446,6 +446,16 @@ export const antigstatusPlugin = {
                 args?.[0] || "status"
             ).toLowerCase();
 
+            if (action === "message") {
+                const value = args.slice(1).join(" ").trim();
+                const current = await getGroupManageMessage(jid, "antigstatus");
+                if (!value) {
+                    return sendReply(sock, jid, `Current AntiStatus message:\n${current || "(default message)"}\nUsage: .antigstatus message <text> | .antigstatus message reset`, message);
+                }
+                await setGroupManageMessage(jid, "antigstatus", value.toLowerCase() === "reset" ? null : value);
+                return sendReply(sock, jid, value.toLowerCase() === "reset" ? "AntiStatus message reset." : "AntiStatus message updated.", message);
+            }
+
             if (action === "on") {
                 if (!botIsAdmin) {
                     return sendReply(
@@ -491,7 +501,7 @@ export const antigstatusPlugin = {
             return sendReply(
                 sock,
                 jid,
-                "Usage: .antigstatus on / off / status",
+                "Usage: .antigstatus on / off / status / message <text>",
                 message
             );
 
