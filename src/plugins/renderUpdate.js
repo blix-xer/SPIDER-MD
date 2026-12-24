@@ -1,23 +1,4 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-
 const RENDER_API_BASE = "https://api.render.com/v1";
-
-async function readRenderApiKey() {
-    for (const file of [
-        "/etc/secrets/secrets.json",
-        path.join(process.cwd(), "data", "secrets.json")
-    ]) {
-        try {
-            const secrets = JSON.parse(await fs.readFile(file, "utf8"));
-            const key = String(secrets.renderApiKey || secrets.render_api_key || "").trim();
-            if (key) return key;
-        } catch {
-            // Try the next private-file location.
-        }
-    }
-    return "";
-}
 
 async function sendReply(sock, message, text) {
     const jid = message?.key?.remoteJid;
@@ -49,14 +30,14 @@ export const renderUpdatePlugin = {
             );
         }
 
-        const apiKey = await readRenderApiKey();
+        const apiKey = String(process.env.RENDER_API_KEY || "").trim();
         const serviceId = String(process.env.RENDER_SERVICE_ID || "").trim();
 
         if (!apiKey) {
             return sendReply(
                 sock,
                 message,
-                "Render update is not configured. Add renderApiKey to your private secrets.json file."
+                "Render update is not configured. Add your private RENDER_API_KEY in Render Environment."
             );
         }
 
