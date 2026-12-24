@@ -135,7 +135,14 @@ async function requestYtvApi(videoUrl, quality) {
         });
 
         const body = await response.text();
+        const contentType = response.headers.get("content-type") || "unknown";
+
         if (!response.ok) {
+            console.warn("[SPIDER-MD] YTV provider HTTP error:", JSON.stringify({
+                status: response.status,
+                contentType,
+                requestedQuality: quality
+            }));
             throw new Error("KIRAXMD YTV API returned HTTP " + response.status + ".");
         }
 
@@ -143,16 +150,42 @@ async function requestYtvApi(videoUrl, quality) {
         try {
             data = JSON.parse(body);
         } catch {
+            console.warn("[SPIDER-MD] YTV provider returned non-JSON response:", JSON.stringify({
+                status: response.status,
+                contentType,
+                requestedQuality: quality
+            }));
             throw new Error("KIRAXMD YTV API returned invalid JSON.");
         }
 
         if (data?.status !== true) {
+            console.warn("[SPIDER-MD] YTV provider rejected request:", JSON.stringify({
+                status: response.status,
+                contentType,
+                requestedQuality: quality,
+                providerMessage: String(data?.message || data?.error || "unspecified").slice(0, 160)
+            }));
             throw new Error(
                 data?.message ||
                 data?.error ||
                 "KIRAXMD YTV API could not process this video."
             );
         }
+
+        const result = Array.isArray(data?.result) ? data.result[0] : data?.result;
+        let downloadHost = null;
+        try {
+            if (typeof result === "string") downloadHost = new URL(result).host;
+        } catch {}
+
+        console.info("[SPIDER-MD] YTV provider response:", JSON.stringify({
+            status: response.status,
+            contentType,
+            requestedQuality: quality,
+            reportedQuality: String(data?.quality || "unknown"),
+            hasDownloadUrl: typeof result === "string",
+            downloadHost: downloadHost || "unavailable"
+        }));
 
         return data;
     } catch (error) {
@@ -231,11 +264,23 @@ async function downloadVideo(downloadUrl) {
             signal: controller.signal
         });
 
+        const contentType = response.headers.get("content-type") || "unknown";
+        const declaredSize = Number(response.headers.get("content-length") || 0);
+        let finalHost = "unavailable";
+        try {
+            if (response.url) finalHost = new URL(response.url).host;
+        } catch {}
+
+        console.info("[SPIDER-MD] YTV file-host response:", JSON.stringify({
+            status: response.status,
+            contentType,
+            contentLength: declaredSize || "unknown",
+            finalHost
+        }));
+
         if (!response.ok) {
             throw new Error("Video host returned HTTP " + response.status + ".");
         }
-
-        const declaredSize = Number(response.headers.get("content-length") || 0);
         if (declaredSize > MAX_VIDEO_SIZE) {
             throw new Error("Video exceeds the 64 MB WhatsApp limit.");
         }
