@@ -45,7 +45,8 @@ import {
 
 import {
     createSessionBackup,
-    restoreSession
+    restoreSession,
+    restoreSupabaseSession
 } from "./utils/sessionManager.js";
 
 /* =========================================================
@@ -284,17 +285,29 @@ async function invalidateLoggedOutSession() {
 
 async function prepareSession() {
     if (await fileExists(LOGGED_OUT_MARKER)) {
+        if (!isTermux) {
+            throw new Error(
+                "A logout marker exists. Render QR pairing is disabled; the saved session was not altered."
+            );
+        }
+
         console.log(
             "[SPIDER-MD] Previous logout detected. Preparing fresh pairing..."
         );
 
         await invalidateLoggedOutSession();
-        return;
+        return null;
     }
 
     if (!SESSION_ID) {
+        if (!isTermux) {
+            throw new Error(
+                "SESSION_ID is required on Render. QR pairing is disabled."
+            );
+        }
+
         console.log("[SPIDER-MD] No SESSION_ID configured.");
-        return;
+        return null;
     }
 
     let entries = [];
@@ -311,7 +324,15 @@ async function prepareSession() {
         console.log(
             "[SPIDER-MD] Local session found. Using existing authentication."
         );
-        return;
+        return null;
+    }
+
+    if (!isTermux) {
+        console.log(
+            "[SPIDER-MD] Restoring existing WhatsApp session from Supabase..."
+        );
+
+        return await restoreSupabaseSession(SESSION_ID);
     }
 
     console.log(
@@ -326,6 +347,8 @@ async function prepareSession() {
     console.log(
         `[SPIDER-MD] Session restored successfully. Files: ${restoredFiles}`
     );
+
+    return null;
 }
 
 /* =========================================================
@@ -1074,6 +1097,13 @@ function registerConnectionListener(
                         "[SPIDER-MD] WhatsApp confirmed logout."
                     );
 
+                    if (!isTermux) {
+                        console.error(
+                            "[SPIDER-MD] Render session is logged out. QR pairing is disabled; the existing Session ID was preserved."
+                        );
+                        return;
+                    }
+
                     if (reconnecting) {
                         return;
                     }
@@ -1219,14 +1249,14 @@ async function startSpider() {
         );
 
         // Restore remote authentication if necessary.
-        await prepareSession();
+        const restoredAuth = await prepareSession();
 
         if (shuttingDown) return;
 
         const {
             state,
             saveCreds
-        } = await useMultiFileAuthState(
+        } = restoredAuth || await useMultiFileAuthState(
             SESSION_DIRECTORY
         );
 
