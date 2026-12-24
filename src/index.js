@@ -10,6 +10,7 @@ import { createInterface } from "node:readline/promises";
 import pino from "pino";
 
 import { config } from "./config.js";
+import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
@@ -826,6 +827,8 @@ function registerConnectionListener(
 
                 logStartup();
 
+                startAlwaysOnline(sock);
+
                 console.log(
                     "[SPIDER-MD] Message listener: Active"
                 );
@@ -907,6 +910,7 @@ function registerConnectionListener(
                     statusCode
                 );
 
+                stopAlwaysOnline(sock);
                 activeSocket = null;
 
                 if (messageScheduler) {
@@ -1144,6 +1148,7 @@ async function startSpider() {
                 activeSocket = null;
             }
 
+            stopAlwaysOnline(sock);
             stopManageScheduler(sock);
 
             try {
@@ -1184,6 +1189,7 @@ async function shutdown(signal) {
     activeSocket = null;
 
     if (sock) {
+        stopAlwaysOnline(sock);
         stopManageScheduler(sock);
 
         try {
