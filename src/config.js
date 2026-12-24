@@ -147,8 +147,8 @@ export const config = {
     get sudoNumbers() {
         return String(process.env.SUDO || "")
             .split(",")
-            .map(number => number.replace(/\\D/g, ""))
-            .filter(number => /^\\d{8,15}$/.test(number));
+            .map(number => number.replace(/\D/g, ""))
+            .filter(number => /^\d{8,15}$/.test(number));
     },
 
     get timezone() {
