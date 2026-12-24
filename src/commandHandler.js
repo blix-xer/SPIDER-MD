@@ -410,6 +410,23 @@ export async function handleMessage(sock, message) {
             }
         );
 
+        if (config.commandReaction) {
+            void sock.sendMessage(
+                message.key.remoteJid,
+                {
+                    react: {
+                        text: "✅",
+                        key: message.key
+                    }
+                }
+            ).catch(error => {
+                console.error(
+                    "[SPIDER-MD] Command reaction failed:",
+                    error?.message || error
+                );
+            });
+        }
+
     } catch (error) {
         void Promise.resolve()
             .then(() => reportRecoveryResult({
