@@ -62,6 +62,7 @@ function runYtDlp(args, operation, requestId, timeout = 60_000) {
     let timedOut = false;
     let settled = false;
     const startedAt = Date.now();
+    let timer;
 
     const finishError = (error) => {
       if (settled) return;
@@ -84,7 +85,7 @@ function runYtDlp(args, operation, requestId, timeout = 60_000) {
       return;
     }
 
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGTERM");
       setTimeout(() => {
