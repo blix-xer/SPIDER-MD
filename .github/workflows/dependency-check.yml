@@ -52,6 +52,10 @@ jobs:
           node --check src/config.js
           node --check src/utils/presenceManager.js
           node --check src/utils/autoReaction.js
+          node --check src/utils/statusAutomation.js
+
+      - name: Run automated tests
+        run: node --test
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
