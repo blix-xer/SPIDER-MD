@@ -1,10 +1,9 @@
 import { SPIDER_API_URL, SPIDER_API_KEY } from "../spiderApiConfig.js";
+import { searchYouTube as searchKiraxYouTube, downloadYouTubeAudio } from "../utils/kiraxmdProvider.js";
 
 
 const pendingSelections = new Map();
 
-const SPARKY_API =
-    "https://api-aswin-sparky.koyeb.app/api/downloader";
 
 const SELECTION_TIMEOUT = 5 * 60 * 1000;
 
@@ -138,128 +137,6 @@ async function getSpotifyInfo(url) {
     };
 }
 
-function getText(value) {
-    if (!value) return "";
-
-    if (typeof value === "string") return value;
-
-    if (value.simpleText) return value.simpleText;
-
-    if (Array.isArray(value.runs)) {
-        return value.runs.map(item => item.text || "").join("");
-    }
-
-    return "";
-}
-
-function extractJson(html, marker) {
-    const markerIndex = html.indexOf(marker);
-
-    if (markerIndex === -1) return null;
-
-    const start = html.indexOf("{", markerIndex);
-
-    if (start === -1) return null;
-
-    let depth = 0;
-    let inString = false;
-    let escaped = false;
-
-    for (let i = start; i < html.length; i++) {
-        const char = html[i];
-
-        if (inString) {
-            if (escaped) {
-                escaped = false;
-            } else if (char === "\\") {
-                escaped = true;
-            } else if (char === '"') {
-                inString = false;
-            }
-
-            continue;
-        }
-
-        if (char === '"') {
-            inString = true;
-        } else if (char === "{") {
-            depth++;
-        } else if (char === "}") {
-            depth--;
-
-            if (depth === 0) {
-                return JSON.parse(html.slice(start, i + 1));
-            }
-        }
-    }
-
-    return null;
-}
-
-function searchRenderers(data, results = []) {
-    if (!data || typeof data !== "object") {
-        return results;
-    }
-
-    if (Array.isArray(data)) {
-        for (const item of data) {
-            searchRenderers(item, results);
-        }
-
-        return results;
-    }
-
-    if (data.videoRenderer?.videoId) {
-        const video = data.videoRenderer;
-        const thumbnails = video.thumbnail?.thumbnails || [];
-
-        results.push({
-            title: getText(video.title),
-            videoId: video.videoId,
-            url: `https://www.youtube.com/watch?v=${video.videoId}`,
-            artwork: thumbnails.at(-1)?.url || "",
-            author: getText(video.ownerText),
-            duration: getText(video.lengthText),
-            publishedTime: getText(video.publishedTimeText)
-        });
-    }
-
-    for (const value of Object.values(data)) {
-        searchRenderers(value, results);
-    }
-
-    return results;
-}
-
-async function searchYouTube(query) {
-    const url =
-        "https://www.youtube.com/results?search_query=" +
-        encodeURIComponent(query);
-
-    const response = await fetch(url, {
-        headers: {
-            "User-Agent":
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
-        }
-    });
-
-    if (!response.ok) {
-        throw new Error("YouTube search is unavailable.");
-    }
-
-    const html = await response.text();
-
-    const data =
-        extractJson(html, "var ytInitialData =") ||
-        extractJson(html, "ytInitialData =");
-
-    if (!data) {
-        throw new Error("Couldn't read YouTube search results.");
-    }
-
-    return searchRenderers(data);
-}
-
 function normalizeText(value) {
     return String(value || "")
         .toLowerCase()
@@ -299,53 +176,63 @@ function selectBestResult(results, query) {
     return rankResults(results, query)[0] || null;
 }
 
-async function getApiResult(url) {
-    const response = await fetch(url, {
-        signal: AbortSignal.timeout(200000)
+async function getSpotifyAudioUrl(spotifyUrl) {
+    const endpoint = new URL("https://kiraxmd-api.onrender.com/api/spotify");
+    endpoint.searchParams.set("url", spotifyUrl);
+
+    const response = await fetch(endpoint, {
+        headers: {
+            "Accept": "application/json"
+        },
+        signal: AbortSignal.timeout(90000)
     });
 
     const body = await response.text();
-
-    let result;
+    let data;
 
     try {
-        result = JSON.parse(body);
+        data = JSON.parse(body);
     } catch {
+        throw new Error(`Spotify audio API returned invalid JSON (HTTP ${response.status}).`);
+    }
+
+    if (!response.ok || data?.status !== true) {
         throw new Error(
-            `Aswin Sparky returned invalid JSON (HTTP ${response.status}): ${body.slice(0, 1000)}`
+            data?.message ||
+            data?.error ||
+            `Spotify audio API failed (HTTP ${response.status}).`
         );
     }
 
-    if (!response.ok) {
-        throw new Error(
-            `Aswin Sparky HTTP ${response.status}: ${body.slice(0, 1000)}`
-        );
+    const result = data.result || data.data || {};
+    const downloadUrl = result.mp3 || result.download;
+
+    if (typeof downloadUrl !== "string") {
+        throw new Error("Spotify audio API did not return an MP3 download URL.");
     }
 
-    const downloadUrl = result?.data?.url;
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(downloadUrl);
+    } catch {
+        throw new Error("Spotify audio API returned an invalid download URL.");
+    }
 
-    if (
-        typeof downloadUrl !== "string" ||
-        !/^https?:\/\//i.test(downloadUrl)
-    ) {
-        console.error(
-            "[SPOTIFY API RESPONSE]",
-            JSON.stringify(result).slice(0, 1500)
-        );
-
-        throw new Error(
-            `Download URL missing. API response: ${JSON.stringify(result).slice(0, 1000)}`
-        );
+    if (parsedUrl.protocol !== "https:") {
+        throw new Error("Spotify audio API returned a non-secure download URL.");
     }
 
     return downloadUrl;
 }
 
-async function getAudioUrl(query) {
-    const url =
-        `${SPARKY_API}/song?search=${encodeURIComponent(query)}`;
+function safeFileName(value, extension) {
+    const name = String(value || "SPIDER-MD")
+        .replace(/[\\/:*?"<>|\u0000-\u001F]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120) || "SPIDER-MD";
 
-    return getApiResult(url);
+    return name + extension;
 }
 
 async function getVideoBuffer(videoUrl) {
@@ -479,7 +366,7 @@ async function getHighQualityYouTubeArtwork(video) {
     return video.artwork || "";
 }
 
-async function sendSelection(sock, message, track, video, videoCandidates = [video]) {
+async function sendSelection(sock, message, track, video, videoCandidates = [video], spotifyUrl = "") {
     const jid = message.key.remoteJid;
 
     const caption = getCaption(track);
@@ -528,6 +415,7 @@ async function sendSelection(sock, message, track, video, videoCandidates = [vid
         track,
         video,
         videoCandidates,
+        spotifyUrl,
         expires: Date.now() + SELECTION_TIMEOUT
     });
 
@@ -552,22 +440,45 @@ async function performDownload(sock, message, pending, choice) {
         );
 
         if (choice === "1") {
-            const mediaUrl = await getAudioUrl(
-                `${track.title} ${track.description || ""}`.trim()
-            );
+            if (pending.spotifyUrl) {
+                const mediaUrl = await getSpotifyAudioUrl(pending.spotifyUrl);
 
-            await sock.sendMessage(
-                jid,
-                {
-                    audio: { url: mediaUrl },
-                    mimetype: "audio/mpeg",
-                    fileName: `${track.title}.mp3`,
-                    ptt: false
-                },
-                {
-                    quoted: status
+                await sock.sendMessage(
+                    jid,
+                    {
+                        audio: { url: mediaUrl },
+                        mimetype: "audio/mpeg",
+                        fileName: safeFileName(track.title, ".mp3"),
+                        ptt: false
+                    },
+                    {
+                        quoted: status
+                    }
+                );
+            } else {
+                if (!pending.video?.url) {
+                    throw new Error("No YouTube result is available for this song.");
                 }
-            );
+
+                const downloaded = await downloadYouTubeAudio(pending.video.url);
+
+                if (!downloaded?.audio || !downloaded.audio.length) {
+                    throw new Error("KIRAXMD returned an empty audio file.");
+                }
+
+                await sock.sendMessage(
+                    jid,
+                    {
+                        audio: downloaded.audio,
+                        mimetype: downloaded.mimetype || "audio/mpeg",
+                        fileName: safeFileName(downloaded.title || track.title, ".mp3"),
+                        ptt: false
+                    },
+                    {
+                        quoted: status
+                    }
+                );
+            }
 
         } else {
             const candidates = (
@@ -750,7 +661,16 @@ export const spotify = {
                 };
             }
 
-            const results = await searchYouTube(query);
+            const providerResults = await searchKiraxYouTube(query);
+            const results = providerResults.map(result => ({
+                title: result.title,
+                videoId: result.videoId,
+                url: result.url,
+                artwork: result.thumbnail || "",
+                author: result.channel || "",
+                duration: result.duration || "",
+                publishedTime: result.uploadedAt || ""
+            }));
 
             if (!results.length) {
                 throw new Error("No matching YouTube results were found.");
@@ -783,7 +703,8 @@ export const spotify = {
                 message,
                 track,
                 video,
-                rankedVideos.slice(0, 5)
+                rankedVideos.slice(0, 5),
+                isSpotifyUrl(input) ? input : ""
             );
 
             await editStatus(
