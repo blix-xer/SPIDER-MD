@@ -62,6 +62,7 @@ import { fancy } from "./plugins/fancy.js";
 import { trim } from "./plugins/trim.js";
 import { tts } from "./plugins/tts.js";
 import { lyrics } from "./plugins/lyrics.js";
+import { advancedUtilityPlugins, handleMessageFilters } from "./plugins/advancedUtilities.js";
 
 const pluginList = [
     ping,
@@ -108,7 +109,8 @@ const pluginList = [
     ...managePlugins,
     antigstatusPlugin,
     urlPlugin,
-    fancy
+    fancy,
+    ...advancedUtilityPlugins
 ];
 
 const commandMap = new Map();
@@ -240,6 +242,11 @@ export async function handleMessage(sock, message) {
         );
 
         if (!effectiveText) return;
+
+        if (text && !text.startsWith(prefix) && !text.startsWith(">")) {
+            const filtered = await handleMessageFilters(sock, message);
+            if (filtered) return;
+        }
 
         // YTV numbered quality selection replies.
         if (text && ytv.hasPendingReply(message)) {
