@@ -260,7 +260,7 @@ export function startScheduledMessages(sock) {
 }
 
 export const advancedUtilityPlugins = [
-    { name: "schedule", aliases: ["setschedule"], category: "UTILITY", ownerOnly: true, description: "Schedule a text message in this chat.", execute: scheduleCommand },
+    { name: "schedule", category: "UTILITY", ownerOnly: true, description: "Schedule a text message in this chat.", execute: scheduleCommand },
     { name: "getschedule", category: "UTILITY", ownerOnly: true, description: "List scheduled messages in this chat.", execute: scheduleList },
     { name: "delschedule", aliases: ["deleteschedule"], category: "UTILITY", ownerOnly: true, description: "Delete a scheduled message by ID.", execute: scheduleDelete },
     { name: "filter", category: "UTILITY", ownerOnly: true, description: "Configure chat-specific automatic replies.", execute: filterCommand },
