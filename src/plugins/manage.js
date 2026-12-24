@@ -180,9 +180,7 @@ function indiaParts(date = new Date()) {
 }
 
 async function requireOwner(sock, message, context) {
-    if (ownerOnly(context)) return true;
-    await send(sock, message, "This command is restricted to the bot owner.");
-    return false;
+    return ownerOnly(context);
 }
 
 async function requireGroupAdmin(sock, message) {
