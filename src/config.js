@@ -137,6 +137,22 @@ export const config = {
         return getBooleanEnv("LOG_MSG", true);
     },
 
+    get errorMessages() {
+        return getBooleanEnv("ERROR_MSG", true);
+    },
+
+    get commandReaction() {
+        return getBooleanEnv("CMD_REACTION", false);
+    },
+
+    get language() {
+        return (process.env.LANGUAGE || "EN").trim().toLowerCase();
+    },
+
+    get ffmpegPath() {
+        return process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+    },
+
     get rejectCalls() {
         return getBooleanEnv(
             "REJECT_CALL",
