@@ -76,7 +76,7 @@ Keep pairing codes, session IDs, QR codes, and authentication data private. Neve
 SPIDER-MD's Render Blueprint follows an independent-deployment setup: every fork owner supplies their own WhatsApp session and database connection. The Blueprint creates **only the free web service**. It does not create a Render database or any other datastore.
 
 1. Fork this repository to your GitHub account.
-2. In Render, choose **New → Blueprint** and connect your fork (or its public repository URL).
+2. In Render, choose **New → Blueprint** and connect your fork through your GitHub account. If you instead use Render's public Git repository URL option, future commits require manual deploys; Git-provider connections support automatic deploys.
 3. Review the service. It uses the **Free** web-service plan and builds from this fork's Dockerfile.
 4. During the initial Blueprint setup, enter these values:
 
