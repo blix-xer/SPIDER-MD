@@ -88,13 +88,12 @@ SPIDER-MD's Render Blueprint follows an independent-deployment setup: every fork
    | `BOT_INFO` | Bot name;owner name;optional media URL, separated by semicolons. |
    | `PREFIX` | Command prefix (up to five characters). |
    | `SUDO` | Optional comma-separated list of trusted phone numbers with country codes. |
-   | `RENDER_API_KEY` | Your private Render API key, used only by the owner-only `.update` command. |
 
 5. Keep session and database values private, then apply the Blueprint and check the Render deploy logs.
 
-The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, `SUDO`, and `RENDER_API_KEY` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
+The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, and `SUDO` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
 
-**Render update command:** the owner-only `.update` command (also `.redeploy`) requests a fresh deployment through Render's API. Add your own `RENDER_API_KEY` during initial Blueprint setup. Render automatically supplies `RENDER_SERVICE_ID`, so no service ID needs to be copied into the environment. Create an API key in your Render account with permission to run deployments for the workspace containing this service. Keep it private; never commit or share it. The command clears the build cache and triggers the latest commit on the service's configured branch. It does not pull changes from the upstream SPIDER-MD repository into your fork.
+**Render update command:** the owner-only `.update` command (also `.redeploy`) requests a fresh deployment through Render's API. Store your Render API key as `renderApiKey` in a private `secrets.json` file mounted at `/etc/secrets/secrets.json` on Render, or in the ignored local `data/secrets.json` file. Do not add it to environment variables or commit the file. Render automatically supplies `RENDER_SERVICE_ID`, so no service ID needs to be copied into the environment. The command clears the build cache and triggers the latest commit on the service's configured branch. It does not pull changes from the upstream SPIDER-MD repository into your fork.
 
 **Monitoring with Better Stack:** after deployment, create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. SPIDER-MD already exposes this health endpoint, so no Better Stack API key or extra bot plugin is required. This endpoint confirms that the web process is responding; it does not prove that the WhatsApp session is connected. Better Stack alerts are for monitoring, not a guarantee that a free Render service will stay continuously awake.
 
@@ -133,12 +132,14 @@ SPIDER-MD reads deployment variables from the hosting environment and can also l
 Environment settings currently supported by SPIDER-MD include:
 
 - Presence and connection: `ALWAYS_ONLINE`, `PAIRING_MODE`, `PAIRING_NUMBER`, `SESSION_ID`.
-- Identity and access: `BOT_INFO`, `SUDO`, `PREFIX`, `WORK_TYPE`, `BAN_CHATS`, `DISABLE_GRP`, `DISABLE_PM`.
-- Message handling: `READ_MSG`, `LOG_MSG`, `ERROR_MSG`, `CMD_REACTION`, `AUTO_REACTION`, `AUTO_REACTION_EMOJI`.
-- Personal status automation: `AUTO_STATUS_VIEW`, `STATUS_REACTION`, `STATUS_REACTION_EMOJI`, `STATUS_REPLY`, `STATUS_REPLY_MSG` (disabled by default).
-- Group controls: `ANTIGSTATUS_MSG`, `ANTILINK_MSG`, `ANTIWORD_MSG`, `WARN_COUNT`, `KICK_BLOCK`, `AUTOMUTE_MSG`, `AUTOUNMUTE_MSG`.
-- Bot content and tools: `ALIVE_DATA`, `WELCOME_MSG`, `GOODBYE_MSG`, `TIMEZONE`, `LANGUAGE`, `STICKER_PACKNAME`, `FFMPEG_PATH`.
-- Calls and API integration: `REJECT_CALL`, `REJECT_GROUP_CALL`, `SPIDER_API_URL`, `SPIDER_API_KEY`, `GITHUB_TOKEN`.
+- Identity and access: `BOT_INFO`, `SUDO`, `PREFIX`, `WORK_TYPE`.
+- Message handling: `READ_MSG`, `LOG_MSG`, `ERROR_MSG`, `AUTO_REACTION`.
+- Personal status automation: `AUTO_STATUS_VIEW`, `STATUS_REACTION`, `STATUS_REACTION_EMOJI`, `STATUS_REPLY`.
+- Group moderation: `WARN_COUNT`, `KICK_BLOCK`.
+- Bot content and tools: `ALIVE_DATA`, `TIMEZONE`, `LANGUAGE`, `STICKER_PACKNAME`, `FFMPEG_PATH`.
+- Calls and API integration: `REJECT_CALL`, `REJECT_GROUP_CALL`, `SPIDER_API_URL`.
+
+`AUTO_REACTION` is the single setting for automatic and command reactions; it can include a mode and optional emoji list in one value. `STATUS_REPLY` is the single setting for status replies and can include the reply text in the same value. API credentials belong in private files such as `data/secrets.json`, `data/spider-api.json`, or the supported Render secret-file mount. Do not put API keys or GitHub tokens in environment variables.
 
 The always-online option refreshes presence periodically; it cannot guarantee uninterrupted WhatsApp connectivity. Keeping the account marked online can also affect push notifications on the paired phone. Some optional settings from other bot projects depend on features or hosting-provider integrations that SPIDER-MD does not currently have; those require their own implementation and are not exposed as inactive environment keys. Automatic reactions apply only to new incoming private and group messages, use a five-second per-sender cooldown, and are disabled by default. Set private values through your hosting provider's environment settings or a private local `config.env` file. Never commit credentials or session data.
 
