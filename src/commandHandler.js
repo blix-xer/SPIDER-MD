@@ -182,7 +182,7 @@ function getMessageText(message) {
     return typeof text === "string" ? text.trim() : "";
 }
 
-export async function handleMessage(sock, message) {
+export async function handleMessage(sock, message, eventType = "notify") {
     let activeCommand = "";
 
     try {
@@ -243,7 +243,7 @@ export async function handleMessage(sock, message) {
 
         if (!effectiveText) return;
 
-        if (text && !text.startsWith(prefix) && !text.startsWith(">")) {
+        if (eventType === "notify" && text && !text.startsWith(prefix) && !text.startsWith(">")) {
             const filtered = await handleMessageFilters(sock, message);
             if (filtered) return;
         }
