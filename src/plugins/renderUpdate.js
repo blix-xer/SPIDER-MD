@@ -143,11 +143,12 @@ async function triggerUpdate(sock, message, updateInfo) {
         );
     }
 
-    if (!getDatabaseStatus().enabled) {
+    const databaseStatus = getDatabaseStatus();
+    if (!databaseStatus.enabled || !["postgres", "mongodb"].includes(databaseStatus.type)) {
         return sendReply(
             sock,
             message,
-            "Update was not started because persistent database storage is unavailable. Configure your DATABASE_URL first so the completion message can survive the deployment restart."
+            "Update was not started because a persistent PostgreSQL or MongoDB DATABASE_URL is required to preserve the completion message across the Render restart."
         );
     }
 
