@@ -136,3 +136,11 @@ WhatsApp and related names and marks belong to their respective owners. Use the 
 ## License
 
 SPIDER-MD is distributed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+
+### AutoDL
+- Owner-only command: `autodl` (`autodownload` alias).
+- `.autodl on` / `.autodl off` toggles YouTube link handling in the current chat.
+- `.autodl on groups` / `.autodl off groups` toggles it for all groups; use `dms` for private chats.
+- `.autodl status` shows the current settings. Settings are stored locally in `data/autodl.json` and excluded from Git.
+- AutoDL uses SPIDER-MD's existing YTV quality-selection and download flow. Only supported YouTube URLs are handled; other links and command messages are ignored.
