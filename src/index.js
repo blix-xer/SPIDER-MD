@@ -616,7 +616,7 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
     const commandHandlerSucceeded = await runHandler(
         "CommandHandler",
         () => activeSocket === sock
-            ? handleMessage(sock, rawMessage)
+            ? handleMessage(sock, rawMessage, eventType)
             : Promise.resolve()
     );
 
