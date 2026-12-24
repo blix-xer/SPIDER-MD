@@ -11,6 +11,7 @@ import pino from "pino";
 import { createServer } from "node:http";
 
 import { config } from "./config.js";
+import { initializeDatabase, closeDatabase } from "./database/index.js";
 import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js";
 import { handleAutoReaction } from "./utils/autoReaction.js";
 import { handleStatusAutomation } from "./utils/statusAutomation.js";
@@ -1215,6 +1216,12 @@ async function shutdown(signal) {
         }
     }
 
+    try {
+        closeDatabase();
+    } catch (error) {
+        console.error("[SPIDER-MD] Database shutdown error:", error);
+    }
+
     process.exitCode = signal === "SIGINT" ? 130 : 143;
 
     console.log("[SPIDER-MD] Shutdown cleanup finished.");
@@ -1236,6 +1243,14 @@ console.log("\n[SPIDER-MD] Initializing bot...");
 
 void (async () => {
     try {
+        const databaseStatus = await initializeDatabase();
+
+        console.log(
+            databaseStatus.enabled
+                ? `[SPIDER-MD] Database initialized (${databaseStatus.type}).`
+                : "[SPIDER-MD] Using existing JSON storage compatibility mode."
+        );
+
         const remembered = await loadProcessedMessages();
 
         console.log(
