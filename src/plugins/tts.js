@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 const TTS_URL =
     "https://translate.google.com/translate_tts";
 
@@ -35,7 +36,7 @@ export const tts = {
             return;
         }
 
-        let language = "en";
+        let language = config.language;
         let text = args.join(" ");
 
         const firstArg = args[0];
