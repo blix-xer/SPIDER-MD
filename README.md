@@ -144,3 +144,11 @@ SPIDER-MD is distributed under the MIT License. See the [LICENSE](LICENSE) file 
 - `.autodl on groups` / `.autodl off groups` toggles it for all groups; use `dms` for private chats.
 - `.autodl status` shows the current settings. Settings are stored locally in `data/autodl.json` and excluded from Git.
 - AutoDL uses SPIDER-MD's existing YTV quality-selection and download flow. Only supported YouTube URLs are handled; other links and command messages are ignored.
+
+
+### Scheduled messages, filters and PDF
+- Owner-only `.schedule YYYY-MM-DDTHH:MM | message` schedules a text message for the current chat. Use `.getschedule` to list and `.delschedule ID` to cancel.
+- Scheduled messages are persisted in `data/scheduled-messages.json` and checked every 15 seconds while the bot is connected. Times use the host's local timezone when no timezone offset is supplied.
+- Owner-only `.filter add "trigger" "reply"`, `.filter list`, and `.filter del "trigger"` manage chat-specific automatic replies. Filters only run for incoming non-command messages and are disabled for non-owner automation while the bot is in private mode.
+- Owner-only `.pdf Your text here` creates a simple text PDF and sends it as a document. This first version supports text, not image-to-PDF conversion.
+- Filter and schedule stores are local runtime data and are excluded from Git. The existing `.whois` command was already present, so it was retained rather than duplicated.
