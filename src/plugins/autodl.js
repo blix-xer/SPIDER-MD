@@ -244,10 +244,10 @@ export const autoDl = {
                 "- All DMs: " + (store.allDMs ? "Enabled" : "Disabled"),
                 "",
                 "Commands:",
-                "- .autodl on/off — current chat",
-                "- .autodl on/off groups — all groups",
-                "- .autodl on/off dms — all DMs",
-                "- .autodl status — show settings"
+                "- " + config.prefix + "autodl on/off — current chat",
+                "- " + config.prefix + "autodl on/off groups — all groups",
+                "- " + config.prefix + "autodl on/off dms — all DMs",
+                "- " + config.prefix + "autodl status — show settings"
             ].join("\n"));
         }
 
