@@ -26,3 +26,6 @@ data/group-extras.json
 data/processed-messages.json
 data/intro-photos/
 data/temp/
+
+# Per-chat AutoDL settings (contains WhatsApp chat identifiers)
+data/autodl.json
