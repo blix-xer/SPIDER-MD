@@ -1,5 +1,7 @@
 
 import { config } from "./config.js";
+import { afkPlugins, handleAfkMessage } from "./plugins/afk.js";
+import { channelInfoPlugin } from "./plugins/channelInfo.js";
 import { isOwnerMessage } from "./utils/identity.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
@@ -74,6 +76,8 @@ const pluginList = [
     configPlugin,
     platformPlugin,
     modePlugin,
+    ...afkPlugins,
+    channelInfoPlugin,
     uptimePlugin,
     runtimePlugin,
     play,
@@ -200,6 +204,15 @@ export async function handleMessage(sock, message, eventType = "notify") {
             message,
             config.ownerNumber
         );
+
+        void handleAfkMessage(sock, message, {
+            text,
+            eventType,
+            ownerMessage: ownerBypass,
+            prefix: String(config.prefix || ".")
+        }).catch(error => {
+            console.error("[SPIDER-MD] AFK handler failed:", error?.message || error);
+        });
 
         if (!ownerBypass) {
             if (config.banChats.includes(chatJid)) return;
