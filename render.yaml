@@ -27,3 +27,6 @@ services:
         sync: false
       - key: SUDO
         sync: false
+      # Used only by the owner-only .update command.
+      - key: RENDER_API_KEY
+        sync: false
