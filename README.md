@@ -109,18 +109,18 @@ Android background restrictions, battery management, storage, and network condit
 
 ## Configuration
 
-SPIDER-MD reads deployment variables from the hosting environment and can also load local settings from a private `config.env` file. Hosting-provider variables take priority over values in `config.env`. See `config.env.example` for a safe template.
+SPIDER-MD reads deployment variables from the hosting environment and can also load local settings from a private `config.env` file. Hosting-provider variables take priority over values in `config.env`. See `config.env.example` for the supported settings and safe defaults.
 
-Common settings include:
+JARVIS-compatible settings currently wired into SPIDER-MD include:
 
-- `ALWAYS_ONLINE` — set to `on` to refresh WhatsApp's online presence while connected, or `off` to leave presence unchanged. Defaults to `off`.
-- `PAIRING_MODE` — selects the connection method; QR is the default.
-- `PAIRING_NUMBER` — phone number used for phone-number pairing.
-- `SESSION_ID` — session identifier used for session restoration.
-- `SPIDER_API_URL` and `SPIDER_API_KEY` — configure the SPIDER-API integration.
-- `GITHUB_TOKEN` — enables GitHub-backed session backup.
+- Presence and connection: `ALWAYS_ONLINE`, `PAIRING_MODE`, `PAIRING_NUMBER`, `SESSION_ID`.
+- Identity and access: `BOT_INFO`, `SUDO`, `PREFIX`, `WORK_TYPE`, `BAN_CHATS`, `DISABLE_GRP`, `DISABLE_PM`.
+- Message handling: `READ_MSG`, `LOG_MSG`, `ERROR_MSG`, `CMD_REACTION`.
+- Group controls: `ANTIGSTATUS_MSG`, `ANTILINK_MSG`, `ANTIWORD_MSG`, `WARN_COUNT`, `KICK_BLOCK`, `AUTOMUTE_MSG`, `AUTOUNMUTE_MSG`.
+- Bot content and tools: `ALIVE_DATA`, `WELCOME_MSG`, `GOODBYE_MSG`, `TIMEZONE`, `LANGUAGE`, `STICKER_PACKNAME`, `FFMPEG_PATH`.
+- Calls and API integration: `REJECT_CALL`, `REJECT_GROUP_CALL`, `SPIDER_API_URL`, `SPIDER_API_KEY`, `GITHUB_TOKEN`.
 
-The always-online option refreshes presence periodically; it cannot guarantee uninterrupted WhatsApp connectivity. Keeping the account marked online can also affect push notifications on the paired phone. Set private values through your hosting provider's environment settings or a private local `config.env` file. Never commit credentials or session data.
+The always-online option refreshes presence periodically; it cannot guarantee uninterrupted WhatsApp connectivity. Keeping the account marked online can also affect push notifications on the paired phone. Some JARVIS settings depend on features or hosting-provider integrations that SPIDER-MD does not currently have; those require their own implementation and are not exposed as inactive environment keys. Set private values through your hosting provider's environment settings or a private local `config.env` file. Never commit credentials or session data.
 
 ## Note
 
