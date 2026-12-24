@@ -687,6 +687,52 @@ function registerMessageListener(sock) {
 }
 
 /* =========================================================
+   INCOMING CALL EVENTS
+========================================================= */
+
+function registerCallListener(sock) {
+    sock.ev.on("call", async calls => {
+        if (activeSocket !== sock || !Array.isArray(calls)) return;
+
+        for (const call of calls) {
+            if (
+                activeSocket !== sock ||
+                call?.status !== "offer"
+            ) {
+                continue;
+            }
+
+            const isGroupCall = (
+                call.isGroup === true ||
+                Boolean(call.groupJid)
+            );
+
+            const shouldReject = isGroupCall
+                ? config.rejectGroupCalls
+                : config.rejectCalls;
+
+            if (!shouldReject) continue;
+
+            try {
+                await sock.rejectCall(call.id, call.from);
+                console.log(
+                    "[SPIDER-MD] Incoming call rejected:",
+                    {
+                        group: isGroupCall,
+                        video: Boolean(call.isVideo)
+                    }
+                );
+            } catch (error) {
+                console.error(
+                    "[SPIDER-MD] Call rejection failed:",
+                    error?.message || error
+                );
+            }
+        }
+    });
+}
+
+/* =========================================================
    GROUP PARTICIPANT EVENTS
 ========================================================= */
 
@@ -1142,6 +1188,7 @@ async function startSpider() {
 
         // Register all existing event listeners.
         registerParticipantListener(sock);
+        registerCallListener(sock);
         registerMessageUpdateListener(sock);
 
         registerMessageListener(sock);
