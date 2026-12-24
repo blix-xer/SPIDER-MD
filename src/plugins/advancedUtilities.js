@@ -14,7 +14,7 @@ async function readStore(file, fallback) {
     const key = path.basename(file);
 
     try {
-        const stored = getDocument(key);
+        const stored = await getDocument(key);
         if (stored && typeof stored === "object" && !Array.isArray(stored)) {
             return stored;
         }
@@ -31,7 +31,7 @@ async function readStore(file, fallback) {
         // Import existing JSON data on first use; keep the original file as a backup.
         if (valid !== fallback) {
             try {
-                setDocument(key, valid);
+                await setDocument(key, valid);
             } catch (error) {
                 console.error("[SPIDER-MD] Automation database import failed:", error.message);
             }
@@ -52,7 +52,7 @@ async function writeStore(file, value) {
     await fs.rename(temporary, file);
 
     // Keep JSON backups for compatibility while the database becomes the primary store.
-    setDocument(path.basename(file), value);
+    await setDocument(path.basename(file), value);
 }
 
 export function parseScheduleInput(input, now = Date.now()) {
