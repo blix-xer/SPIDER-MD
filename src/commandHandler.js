@@ -64,7 +64,7 @@ import { trim } from "./plugins/trim.js";
 import { tts } from "./plugins/tts.js";
 import { lyrics } from "./plugins/lyrics.js";
 import { afkPlugin } from "./plugins/afk.js";
-import { jarvisInspiredPlugins } from "./plugins/jarvisInspired.js";
+import { jarvisInspiredPlugins } from "./plugins/jarvismdinspired.js";
 
 const pluginList = [
     ping,
