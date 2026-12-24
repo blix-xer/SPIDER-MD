@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -597,7 +598,7 @@ export async function handleGroupStatus(sock, message) {
         const mention = `@${displayMention(targetJid)}`;
 
         await sock.sendMessage(groupJid, {
-            text: `${mention} Warning: Group status is not allowed in this group. Please don't post group statuses here.`,
+            text: `${mention} ${config.antiGStatusMessage}`,
             mentions: [targetJid]
         });
 
