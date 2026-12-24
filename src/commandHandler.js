@@ -1,5 +1,6 @@
 
 import { config } from "./config.js";
+import { renderUpdatePlugin } from "./plugins/renderUpdate.js";
 import { afkPlugins, handleAfkMessage } from "./plugins/afk.js";
 import { channelInfoPlugin } from "./plugins/channelInfo.js";
 import { isOwnerMessage } from "./utils/identity.js";
@@ -70,6 +71,7 @@ const pluginList = [
     ping,
     menu,
     ...ownerPlugins,
+    renderUpdatePlugin,
     ...sudoPlugins,
     ...pluginManagerPlugins,
     ...alivePlugins,
