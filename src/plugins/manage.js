@@ -172,7 +172,7 @@ function parseScheduleDate(value) {
 
 function indiaParts(date = new Date()) {
     const parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+        timeZone: config.timezone, year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).formatToParts(date);
     return Object.fromEntries(parts.map(part => [part.type, part.value]));
@@ -326,13 +326,13 @@ plugins.push(makePlugin("setschedule", "Schedule a replied-to message", async (s
     const jid = cleanJid(raw.slice(0, comma)); const timestamp = parseScheduleDate(raw.slice(comma + 1));
     if (!jid.includes("@") || !timestamp || timestamp <= Date.now()) return send(sock, message, "Invalid JID or date/time. Use a future India-time date: .setschedule jid, 10:30 PM 19-11-2026");
     const store = await readStore(); store.schedules.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jid, timestamp, content: quoted.message, sent: false }); await writeStore(store);
-    return send(sock, message, `Message scheduled for ${new Date(timestamp).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST.`);
+    return send(sock, message, `Message scheduled for ${new Date(timestamp).toLocaleString("en-IN", { timeZone: config.timezone })} ${config.timezone}.`);
 }));
 
 plugins.push(makePlugin("getschedule", "List scheduled messages", async (sock, message, args, context) => {
     if (!await requireOwner(sock, message, context)) return;
     const store = await readStore(); if (!store.schedules.length) return send(sock, message, "_No Schedule Message Found_");
-    const rows = store.schedules.map((item, index) => `${index + 1}. ${item.jid}\n   ${new Date(item.timestamp).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST${item.sent ? " (sent)" : ""}`);
+    const rows = store.schedules.map((item, index) => `${index + 1}. ${item.jid}\n   ${new Date(item.timestamp).toLocaleString("en-IN", { timeZone: config.timezone })} ${config.timezone}${item.sent ? " (sent)" : ""}`);
     return send(sock, message, "*Schedule Message List*\n\n" + rows.join("\n\n"));
 }));
 
