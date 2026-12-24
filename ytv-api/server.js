@@ -108,7 +108,7 @@ async function getVideo(url, quality, requestId) {
   ], "video-resolution", requestId, 90_000);
 
   const info = JSON.parse(stdout);
-  if (!info?.url || !/^https:\/\/\//i.test(info.url)) {
+  if (!info?.url || !/^https:\/\//i.test(info.url)) {
     throw new Error("yt-dlp did not return a direct single-file video stream.");
   }
 
