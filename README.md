@@ -116,6 +116,7 @@ Environment settings currently supported by SPIDER-MD include:
 - Presence and connection: `ALWAYS_ONLINE`, `PAIRING_MODE`, `PAIRING_NUMBER`, `SESSION_ID`.
 - Identity and access: `BOT_INFO`, `SUDO`, `PREFIX`, `WORK_TYPE`, `BAN_CHATS`, `DISABLE_GRP`, `DISABLE_PM`.
 - Message handling: `READ_MSG`, `LOG_MSG`, `ERROR_MSG`, `CMD_REACTION`, `AUTO_REACTION`, `AUTO_REACTION_EMOJI`.
+- Personal status automation: `AUTO_STATUS_VIEW`, `STATUS_REACTION`, `STATUS_REACTION_EMOJI`, `STATUS_REPLY`, `STATUS_REPLY_MSG` (disabled by default).
 - Group controls: `ANTIGSTATUS_MSG`, `ANTILINK_MSG`, `ANTIWORD_MSG`, `WARN_COUNT`, `KICK_BLOCK`, `AUTOMUTE_MSG`, `AUTOUNMUTE_MSG`.
 - Bot content and tools: `ALIVE_DATA`, `WELCOME_MSG`, `GOODBYE_MSG`, `TIMEZONE`, `LANGUAGE`, `STICKER_PACKNAME`, `FFMPEG_PATH`.
 - Calls and API integration: `REJECT_CALL`, `REJECT_GROUP_CALL`, `SPIDER_API_URL`, `SPIDER_API_KEY`, `GITHUB_TOKEN`.
