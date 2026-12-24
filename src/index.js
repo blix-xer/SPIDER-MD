@@ -14,6 +14,7 @@ import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js"
 import { handleAutoReaction } from "./utils/autoReaction.js";
 import { handleStatusAutomation } from "./utils/statusAutomation.js";
 import { handleAutoDownload } from "./plugins/autodl.js";
+import { startScheduledMessages } from "./plugins/advancedUtilities.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
 import { handleMessage } from "./commandHandler.js";
@@ -98,6 +99,7 @@ const isTermux = Boolean(
 
 let activeSocket = null;
 let messageScheduler = null;
+let stopScheduledMessages = null;
 let reconnecting = false;
 let starting = false;
 let shuttingDown = false;
@@ -623,6 +625,12 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
 }
 
 function registerMessageListener(sock) {
+    if (stopScheduledMessages) {
+        stopScheduledMessages();
+        stopScheduledMessages = null;
+    }
+    stopScheduledMessages = startScheduledMessages(sock);
+
     // Close the previous socket's queue before replacing it.
     if (messageScheduler) {
         messageScheduler.close();
