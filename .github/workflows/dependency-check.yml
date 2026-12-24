@@ -8,6 +8,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "src/**/*.js"
+      - "test/**/*.js"
       - ".github/workflows/dependency-check.yml"
 
 permissions:
