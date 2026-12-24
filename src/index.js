@@ -1263,6 +1263,12 @@ async function startSpider() {
         const hadRegisteredSession =
             state.creds.registered;
 
+        if (!isTermux && SESSION_ID && !hadRegisteredSession) {
+            throw new Error(
+                "The saved Supabase credentials are not registered. Render QR pairing is disabled."
+            );
+        }
+
         sessionIdConfirmed =
             hadRegisteredSession || Boolean(SESSION_ID);
 
