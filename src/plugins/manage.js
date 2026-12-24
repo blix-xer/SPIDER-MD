@@ -24,7 +24,10 @@ async function readStore() {
             groups: parsed.groups && typeof parsed.groups === "object" ? parsed.groups : {},
             schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
             mediaCommands: parsed.mediaCommands && typeof parsed.mediaCommands === "object" ? parsed.mediaCommands : {},
-            ownerSettings: parsed.ownerSettings && typeof parsed.ownerSettings === "object" ? parsed.ownerSettings : {}
+            ownerSettings: parsed.ownerSettings && typeof parsed.ownerSettings === "object" ? parsed.ownerSettings : {},
+            chatSettings: parsed.chatSettings && typeof parsed.chatSettings === "object"
+                ? parsed.chatSettings
+                : { disableGroups: false, disablePrivate: false, bannedChats: [] }
         };
     } catch (error) {
         if (error.code !== "ENOENT") console.error("[SPIDER-MD] Manage data read error:", error);
@@ -121,6 +124,29 @@ function quotedMediaHash(message) {
 
 function ownerOnly(context) {
     return context?.ownerMessage === true;
+}
+
+function normalizedChatJid(value) {
+    return cleanJid(value).toLowerCase();
+}
+
+export async function isChatBlocked(jid, isGroup = false, isPrivate = false) {
+    const store = await readStore();
+    const settings = store.chatSettings || {};
+    const banned = Array.isArray(settings.bannedChats)
+        ? settings.bannedChats.map(normalizedChatJid)
+        : [];
+
+    const target = normalizedChatJid(jid);
+    return banned.includes(target) ||
+        (isGroup && settings.disableGroups === true) ||
+        (isPrivate && settings.disablePrivate === true);
+}
+
+export async function getGroupManageMessage(jid, field) {
+    const store = await readStore();
+    const value = store.groups?.[jid]?.[field]?.message;
+    return typeof value === "string" ? value.trim().slice(0, 1000) : "";
 }
 
 async function send(sock, message, text, extra = {}) {
@@ -263,6 +289,90 @@ function makePlugin(name, description, execute) {
 }
 
 const plugins = [];
+
+for (const [name, field, label] of [
+    ["disablegrp", "disableGroups", "Group messages"],
+    ["disablepm", "disablePrivate", "Private messages"]
+]) {
+    plugins.push(makePlugin(name, `Enable or disable bot replies in ${label.toLowerCase()} globally`, async (sock, message, args, context) => {
+        if (!await requireOwner(sock, message, context)) return;
+        const action = String(args[0] || "").toLowerCase();
+        if (!["on", "off", "status"].includes(action)) {
+            return send(sock, message, `*Usage:* .${name} on/off/status`);
+        }
+        const store = await readStore();
+        store.chatSettings ||= { disableGroups: false, disablePrivate: false, bannedChats: [] };
+        if (action === "status") {
+            return send(sock, message, `${label}: ${store.chatSettings[field] ? "DISABLED" : "ENABLED"}`);
+        }
+        store.chatSettings[field] = action === "on";
+        await writeStore(store);
+        return send(sock, message, `${label} ${action === "on" ? "disabled" : "enabled"} for non-owner messages.`);
+    }));
+}
+
+plugins.push(makePlugin("banchats", "Block selected chats from using the bot", async (sock, message, args, context) => {
+    if (!await requireOwner(sock, message, context)) return;
+    const action = String(args[0] || "").toLowerCase();
+    const rawTarget = args.slice(1).join(" ").trim();
+    const currentJid = normalizedChatJid(message.key.remoteJid);
+    const store = await readStore();
+    store.chatSettings ||= { disableGroups: false, disablePrivate: false, bannedChats: [] };
+    if (!Array.isArray(store.chatSettings.bannedChats)) store.chatSettings.bannedChats = [];
+    const target = normalizedChatJid(rawTarget || currentJid);
+
+    if (action === "list") {
+        const rows = store.chatSettings.bannedChats;
+        return send(sock, message, rows.length ? "*Banned chats*\n" + rows.map((jid, i) => `${i + 1}. ${jid}`).join("\n") : "No chats are banned.");
+    }
+    if (action === "clear") {
+        store.chatSettings.bannedChats = [];
+        await writeStore(store);
+        return send(sock, message, "All chat bans cleared.");
+    }
+    if (!["add", "remove"].includes(action)) {
+        return send(sock, message, "*Usage:* .banchats add [chat-jid] | remove [chat-jid] | list | clear\nWithout a JID, add/remove uses this chat.");
+    }
+    if (!target || !/@(g\.us|s\.whatsapp\.net|lid)$/.test(target)) {
+        return send(sock, message, "Use this command in the chat to ban it, or provide a valid WhatsApp chat JID.");
+    }
+    const list = store.chatSettings.bannedChats;
+    const exists = list.includes(target);
+    if (action === "add" && !exists) list.push(target);
+    if (action === "remove" && exists) store.chatSettings.bannedChats = list.filter(jid => jid !== target);
+    await writeStore(store);
+    return send(sock, message, action === "add"
+        ? (exists ? "This chat is already banned." : `Chat banned: ${target}`)
+        : (exists ? `Chat unbanned: ${target}` : "This chat was not banned."));
+}));
+
+for (const [name, field, label] of [
+    ["antigstatusmsg", "antigstatus", "AntiStatus"],
+    ["antilinkmsg", "antilink", "AntiLink"],
+    ["antiwordmsg", "antiword", "AntiWord"],
+    ["automutemsg", "automute", "AutoMute"],
+    ["autounmutemsg", "autounmute", "AutoUnmute"]
+]) {
+    plugins.push(makePlugin(name, `Set the ${label} response text for this group`, async (sock, message, args, context) => {
+        if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+        const jid = message.key.remoteJid;
+        const value = args.join(" ").trim();
+        const store = await readStore();
+        const cfg = groupConfig(store, jid);
+        cfg[field] ||= {};
+        if (!value) {
+            return send(sock, message, `Current ${label} message:\n${cfg[field].message || "(default message)"}\n\nUsage: .${name} <message> | .${name} reset`);
+        }
+        if (value.toLowerCase() === "reset") {
+            delete cfg[field].message;
+            await writeStore(store);
+            return send(sock, message, `${label} message reset to default.`);
+        }
+        cfg[field].message = value.slice(0, 1000);
+        await writeStore(store);
+        return send(sock, message, `${label} message updated for this group.`);
+    }));
+}
 
 plugins.push(makePlugin("antidelete", "Notify when a message is deleted", async (sock, message, args, context) => {
     if (!await requireOwner(sock, message, context)) return;
@@ -564,8 +674,8 @@ export async function handleManageMessage(sock, message) {
     try { await sock.sendMessage(jid, { delete: message.key }); } catch (error) { console.error("[SPIDER-MD] Manage delete failed:", error.message); }
     const [rule, action] = checks[0];
     const moderationMessage = rule === "antiword"
-        ? config.antiWordMessage
-        : config.antiLinkMessage;
+        ? (cfg.antiword?.message || "This word is not allowed in this group.")
+        : (cfg.antilink?.message || "Links are not allowed in this group.");
 
     if (action === "warn") {
         cfg.warnings ||= {};
@@ -773,8 +883,8 @@ export function startManageScheduler(sock) {
                             if (!isCurrentSocket()) return;
                             await activeSock.sendMessage(jid, {
                                 text: field === "automute"
-                                    ? config.autoMuteMessage
-                                    : config.autoUnmuteMessage
+                                    ? (item.message || "Group automuted.")
+                                    : (item.message || "Group autounmuted.")
                             });
                             if (!isCurrentSocket()) return;
                             item.lastRun = dayKey;
