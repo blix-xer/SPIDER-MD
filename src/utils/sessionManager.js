@@ -23,14 +23,17 @@ const supabaseSessionLogger = pino({ level: "silent" });
 function getSupabaseSessionConfig() {
     const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
     let savedSecrets = {};
-    try {
-        savedSecrets = JSON.parse(
-            fsSync.readFileSync(
-                path.join(process.cwd(), "data", "secrets.json"),
-                "utf8"
-            )
-        );
-    } catch {}
+    for (const secretsPath of [
+        "/etc/secrets/secrets.json",
+        path.join(process.cwd(), "data", "secrets.json")
+    ]) {
+        try {
+            savedSecrets = JSON.parse(
+                fsSync.readFileSync(secretsPath, "utf8")
+            );
+            break;
+        } catch {}
+    }
     const key = String(savedSecrets.supabaseSecretKey || "").trim();
     const encryptionKey = (
         process.env.SESSION_ENCRYPTION_KEY || ""
