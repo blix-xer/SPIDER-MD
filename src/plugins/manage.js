@@ -520,10 +520,57 @@ export async function handleManageMessage(sock, message) {
     const moderationMessage = rule === "antiword"
         ? config.antiWordMessage
         : config.antiLinkMessage;
-    if (action === "warn") await sock.sendMessage(jid, { text: `@${sender.split("@")[0]}: ${moderationMessage}`, mentions: [sender] });
+
+    if (action === "warn") {
+        cfg.warnings ||= {};
+        const warningCount = (Number(cfg.warnings[sender]) || 0) + 1;
+        cfg.warnings[sender] = warningCount;
+        await writeStore(store);
+
+        if (warningCount >= config.warnCount) {
+            await sock.sendMessage(jid, {
+                text: `@${sender.split("@")[0]}: ${moderationMessage} Warning limit reached (${warningCount}/${config.warnCount}); removing member.`,
+                mentions: [sender]
+            });
+
+            try {
+                await sock.groupParticipantsUpdate(jid, [sender], "remove");
+
+                if (
+                    config.kickBlock &&
+                    typeof sock.updateBlockStatus === "function"
+                ) {
+                    await sock.updateBlockStatus(sender, "block");
+                }
+            } catch (error) {
+                console.error("[SPIDER-MD] Manage warning-limit action failed:", error.message);
+            }
+        } else {
+            await sock.sendMessage(jid, {
+                text: `@${sender.split("@")[0]}: ${moderationMessage} Warning ${warningCount}/${config.warnCount}.`,
+                mentions: [sender]
+            });
+        }
+    }
+
     if (action === "kick") {
-        await sock.sendMessage(jid, { text: `@${sender.split("@")[0]}: ${moderationMessage}`, mentions: [sender] });
-        try { await sock.groupParticipantsUpdate(jid, [sender], "remove"); } catch (error) { console.error("[SPIDER-MD] Manage kick failed:", error.message); }
+        await sock.sendMessage(jid, {
+            text: `@${sender.split("@")[0]}: ${moderationMessage}`,
+            mentions: [sender]
+        });
+
+        try {
+            await sock.groupParticipantsUpdate(jid, [sender], "remove");
+
+            if (
+                config.kickBlock &&
+                typeof sock.updateBlockStatus === "function"
+            ) {
+                await sock.updateBlockStatus(sender, "block");
+            }
+        } catch (error) {
+            console.error("[SPIDER-MD] Manage kick failed:", error.message);
+        }
     }
 }
 
