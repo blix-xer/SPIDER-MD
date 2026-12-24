@@ -159,6 +159,32 @@ export const config = {
         return values.length ? values : ["❤️", "🔥", "👍"];
     },
 
+    get autoStatusView() {
+        return getBooleanEnv("AUTO_STATUS_VIEW", false);
+    },
+
+    get statusReaction() {
+        return getBooleanEnv("STATUS_REACTION", false);
+    },
+
+    get statusReactionEmojis() {
+        const values = String(process.env.STATUS_REACTION_EMOJI || "❤️,🔥,👍")
+            .split(",")
+            .map(value => value.trim())
+            .filter(value => value && [...value].length <= 16)
+            .slice(0, 20);
+
+        return values.length ? values : ["❤️", "🔥", "👍"];
+    },
+
+    get statusReply() {
+        return getBooleanEnv("STATUS_REPLY", false);
+    },
+
+    get statusReplyMessage() {
+        return String(process.env.STATUS_REPLY_MSG || "").trim().slice(0, 1000);
+    },
+
     get language() {
         return (process.env.LANGUAGE || "EN").trim().toLowerCase();
     },
