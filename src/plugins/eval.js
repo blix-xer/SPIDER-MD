@@ -256,6 +256,34 @@ function evaluateReturn(source) {
     return calculate(input);
 }
 
+async function evaluateJavaScript(source, sock, message) {
+    const input = source.trim();
+
+    if (!input) {
+        throw new Error("Nothing to execute");
+    }
+
+    if (input.length > MAX_CODE_LENGTH) {
+        throw new Error("Input is too long");
+    }
+
+    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+    let runner;
+
+    try {
+        runner = new AsyncFunction(
+            "sock",
+            "message",
+            `return await (async () => (${input}))();`
+        );
+    } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        runner = new AsyncFunction("sock", "message", input);
+    }
+
+    return await runner(sock, message);
+}
+
 function formatResult(value) {
     if (typeof value === "string") return value;
     if (value === undefined) return "undefined";
@@ -274,6 +302,28 @@ export async function handleReturnCommand(sock, message, text) {
         return false;
     }
 
+    if (/^>return(?:\s|$)/i.test(text)) {
+        const source = text.replace(/^>return\s*/i, "").trim();
+
+        try {
+            const result = evaluateReturn(source);
+
+            await sock.sendMessage(
+                chat,
+                { text: formatResult(result).slice(0, 3500) },
+                { quoted: message }
+            );
+        } catch (error) {
+            await sock.sendMessage(
+                chat,
+                { text: String(error.message || error).slice(0, 500) },
+                { quoted: message }
+            );
+        }
+
+        return true;
+    }
+
     if (text === ">") {
         await sock.sendMessage(
             chat,
@@ -284,14 +334,16 @@ export async function handleReturnCommand(sock, message, text) {
         return true;
     }
 
-    if (!/^>return(?:\s|$)/i.test(text)) {
+    if (!text.startsWith(">")) {
         return false;
     }
 
-    const source = text.replace(/^>return\s*/i, "").trim();
-
     try {
-        const result = evaluateReturn(source);
+        const result = await evaluateJavaScript(
+            text.slice(1),
+            sock,
+            message
+        );
 
         await sock.sendMessage(
             chat,
@@ -301,7 +353,7 @@ export async function handleReturnCommand(sock, message, text) {
     } catch (error) {
         await sock.sendMessage(
             chat,
-            { text: String(error.message || error).slice(0, 500) },
+            { text: String(error?.stack || error?.message || error).slice(0, 1000) },
             { quoted: message }
         );
     }
