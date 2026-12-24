@@ -1,4 +1,4 @@
-name: Refresh dependency lockfile
+name: Database adapters validation
 
 on:
   push:
@@ -6,12 +6,16 @@ on:
       - database/network-adapters
     paths:
       - package.json
+      - package-lock.json
+      - src/**
+      - test/**
+      - .github/workflows/database-lockfile.yml
 
 permissions:
   contents: write
 
 jobs:
-  lockfile:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,16 +25,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Generate package lock
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit lockfile
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check JavaScript syntax
         run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "Lockfile already current."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "Update dependency lockfile for database adapters"
-          git push
+          node --check src/database/index.js
+          node --check src/plugins/advancedUtilities.js
+          node --check src/index.js
+      - name: Run tests
+        run: node --test test/*.test.js
