@@ -190,6 +190,23 @@ export async function handleMessage(sock, message) {
         }
 
         const text = getMessageText(message);
+        const chatJid = String(message.key.remoteJid || "").toLowerCase();
+        const ownerBypass = isOwnerMessage(
+            sock,
+            message,
+            config.ownerNumber
+        );
+
+        if (!ownerBypass) {
+            if (config.banChats.includes(chatJid)) return;
+
+            const isGroupChat = chatJid.endsWith("@g.us");
+            const isPrivateChat = chatJid.endsWith("@s.whatsapp.net");
+
+            if (config.disableGroups && isGroupChat) return;
+            if (config.disablePrivate && isPrivateChat) return;
+        }
+
         const prefix = String(config.prefix || ".");
 
         // Creator-only custom evaluator commands.
