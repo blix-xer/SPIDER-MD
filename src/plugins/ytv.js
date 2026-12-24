@@ -185,13 +185,13 @@ async function getVideoInfo(url, searchResult = null) {
         url,
         title: searchResult?.title || "YouTube Video",
         duration: searchResult?.duration || "Unknown",
-        heights: [1080]
+        heights: [144, 240, 360, 480, 720]
     };
 }
 
 async function getVideoDownloadUrl(video, height) {
     const data = await fetchJsonWithRetry(
-        `${API_BASE}/api/ytv?url=${encodeURIComponent(video.url)}&quality=${encodeURIComponent(height)}`
+        `${API_BASE}/api/ytv2?url=${encodeURIComponent(video.url)}&quality=${encodeURIComponent(height)}`
     );
 
     const result = data?.result || {};
