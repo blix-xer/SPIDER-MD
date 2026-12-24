@@ -155,27 +155,73 @@ function parseClock(value) {
     return { hour, minute };
 }
 
+function getTimezoneOffsetMinutes(date, timeZone) {
+    const value = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        timeZoneName: "shortOffset"
+    }).formatToParts(date).find(part => part.type === "timeZoneName")?.value || "GMT";
+
+    const match = value.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/);
+    if (!match) return 0;
+
+    const sign = match[1] === "-" ? -1 : 1;
+    return sign * (Number(match[2]) * 60 + Number(match[3] || 0));
+}
+
+function getTimezoneParts(date) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: config.timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+    }).formatToParts(date);
+
+    return Object.fromEntries(parts.map(part => [part.type, part.value]));
+}
+
 function parseScheduleDate(value) {
     const match = String(value || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)\s+(\d{1,2})-(\d{1,2})-(\d{4})$/i);
     if (!match) return null;
+
     const clock = parseClock(`${match[1]}:${match[2]} ${match[3]}`);
     const day = Number(match[4]);
     const month = Number(match[5]);
     const year = Number(match[6]);
-    if (!clock || month < 1 || month > 12 || day < 1 || day > 31) return null;
-    // The schedule format follows the JARVIS command and uses India time.
-    const timestamp = Date.UTC(year, month - 1, day, clock.hour, clock.minute) - 330 * 60 * 1000;
-    const check = new Date(timestamp + 330 * 60 * 1000);
-    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
-    return timestamp;
-}
 
-function indiaParts(date = new Date()) {
-    const parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: config.timezone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-    }).formatToParts(date);
-    return Object.fromEntries(parts.map(part => [part.type, part.value]));
+    if (!clock || month < 1 || month > 12 || day < 1 || day > 31) {
+        return null;
+    }
+
+    const localAsUtc = Date.UTC(
+        year,
+        month - 1,
+        day,
+        clock.hour,
+        clock.minute
+    );
+
+    let timestamp = localAsUtc -
+        getTimezoneOffsetMinutes(new Date(localAsUtc), config.timezone) * 60_000;
+
+    timestamp = localAsUtc -
+        getTimezoneOffsetMinutes(new Date(timestamp), config.timezone) * 60_000;
+
+    const check = getTimezoneParts(new Date(timestamp));
+
+    if (
+        Number(check.year) !== year ||
+        Number(check.month) !== month ||
+        Number(check.day) !== day ||
+        Number(check.hour) !== clock.hour ||
+        Number(check.minute) !== clock.minute
+    ) {
+        return null;
+    }
+
+    return timestamp;
 }
 
 async function requireOwner(sock, message, context) {
@@ -698,7 +744,7 @@ export function startManageScheduler(sock) {
                 }
             }
 
-            const parts = indiaParts();
+            const parts = getTimezoneParts();
             const dayKey = `${parts.year}-${parts.month}-${parts.day}`;
 
             for (const [jid, cfg] of Object.entries(store.groups)) {
