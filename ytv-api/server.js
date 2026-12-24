@@ -71,6 +71,7 @@ async function runYtDlp(args, operation, requestId, timeout = 60_000) {
 async function searchVideos(query, requestId) {
   const { stdout } = await runYtDlp([
     "--no-warnings",
+    "--js-runtimes", "node",
     "--dump-single-json",
     "--flat-playlist",
     "--playlist-end", "1",
@@ -99,6 +100,7 @@ async function getVideo(url, quality, requestId) {
   const format = `best[height<=${quality}][ext=mp4][vcodec!=none][acodec!=none]/best[height<=${quality}][vcodec!=none][acodec!=none]`;
   const { stdout } = await runYtDlp([
     "--no-warnings",
+    "--js-runtimes", "node",
     "--no-playlist",
     "--skip-download",
     "--format", format,
