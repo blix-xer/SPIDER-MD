@@ -1,4 +1,6 @@
 const API_BASE = (process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com").replace(/\/+$/, "");
+const YTV_API_BASE = (process.env.SPIDER_YTV_API || "https://spider-ytv-api.onrender.com").replace(/\/+$/, "");
+const YTV_API_KEY = process.env.YTV_API_KEY;
 const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
 const PENDING_TIME = 3 * 60 * 1000;
 const API_TIMEOUT = 45000;
@@ -98,7 +100,7 @@ function extractYouTubeUrl(input) {
     }
 }
 
-async function fetchJsonWithRetry(url, attempts = 3) {
+async function fetchJsonWithRetry(url, attempts = 3, extraHeaders = {}) {
     let lastError;
 
     for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -109,7 +111,8 @@ async function fetchJsonWithRetry(url, attempts = 3) {
             const response = await fetch(url, {
                 method: "GET",
                 headers: {
-                    "User-Agent": "Mozilla/5.0"
+                    "User-Agent": "Mozilla/5.0",
+                    ...extraHeaders
                 },
                 signal: controller.signal
             });
@@ -190,8 +193,14 @@ async function getVideoInfo(url, searchResult = null) {
 }
 
 async function getVideoDownloadUrl(video, height) {
+    if (!YTV_API_KEY) {
+        throw new Error("SPIDER YTV API is not configured. Set YTV_API_KEY in the SPIDER-MD environment.");
+    }
+
     const data = await fetchJsonWithRetry(
-        `${API_BASE}/api/ytv2?url=${encodeURIComponent(video.url)}&quality=${encodeURIComponent(height)}`
+        `${YTV_API_BASE}/api/ytv2?url=${encodeURIComponent(video.url)}&quality=${encodeURIComponent(height)}`,
+        3,
+        { "x-api-key": YTV_API_KEY }
     );
 
     const result = data?.result || {};
