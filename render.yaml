@@ -1,5 +1,5 @@
 services:
-  - type: worker
+  - type: web
     name: spider-md
     runtime: docker
     repo: https://github.com/blix-xer/SPIDER-MD
@@ -7,6 +7,7 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
@@ -14,7 +15,3 @@ services:
         value: qr
       - key: GITHUB_TOKEN
         sync: false
-    disk:
-      name: spider-md-data
-      mountPath: /app/data
-      sizeGB: 1
