@@ -79,7 +79,7 @@ export const channelInfoPlugin = {
             return reply(
                 sock,
                 message,
-                "*Provide a WhatsApp channel link or run this command inside a channel chat.*\\n_Example: .cinfo https://whatsapp.com/channel/CHANNEL_CODE_"
+                "*Provide a WhatsApp channel link or run this command inside a channel chat.*\n_Example: .cinfo https://whatsapp.com/channel/CHANNEL_CODE_"
             );
         }
 
@@ -124,6 +124,6 @@ export const channelInfoPlugin = {
         if (invite) lines.push(`*Link:* https://whatsapp.com/channel/${safeText(invite, 160)}`);
         if (description) lines.push(`*Description:* ${safeText(description, 500)}`);
 
-        return reply(sock, message, lines.join("\\n"));
+        return reply(sock, message, lines.join("\n"));
     }
 };
