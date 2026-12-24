@@ -6,7 +6,7 @@ const processedStatuses = new Set();
 
 function normalizeJid(value) {
     return String(value || "")
-        .replace(/:\\d+@/, "@")
+        .replace(/:\d+@/, "@")
         .toLowerCase();
 }
 
@@ -35,7 +35,7 @@ function unwrapMessage(message) {
             content.groupStatusMessage ||
             content.groupStatusMessageV2
         ) {
-            return { content, isGroupStatus: true };
+            return { isGroupStatus: true };
         }
 
         const wrapped =
@@ -54,11 +54,11 @@ function unwrapMessage(message) {
             value?.contextInfo?.isGroupStatus === true ||
             value?.message?.contextInfo?.isGroupStatus === true
         ) {
-            return { content, isGroupStatus: true };
+            return { isGroupStatus: true };
         }
     }
 
-    return { content, isGroupStatus: false };
+    return { isGroupStatus: false };
 }
 
 function rememberStatus(statusId) {
@@ -129,7 +129,7 @@ export async function handleStatusAutomation(
         return true;
     }
 
-    const trackingKey = `${normalizedPoster}:${statusId}`;
+    const trackingKey = normalizedPoster + ":" + statusId;
 
     if (processedStatuses.has(trackingKey)) {
         return true;
