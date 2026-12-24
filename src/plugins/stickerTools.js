@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import webpmux from "node-webpmux";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { config } from "../config.js";
 
 const { Image } = webpmux;
 const PACK_NAME = "SPIDER-MD/BLIX-XER";
