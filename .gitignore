@@ -33,3 +33,10 @@ data/autodl.json
 # Private scheduled messages and per-chat automatic reply filters
 data/scheduled-messages.json
 data/message-filters.json
+
+# Root-level private credentials
+/secrets.json
+/spider-api.json
+/acrcloud.json
+/lrclib.json
+/acoustid.json
