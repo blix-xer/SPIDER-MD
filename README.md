@@ -34,6 +34,7 @@ The project is designed to run on cloud hosting platforms, Linux servers, Docker
 - Node.js 20 or newer
 - Git
 - FFmpeg
+- Python 3 (required by the yt-dlp script used in the Docker image)
 - yt-dlp
 
 ## Installation
@@ -89,13 +90,14 @@ SPIDER-MD's Render Blueprint follows an independent-deployment setup: every fork
    | `PREFIX` | Command prefix (up to five characters). |
    | `SUDO` | Optional comma-separated list of trusted phone numbers with country codes. |
 
-5. Keep session and database values private, then apply the Blueprint and check the Render deploy logs.
+5. In the Render service's **Secret Files** section, add a file named `secrets.json`. Include your GitHub token as the `githubToken` property (see `data/secrets.json.example`), merging it with any existing private keys rather than replacing them. Use a fine-grained token limited to the connected repository with read-only Contents access. The Docker startup copies this file into the private `data/secrets.json` path.
+6. Keep session, database, and secret-file values private, then apply the Blueprint and check the Render deploy logs.
 
 The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, and `SUDO` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
 
 **Render update command:** the owner-only `.update` command checks the latest commit on the repository branch connected to this Render service and lists available commits without deploying. If the bot is already on that branch's latest commit, it replies `𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗 𝘛𝘖 𝘋𝘈𝘛𝘌!`. Use `.update now` to deploy the latest available commit. The bot replies `𝘜𝘗𝘋𝘈𝘛𝘐𝘕𝘎....`, then sends a completion message after the new version reconnects successfully. This completion notice is stored in the configured database so it survives the Render restart.
 
-Add `RENDER_API_KEY` to the Render service's Environment settings. The key must be allowed to run deployments. Render automatically provides `RENDER_SERVICE_ID`, `RENDER_GIT_REPO_SLUG`, `RENDER_GIT_BRANCH`, and `RENDER_GIT_COMMIT`. A working persistent `DATABASE_URL` is required for the post-deployment notification. The updater checks commits on the repository and branch connected to the service; it does not sync upstream commits into a separate fork. If you deploy from a fork, sync the fork's branch first so the new commits are available to Render.
+Add `RENDER_API_KEY` to the Render service's Environment settings. The key must be allowed to run deployments. Render automatically provides `RENDER_SERVICE_ID`, `RENDER_GIT_REPO_SLUG`, `RENDER_GIT_BRANCH`, and `RENDER_GIT_COMMIT`. For authenticated GitHub update checks, place a fine-grained GitHub token in the private `secrets.json` Secret File using the `githubToken` property; do not add a GitHub token to environment variables or commit it to the repository. The token should have read-only Contents access to the connected repository. The Docker startup installs this secret file at `data/secrets.json`. A working persistent `DATABASE_URL` is required for the post-deployment notification. The updater checks commits on the repository and branch connected to the service; it does not sync upstream commits into a separate fork. If you deploy from a fork, sync the fork's branch first so the new commits are available to Render.
 
 **Monitoring with Better Stack:** after deployment, create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. SPIDER-MD already exposes this health endpoint, so no Better Stack API key or extra bot plugin is required. This endpoint confirms that the web process is responding; it does not prove that the WhatsApp session is connected. Better Stack alerts are for monitoring, not a guarantee that a free Render service will stay continuously awake.
 
