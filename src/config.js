@@ -190,6 +190,39 @@ export const config = {
         return process.env.GOODBYE_MSG || "";
     },
 
+    get antiGStatusMessage() {
+        return process.env.ANTIGSTATUS_MSG ||
+            "Group status is not allowed in this group.";
+    },
+
+    get antiLinkMessage() {
+        return process.env.ANTILINK_MSG ||
+            "Links are not allowed in this group.";
+    },
+
+    get antiWordMessage() {
+        return process.env.ANTIWORD_MSG ||
+            "This word is not allowed in this group.";
+    },
+
+    get autoMuteMessage() {
+        return process.env.AUTOMUTE_MSG || "Group automuted.";
+    },
+
+    get autoUnmuteMessage() {
+        return process.env.AUTOUNMUTE_MSG || "Group autounmuted.";
+    },
+
+    get stickerPackName() {
+        return process.env.STICKER_PACKNAME?.split(";")[0]?.trim() ||
+            "SPIDER-MD";
+    },
+
+    get stickerPackPublisher() {
+        return process.env.STICKER_PACKNAME?.split(";")[1]?.trim() ||
+            "BLIX-XER";
+    },
+
     ownerNumber: "918075298454",
 
     get prefix() {
