@@ -155,6 +155,18 @@ export const config = {
         return process.env.TIMEZONE?.trim() || "Asia/Kolkata";
     },
 
+    get aliveData() {
+        return process.env.ALIVE_DATA || "";
+    },
+
+    get welcomeMessage() {
+        return process.env.WELCOME_MSG || "";
+    },
+
+    get goodbyeMessage() {
+        return process.env.GOODBYE_MSG || "";
+    },
+
     ownerNumber: "918075298454",
 
     get prefix() {
