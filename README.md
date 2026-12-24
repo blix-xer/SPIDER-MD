@@ -93,7 +93,16 @@ SPIDER-MD's Render Blueprint follows an independent-deployment setup: every fork
 
 The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, and `SUDO` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
 
-**Render update command:** the owner-only `.update` command (also `.redeploy`) requests a fresh deployment through Render's API. Store your Render API key as `renderApiKey` in a private `secrets.json` file mounted at `/etc/secrets/secrets.json` on Render, or in the ignored local `data/secrets.json` file. Do not add it to environment variables or commit the file. Render automatically supplies `RENDER_SERVICE_ID`, so no service ID needs to be copied into the environment. The command clears the build cache and triggers the latest commit on the service's configured branch. It does not pull changes from the upstream SPIDER-MD repository into your fork.
+**Render update command:** the owner-only `.update` command (also `.redeploy`) requests a fresh deployment through Render's API. Store your Render API key as `renderApiKey` in a private `secrets.json` file mounted at `/etc/secrets/secrets.json` on Render, or in the ignored local `data/secrets.json` file. The JSON structure is:
+
+```json
+{
+  "renderApiKey": "YOUR_PRIVATE_RENDER_API_KEY",
+  "spiderApiKey": "YOUR_PRIVATE_SPIDER_API_KEY"
+}
+```
+
+Add only the keys your deployment uses. Do not add API keys to environment variables or commit the file. Render automatically supplies `RENDER_SERVICE_ID`, so no service ID needs to be copied into the environment. The command clears the build cache and triggers the latest commit on the service's configured branch. It does not pull changes from the upstream SPIDER-MD repository into your fork.
 
 **Monitoring with Better Stack:** after deployment, create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. SPIDER-MD already exposes this health endpoint, so no Better Stack API key or extra bot plugin is required. This endpoint confirms that the web process is responding; it does not prove that the WhatsApp session is connected. Better Stack alerts are for monitoring, not a guarantee that a free Render service will stay continuously awake.
 
