@@ -123,7 +123,10 @@ function detectPlatform() {
 
 export const config = {
     get alwaysOnline() {
-        return getBooleanEnv("ALWAYS_ONLINE", false);
+        return getBooleanEnv(
+            "ALWAYS_ONLINE",
+            getBooleanEnv("ALLWAYS_ONLINE", false)
+        );
     },
 
     get readMessages() {
@@ -132,6 +135,17 @@ export const config = {
 
     get logMessages() {
         return getBooleanEnv("LOG_MSG", true);
+    },
+
+    get rejectCalls() {
+        return getBooleanEnv(
+            "REJECT_CALL",
+            getBooleanEnv("CALL_BLOCK", false)
+        );
+    },
+
+    get rejectGroupCalls() {
+        return getBooleanEnv("REJECT_GROUP_CALL", false);
     },
 
     get disableGroups() {
