@@ -149,6 +149,16 @@ export async function getGroupManageMessage(jid, field) {
     return typeof value === "string" ? value.trim().slice(0, 1000) : "";
 }
 
+export async function setGroupManageMessage(jid, field, value) {
+    const store = await readStore();
+    const cfg = groupConfig(store, jid);
+    cfg[field] ||= {};
+    if (value === null) delete cfg[field].message;
+    else cfg[field].message = String(value).trim().slice(0, 1000);
+    await writeStore(store);
+    return cfg[field].message || "";
+}
+
 async function send(sock, message, text, extra = {}) {
     return sock.sendMessage(message.key.remoteJid, { text, ...extra }, { quoted: message });
 }
@@ -346,34 +356,6 @@ plugins.push(makePlugin("banchats", "Block selected chats from using the bot", a
         : (exists ? `Chat unbanned: ${target}` : "This chat was not banned."));
 }));
 
-for (const [name, field, label] of [
-    ["antigstatusmsg", "antigstatus", "AntiStatus"],
-    ["antilinkmsg", "antilink", "AntiLink"],
-    ["antiwordmsg", "antiword", "AntiWord"],
-    ["automutemsg", "automute", "AutoMute"],
-    ["autounmutemsg", "autounmute", "AutoUnmute"]
-]) {
-    plugins.push(makePlugin(name, `Set the ${label} response text for this group`, async (sock, message, args, context) => {
-        if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
-        const jid = message.key.remoteJid;
-        const value = args.join(" ").trim();
-        const store = await readStore();
-        const cfg = groupConfig(store, jid);
-        cfg[field] ||= {};
-        if (!value) {
-            return send(sock, message, `Current ${label} message:\n${cfg[field].message || "(default message)"}\n\nUsage: .${name} <message> | .${name} reset`);
-        }
-        if (value.toLowerCase() === "reset") {
-            delete cfg[field].message;
-            await writeStore(store);
-            return send(sock, message, `${label} message reset to default.`);
-        }
-        cfg[field].message = value.slice(0, 1000);
-        await writeStore(store);
-        return send(sock, message, `${label} message updated for this group.`);
-    }));
-}
-
 plugins.push(makePlugin("antidelete", "Notify when a message is deleted", async (sock, message, args, context) => {
     if (!await requireOwner(sock, message, context)) return;
     const jid = message.key.remoteJid;
@@ -423,6 +405,14 @@ plugins.push(makePlugin("antiword", "Moderate configured restricted words", asyn
     const store = await readStore(); const cfg = groupConfig(store, jid);
     const old = cfg.antiword || { enabled: false, words: [], action: "null" };
     const lower = value.toLowerCase();
+    if (lower === "message") return send(sock, message, `Current AntiWord message:\n${old.message || "(default message)"}\nUsage: .antiword message <text> | .antiword message reset`);
+    if (lower.startsWith("message ")) {
+        const text = value.slice(8).trim();
+        if (text.toLowerCase() === "reset") delete old.message;
+        else old.message = text.slice(0, 1000);
+        cfg.antiword = old; await writeStore(store);
+        return send(sock, message, text.toLowerCase() === "reset" ? "AntiWord message reset." : "AntiWord message updated.");
+    }
     if (!value) return send(sock, message, "*Usage:* .antiword on/off/get | .antiword word1,word2 | .antiword action warn/kick/null");
     if (lower === "on" || lower === "off") old.enabled = lower === "on";
     else if (lower === "get") return send(sock, message, `Antiword: ${old.enabled ? "ON" : "OFF"}\nWords: ${(old.words || []).join(", ") || "None"}\nAction: ${old.action || "null"}`);
@@ -439,6 +429,14 @@ plugins.push(makePlugin("antilink", "Moderate group links", async (sock, message
     const store = await readStore(); const cfg = groupConfig(store, jid);
     const old = cfg.antilink || { enabled: false, allowed: [], action: "null" };
     const lower = value.toLowerCase();
+    if (lower === "message") return send(sock, message, `Current AntiLink message:\n${old.message || "(default message)"}\nUsage: .antilink message <text> | .antilink message reset`);
+    if (lower.startsWith("message ")) {
+        const text = value.slice(8).trim();
+        if (text.toLowerCase() === "reset") delete old.message;
+        else old.message = text.slice(0, 1000);
+        cfg.antilink = old; await writeStore(store);
+        return send(sock, message, text.toLowerCase() === "reset" ? "AntiLink message reset." : "AntiLink message updated.");
+    }
     if (!value) return send(sock, message, "*Usage:* .antilink on/off/get | .antilink allow domain.com,example.org | .antilink action warn/kick/null");
     if (lower === "on" || lower === "off") old.enabled = lower === "on";
     else if (lower === "get") return send(sock, message, `Antilink: ${old.enabled ? "ON" : "OFF"}\nAllowed domains: ${(old.allowed || []).join(", ") || "None"}\nAction: ${old.action}`);
@@ -622,7 +620,16 @@ for (const [name, field, value] of [["automute", "automute", "announcement"], ["
     plugins.push(makePlugin(name, `Schedule group ${name === "automute" ? "mute" : "unmute"}`, async (sock, message, args, context) => {
         if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
         const input = args.join(" ").trim(); const store = await readStore(); const cfg = groupConfig(store, message.key.remoteJid);
-        if (!input) return send(sock, message, `*Usage:* .${name} HH:MM AM/PM | .${name} on/off\nExample: .${name} 10:00 PM`);
+        if (input.toLowerCase() === "message") return send(sock, message, `Current ${name} message:\n${cfg[field]?.message || "(default message)"}\nUsage: .${name} message <text> | .${name} message reset`);
+        if (input.toLowerCase().startsWith("message ")) {
+            const text = input.slice(8).trim();
+            cfg[field] ||= {};
+            if (text.toLowerCase() === "reset") delete cfg[field].message;
+            else cfg[field].message = text.slice(0, 1000);
+            await writeStore(store);
+            return send(sock, message, text.toLowerCase() === "reset" ? `${name} message reset.` : `${name} message updated.`);
+        }
+        if (!input) return send(sock, message, `*Usage:* .${name} HH:MM AM/PM | .${name} on/off | .${name} message <text>\nExample: .${name} 10:00 PM`);
         if (["off", "on"].includes(input.toLowerCase())) {
             cfg[field] ||= {}; cfg[field].enabled = input.toLowerCase() === "on";
         } else {
