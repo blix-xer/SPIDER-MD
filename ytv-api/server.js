@@ -1,10 +1,8 @@
 import http from "node:http";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { URL } from "node:url";
 
-const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.YTV_API_KEY;
 const YT_DLP_PATH = process.env.YT_DLP_PATH || "/usr/local/bin/yt-dlp";
@@ -51,21 +49,85 @@ function logYtDlpFailure(requestId, operation, error) {
     code: error?.code || null,
     signal: error?.signal || null,
     message: String(error?.message || "Unknown yt-dlp error").slice(0, 500),
-    stderr: stderr || null
+    stderr: stderr || null,
+    elapsedMs: Number(error?.elapsedMs) || null
   });
 }
 
-async function runYtDlp(args, operation, requestId, timeout = 60_000) {
-  try {
-    return await execFileAsync(YT_DLP_PATH, args, {
-      timeout,
-      maxBuffer: 4 * 1024 * 1024,
-      windowsHide: true
+function runYtDlp(args, operation, requestId, timeout = 60_000) {
+  return new Promise((resolve, reject) => {
+    let child;
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let settled = false;
+    const startedAt = Date.now();
+
+    const finishError = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      error.stdout = stdout;
+      error.stderr = stderr;
+      error.elapsedMs = Date.now() - startedAt;
+      logYtDlpFailure(requestId, operation, error);
+      reject(error);
+    };
+
+    try {
+      child = spawn(YT_DLP_PATH, args, {
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true
+      });
+    } catch (error) {
+      finishError(error);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+      setTimeout(() => {
+        if (!settled && child.exitCode === null) child.kill("SIGKILL");
+      }, 1500).unref?.();
+    }, timeout);
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      if (stdout.length > 4 * 1024 * 1024) {
+        const error = new Error("yt-dlp output exceeded the 4 MB limit.");
+        error.code = "ERR_OUTPUT_LIMIT";
+        child.kill("SIGTERM");
+        finishError(error);
+      }
     });
-  } catch (error) {
-    logYtDlpFailure(requestId, operation, error);
-    throw error;
-  }
+
+    child.stderr.on("data", (chunk) => {
+      stderr = (stderr + chunk).slice(-4000);
+    });
+
+    child.on("error", finishError);
+    child.on("close", (code, signal) => {
+      if (settled) return;
+      if (timedOut || code !== 0) {
+        const error = new Error(
+          timedOut
+            ? `yt-dlp exceeded its ${timeout} ms time limit.`
+            : `yt-dlp exited with code ${code}.`
+        );
+        error.code = timedOut ? "ETIMEDOUT" : code;
+        error.signal = signal;
+        finishError(error);
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      resolve({ stdout, stderr });
+    });
+  });
 }
 
 async function searchVideos(query, requestId) {
