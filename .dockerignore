@@ -34,3 +34,10 @@ data/acoustid.json
 data/processed-messages.json
 data/processed-messages.json.tmp
 data/temp
+
+# Render secret files are mounted at runtime; never bake root copies into the image
+secrets.json
+spider-api.json
+acrcloud.json
+lrclib.json
+acoustid.json
