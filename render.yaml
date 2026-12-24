@@ -2,18 +2,28 @@ services:
   - type: web
     name: spider-md
     runtime: docker
-    repo: https://github.com/blix-xer/SPIDER-MD
     branch: main
     region: singapore
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
+    autoDeployTrigger: commit
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PAIRING_MODE
-        value: qr
-      # Each deployer supplies their own external database connection.
-      # This does not provision or create a Render database.
+      # Each fork owner supplies their own WhatsApp session and database.
+      # No database is created or provisioned by this Blueprint.
+      - key: SESSION_ID
+        sync: false
       - key: DATABASE_URL
+        sync: false
+      # SPIDER-MD configuration
+      - key: WORK_TYPE
+        sync: false
+      - key: BOT_INFO
+        sync: false
+      - key: PREFIX
+        sync: false
+      - key: SUDO
         sync: false
