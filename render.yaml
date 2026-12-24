@@ -13,5 +13,3 @@ services:
         value: production
       - key: PAIRING_MODE
         value: qr
-      - key: GITHUB_TOKEN
-        sync: false
