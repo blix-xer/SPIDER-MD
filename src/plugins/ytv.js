@@ -121,6 +121,18 @@ async function runYtDlp(args, timeout = 60000) {
     );
 }
 
+function formatYtDlpError(error) {
+    const detail = String(
+        error?.stderr || error?.message || "Unknown error"
+    ).trim();
+
+    if (/sign in to confirm.*not a bot|LOGIN_REQUIRED/i.test(detail)) {
+        return "YouTube is rejecting requests from the bot's hosting IP with its anti-bot check. SPIDER-MD now uses a newer yt-dlp release, but this can still happen if the hosting IP is restricted. Please try again later.";
+    }
+
+    return detail.split("\n").slice(-5).join(" ");
+}
+
 async function searchYouTube(query) {
     const { stdout } = await runYtDlp(
         [
@@ -221,15 +233,7 @@ async function downloadVideo(video, height, directory) {
             240000
         );
     } catch (error) {
-        const detail = String(
-            error.stderr || error.message || "Unknown error"
-        )
-            .trim()
-            .split("\n")
-            .slice(-5)
-            .join(" ");
-
-        throw new Error(`Video download failed: ${detail}`);
+        throw new Error(`Video download failed: ${formatYtDlpError(error)}`);
     }
 
     const files = await fs.readdir(directory);
@@ -306,7 +310,7 @@ async function performDownload(sock, message, item, height) {
         console.error("[SPIDER-MD] YTV download error:", error);
 
         await reply(
-            `❌ YTV failed:\n${error.message || "Unknown error"}`
+            `❌ YTV failed:\n${formatYtDlpError(error)}`
         );
 
     } finally {
@@ -480,7 +484,7 @@ export const ytv = {
             console.error("[SPIDER-MD] YTV error:", error);
 
             await sendText(
-                `❌ YTV failed:\n${error.message || "Unknown error"}`
+                `❌ YTV failed:\n${formatYtDlpError(error)}`
             );
         }
     }
