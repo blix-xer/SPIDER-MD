@@ -60,18 +60,11 @@ function validKey(key) {
 export const ownerPlugins = [
     {
         name: "setvar",
+        ownerOnly: true,
         category: "OWNER",
         description: "Save a custom bot variable",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
-
             const key = args.shift();
             const value = args.join(" ");
 
@@ -111,18 +104,11 @@ export const ownerPlugins = [
 
     {
         name: "getvar",
+        ownerOnly: true,
         category: "OWNER",
         description: "Read a saved bot variable",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
-
             const key = args[0];
 
             if (!key || !validKey(key)) {
@@ -149,18 +135,11 @@ export const ownerPlugins = [
 
     {
         name: "delvar",
+        ownerOnly: true,
         category: "OWNER",
         description: "Delete a saved bot variable",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
-
             const key = args[0];
 
             if (!key || !validKey(key)) {
