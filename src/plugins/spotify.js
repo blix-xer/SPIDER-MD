@@ -1,4 +1,4 @@
-import { SPIDER_API_URL, SPIDER_API_KEY } from "../spiderApiConfig.js";
+import { SPIDER_API_URL } from "../spiderApiConfig.js";
 
 
 const pendingSelections = new Map();
@@ -349,17 +349,12 @@ async function getAudioUrl(query) {
 }
 
 async function getVideoBuffer(videoUrl) {
-    if (!SPIDER_API_KEY) {
-        throw new Error("SPIDER-API key is missing from the shared configuration.");
-    }
-
     const url =
-        `${SPIDER_API_URL}/api/youtube/video?url=${encodeURIComponent(videoUrl)}`;
+        `${SPIDER_API_URL}/api/public/youtube/video?url=${encodeURIComponent(videoUrl)}`;
 
     const response = await fetch(url, {
         method: "GET",
         headers: {
-            "x-api-key": SPIDER_API_KEY,
             "Accept": "video/mp4"
         },
         signal: AbortSignal.timeout(200000)
