@@ -214,6 +214,7 @@ async function manageGreeting(sock, message, args, type) {
 
 export const welcomePlugin = {
     name: "welcome",
+        ownerOnly: true,
     aliases: [],
     category: "GROUP",
     description: "Set the automatic group welcome message.",
@@ -224,6 +225,7 @@ export const welcomePlugin = {
 
 export const goodbyePlugin = {
     name: "goodbye",
+        ownerOnly: true,
     aliases: [],
     category: "GROUP",
     description: "Set the automatic group goodbye message.",
