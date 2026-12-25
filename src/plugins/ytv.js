@@ -34,7 +34,7 @@ function getPendingKey(message) {
 }
 
 function cleanName(value) {
-    return String(value || "SPIDER-MD").replace(/[^\\w\\s.-]/g, "").trim().slice(0, 90) || "SPIDER-MD";
+    return String(value || "SPIDER-MD").replace(/[^\w\s.-]/g, "").trim().slice(0, 90) || "SPIDER-MD";
 }
 
 function getVideoId(input) {
