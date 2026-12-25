@@ -366,12 +366,12 @@ export const groupExtraPlugins = [
 
                 const rows = requests.map((request, index) => {
                     const value = String(request.jid || request.id || "");
-                    const number = value.split("@")[0].replace(/\\D/g, "");
+                    const number = value.split("@")[0].replace(/\D/g, "");
                     return `${index + 1}. ${number ? "+" + number : "Unknown participant"}`;
-                }).join("\\n");
+                }).join("\n");
 
                 return text(sock, message,
-                    `*Pending Group Join Requests*\\n\\n${rows}\\n\\n*Total:* ${requests.length}`);
+                    `*Pending Group Join Requests*\n\n${rows}\n\n*Total:* ${requests.length}`);
             } catch (error) {
                 return text(sock, message,
                     `_Unable to retrieve pending requests: ${error.message || error}_`);
