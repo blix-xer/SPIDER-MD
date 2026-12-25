@@ -618,7 +618,7 @@ export const ytv = {
         if (audioMode) {
             if (!audioMode.input) {
                 return sendText(
-                    "Give a YouTube URL for MP3 conversion.\\n\\nExample:\\n.ytv mp3 https://youtu.be/VIDEO_ID 128"
+                    "Give a YouTube URL for MP3 conversion.\n\nExample:\n.ytv mp3 https://youtu.be/VIDEO_ID 128"
                 );
             }
 
