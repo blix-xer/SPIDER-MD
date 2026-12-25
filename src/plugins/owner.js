@@ -1,7 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { config, updateConfigVariables } from "../config.js";
-import { isOwnerMessage } from "../utils/identity.js";
+import { updateConfigVariables } from "../config.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const VAR_FILE = path.join(DATA_DIR, "variables.json");
@@ -36,10 +35,6 @@ async function saveVariables(data) {
     );
 
     await fs.rename(temporaryFile, VAR_FILE);
-}
-
-function isOwner(sock, message) {
-    return isOwnerMessage(sock, message, config.ownerNumber);
 }
 
 async function reply(sock, message, text) {
