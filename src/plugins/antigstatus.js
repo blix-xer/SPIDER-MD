@@ -352,6 +352,7 @@ async function adminRevoke(sock, groupJid, targetKey) {
 
 export const antigstatusPlugin = {
     name: "antigstatus",
+        ownerOnly: true,
     aliases: ["dlt"],
     category: "MANAGE",
     description: "Automatically deletes group statuses and warns the poster.",
