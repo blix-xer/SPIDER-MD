@@ -295,7 +295,7 @@ async function togglePlugin(sock, message, context, key, help, extraHandler) {
 }
 
 function makePlugin(name, description, execute) {
-    return { name, category: "MANAGE", description, ownerOnly: true, execute };
+    return { name, category: "MANAGE", description, execute };
 }
 
 const plugins = [];
@@ -647,6 +647,30 @@ plugins.push(makePlugin("getmute", "Show scheduled group mute settings", async (
     const format = item => item?.enabled ? `${String(item.hour % 12 || 12).padStart(2, "0")}:${String(item.minute).padStart(2, "0")} ${item.hour >= 12 ? "PM" : "AM"}` : "OFF";
     return send(sock, message, `*Scheduled Mutes/Unmutes*\n\n*Auto Mute:* ${format(cfg.automute)}\n*Auto Unmute:* ${format(cfg.autounmute)}`);
 }));
+
+const JARVIS_OWNER_ONLY_MANAGE_COMMANDS = new Set([
+    "antidelete",
+    "pdm",
+    "gcaccess",
+    "antiword",
+    "antilink",
+    "antifake",
+    "antibot",
+    "setschedule",
+    "getschedule",
+    "delschedule",
+    "getmute",
+    "antidemote",
+    "antipromote",
+    "automute",
+    "autounmute"
+]);
+
+for (const plugin of plugins) {
+    if (JARVIS_OWNER_ONLY_MANAGE_COMMANDS.has(plugin.name)) {
+        plugin.ownerOnly = true;
+    }
+}
 
 export const managePlugins = plugins;
 
