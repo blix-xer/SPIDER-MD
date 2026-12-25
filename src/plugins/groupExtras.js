@@ -670,7 +670,7 @@ export const groupExtraPlugins = [
                 }
 
                 const normalize = value =>
-                    String(value || "").replace(/:\\d+@/, "@").toLowerCase();
+                    String(value || "").replace(/:\d+@/, "@").toLowerCase();
 
                 const botIds = [
                     sock.user?.id,
