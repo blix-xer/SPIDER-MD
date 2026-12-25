@@ -161,7 +161,6 @@ async function resolveRenderServiceId(apiKey) {
 
 async function triggerUpdate(sock, message, updateInfo) {
     const apiKey = String(process.env.RENDER_API_KEY || "").trim();
-    const serviceId = await resolveRenderServiceId(apiKey);
 
     if (!apiKey) {
         return sendReply(
@@ -170,6 +169,8 @@ async function triggerUpdate(sock, message, updateInfo) {
             "Render update is not configured. Add RENDER_API_KEY in Render Environment."
         );
     }
+
+    const serviceId = await resolveRenderServiceId(apiKey);
 
     if (!serviceId) {
         return sendReply(
