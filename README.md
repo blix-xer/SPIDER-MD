@@ -144,6 +144,21 @@ Environment settings currently supported by SPIDER-MD include:
 
 The always-online option refreshes presence periodically; it cannot guarantee uninterrupted WhatsApp connectivity. Keeping the account marked online can also affect push notifications on the paired phone. Some optional settings from other bot projects depend on features or hosting-provider integrations that SPIDER-MD does not currently have; those require their own implementation and are not exposed as inactive environment keys. Automatic reactions apply only to new incoming private and group messages, use a five-second per-sender cooldown, and are disabled by default. Set private values through your hosting provider's environment settings or a private local `config.env` file. Never commit credentials or session data.
 
+### Search and public profile tools
+
+- `.img query, count` searches Bing Images and sends up to five public image results.
+- `.bing query` or `.bg query` searches the web and returns up to five results.
+- `.ss https://example.com` requests a screenshot of a public website.
+- `.ig username` shows profile details that Instagram makes publicly available.
+- `.gitinfo username` shows public GitHub profile information.
+- `.tkt username` shows TikTok profile information when the public page exposes it.
+- `.tgram username` shows public Telegram channel, group, or bot page details. The shorter `.tgram` command is used instead of `.telegram`.
+- `.gm address@gmail.com` checks Gmail address format only; it does not identify account owners or retrieve private account data.
+- `.vote question;option1,option2` creates a native WhatsApp group poll. Reply to a poll with `.vote result` to view WhatsApp's built-in results, or `.vote delete` to remove a poll sent by the bot.
+- `.glist` lists pending group join requests for group admins.
+
+These search and profile commands use public pages and existing public APIs. Provider availability, rate limits, privacy settings, and page changes can affect results. No additional per-deployer API keys or environment variables are required.
+
 ## Note
 
 SPIDER-MD uses the Baileys library to connect to WhatsApp. Connection stability and availability may depend on WhatsApp Web changes, network conditions, and the hosting environment. No uninterrupted service is guaranteed.
