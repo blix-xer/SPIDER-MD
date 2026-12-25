@@ -354,13 +354,10 @@ export const groupExtraPlugins = [
 
     {
         name: "glist",
+        ownerOnly: true,
         category: "GROUP",
         description: "List pending group join requests.",
         async execute(sock, message) {
-            if (!isOwnerMessage(sock, message, config.ownerNumber)) {
-                return text(sock, message, "This command is restricted to the bot owner.");
-            }
-
             const meta = await metadata(sock, message);
             if (!meta) return;
 
