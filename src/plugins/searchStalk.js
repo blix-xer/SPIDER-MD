@@ -50,10 +50,10 @@ async function fetchText(url, options = {}) {
 }
 
 function parseMeta(html, key) {
-    const escaped = key.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+    const escaped = String(key);
     const patterns = [
-        new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']*)["\\']', "i"),
-        new RegExp('<meta[^>]+content=["\\']([^"\\']*)["\\'][^>]+(?:property|name)=["\\']' + escaped + '["\\']', "i")
+        new RegExp("<meta[^>]+(?:property|name)=[\"']" + escaped + "[\"'][^>]+content=[\"']([^\"']*)[\"']", "i"),
+        new RegExp("<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+(?:property|name)=[\"']" + escaped + "[\"']", "i")
     ];
     for (const pattern of patterns) {
         const match = html.match(pattern);
@@ -63,7 +63,7 @@ function parseMeta(html, key) {
 }
 
 function parseXmlTag(xml, tag) {
-    const match = xml.match(new RegExp("<" + tag + ">([\\\\s\\\\S]*?)</" + tag + ">", "i"));
+    const match = xml.match(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">", "i"));
     return match ? clean(decodeHtml(match[1]), 700) : "";
 }
 
