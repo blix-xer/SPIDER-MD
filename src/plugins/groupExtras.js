@@ -356,7 +356,7 @@ export const groupExtraPlugins = [
         description: "List pending group join requests.",
         async execute(sock, message) {
             const meta = await metadata(sock, message);
-            if (!meta || !await botAdmin(sock, message, meta)) return;
+            if (!meta) return;
 
             try {
                 const requests = await sock.groupRequestParticipantsList(jid(message));
