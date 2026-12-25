@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import {
     deleteDocument,
     getDatabaseStatus,
@@ -14,25 +12,6 @@ const UP_TO_DATE_MESSAGE = "𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗 𝘛𝘖 𝘋𝘈𝘛
 const UPDATING_MESSAGE = "𝘜𝘗𝘋𝘈𝘛𝘐𝘕𝘎....";
 const UPDATED_MESSAGE =
     "𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗𝘋𝘈𝘛𝘌𝘋. 𝘠𝘖𝘜 𝘊𝘈𝘕 𝘊𝘖𝘕𝘛𝘐𝘕𝘜𝘌 𝘜𝘚𝘐𝘕𝘎 𝘛𝘏𝘌 𝘉𝘖𝘛";
-
-function readGitHubToken() {
-    const secretsPath = path.join(process.cwd(), "data", "secrets.json");
-
-    try {
-        const secrets = JSON.parse(fs.readFileSync(secretsPath, "utf8"));
-        const token = String(
-            secrets?.githubToken || secrets?.github_token || ""
-        ).trim();
-
-        return token || null;
-    } catch (error) {
-        if (error.code !== "ENOENT") {
-            console.error("[SPIDER-MD] Could not read private GitHub token file:", error.message);
-        }
-
-        return null;
-    }
-}
 
 async function sendReply(sock, message, text) {
     const jid = message?.key?.remoteJid;
@@ -82,28 +61,15 @@ async function getAvailableUpdates() {
         throw new Error("Render's deployed Git branch or commit information is unavailable.");
     }
 
-    const token = readGitHubToken();
-
-    if (!token) {
-        throw new Error(
-            "GitHub API authentication is not configured. Add githubToken to the private data/secrets.json file and mount it in Render as /etc/secrets/secrets.json."
-        );
-    }
-
-    const githubHeaders = {
-        "Authorization": `Bearer ${token}`
-    };
     const encodedBranch = encodeURIComponent(branch);
     const repositoryUrl = `${GITHUB_API_BASE}/repos/${repo}`;
 
     const latest = await fetchJson(
         `${repositoryUrl}/commits/${encodedBranch}`,
-        githubHeaders
     );
 
     const comparison = await fetchJson(
         `${repositoryUrl}/compare/${encodeURIComponent(deployedCommit)}...${encodedBranch}`,
-        githubHeaders
     );
 
     const aheadBy = Number(comparison?.ahead_by || 0);
@@ -158,9 +124,44 @@ async function showAvailableUpdates(sock, message, updateInfo) {
     return sendReply(sock, message, response);
 }
 
+async function resolveRenderServiceId(apiKey) {
+    const automaticId = String(process.env.RENDER_SERVICE_ID || "").trim();
+    if (automaticId) return automaticId;
+
+    const serviceName = String(process.env.RENDER_NAME || "").trim();
+    if (!serviceName) {
+        throw new Error("Set RENDER_NAME to the exact service name shown in your Render dashboard.");
+    }
+
+    const response = await fetch(
+        `${RENDER_API_BASE}/services?name=${encodeURIComponent(serviceName)}&limit=100`,
+        {
+            headers: {
+                "Authorization": `Bearer ${apiKey}`,
+                "Accept": "application/json"
+            },
+            signal: AbortSignal.timeout(15000)
+        }
+    );
+    const services = await response.json().catch(() => []);
+    if (!response.ok) {
+        const detail = services?.message || services?.error || `HTTP ${response.status}`;
+        throw new Error(`Could not find the Render service: ${String(detail).slice(0, 200)}`);
+    }
+
+    const match = Array.isArray(services)
+        ? services.find(item => String(item?.service?.name || "").toLowerCase() === serviceName.toLowerCase())
+        : null;
+    const serviceId = String(match?.service?.id || "").trim();
+    if (!serviceId) {
+        throw new Error(`No Render service named "${serviceName}" was found for this API key.`);
+    }
+    return serviceId;
+}
+
 async function triggerUpdate(sock, message, updateInfo) {
     const apiKey = String(process.env.RENDER_API_KEY || "").trim();
-    const serviceId = String(process.env.RENDER_SERVICE_ID || "").trim();
+    const serviceId = await resolveRenderServiceId(apiKey);
 
     if (!apiKey) {
         return sendReply(
