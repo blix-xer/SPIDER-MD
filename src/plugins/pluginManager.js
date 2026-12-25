@@ -77,6 +77,7 @@ const validPluginName = name =>
 export const pluginManagerPlugins = [
     {
         name: "plugin",
+        ownerOnly: true,
         category: "OWNER",
         description: "Register an external plugin",
 
@@ -140,6 +141,7 @@ export const pluginManagerPlugins = [
 
     {
         name: "plugins",
+        ownerOnly: true,
         category: "OWNER",
         description: "List registered external plugins",
 
