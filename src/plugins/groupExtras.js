@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { config } from "../config.js";
+import { isOwnerMessage } from "../utils/identity.js";
 
 const FILE = path.join(process.cwd(), "data", "group-extras.json");
 
@@ -355,6 +357,10 @@ export const groupExtraPlugins = [
         category: "GROUP",
         description: "List pending group join requests.",
         async execute(sock, message) {
+            if (!isOwnerMessage(sock, message, config.ownerNumber)) {
+                return text(sock, message, "This command is restricted to the bot owner.");
+            }
+
             const meta = await metadata(sock, message);
             if (!meta) return;
 
