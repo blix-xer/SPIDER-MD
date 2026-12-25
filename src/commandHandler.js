@@ -66,6 +66,7 @@ import { trim } from "./plugins/trim.js";
 import { tts } from "./plugins/tts.js";
 import { lyrics } from "./plugins/lyrics.js";
 import { advancedUtilityPlugins, handleMessageFilters } from "./plugins/advancedUtilities.js";
+import { searchStalkPlugins } from "./plugins/searchStalk.js";
 
 const pluginList = [
     ping,
@@ -116,7 +117,8 @@ const pluginList = [
     antigstatusPlugin,
     urlPlugin,
     fancy,
-    ...advancedUtilityPlugins
+    ...advancedUtilityPlugins,
+    ...searchStalkPlugins
 ];
 
 const commandMap = new Map();
