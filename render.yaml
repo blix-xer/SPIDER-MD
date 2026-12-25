@@ -12,21 +12,13 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      # Each fork owner supplies their own WhatsApp session and database.
-      # No database is created or provisioned by this Blueprint.
-      - key: SESSION_ID
-        sync: false
+      # Each deployer supplies their own WhatsApp session, database and Render API access.
+      # This Blueprint does not create a database.
       - key: DATABASE_URL
         sync: false
-      # SPIDER-MD configuration
-      - key: WORK_TYPE
-        sync: false
-      - key: BOT_INFO
-        sync: false
-      - key: PREFIX
-        sync: false
-      - key: SUDO
-        sync: false
-      # Used only by the owner-only .update command.
       - key: RENDER_API_KEY
+        sync: false
+      - key: RENDER_NAME
+        sync: false
+      - key: SESSION_ID
         sync: false
