@@ -650,6 +650,10 @@ export const groupExtraPlugins = [
         category: "GROUP",
         description: "Create a WhatsApp poll.",
         async execute(sock, message, args) {
+            if (!group(message)) {
+                return text(sock, message, "_The vote command only works in group chats._");
+            }
+
             const value = argsText(args);
 
             if (!value) {
@@ -679,9 +683,7 @@ export const groupExtraPlugins = [
                 ].filter(Boolean).map(normalize);
 
                 const quotedParticipant = normalize(context.participant);
-                const isBotPoll = group(message)
-                    ? botIds.includes(quotedParticipant)
-                    : true;
+                const isBotPoll = botIds.includes(quotedParticipant);
 
                 if (!isBotPoll) {
                     return text(sock, message,
