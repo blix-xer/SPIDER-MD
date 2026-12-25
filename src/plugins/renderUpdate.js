@@ -170,16 +170,6 @@ async function triggerUpdate(sock, message, updateInfo) {
         );
     }
 
-    const serviceId = await resolveRenderServiceId(apiKey);
-
-    if (!serviceId) {
-        return sendReply(
-            sock,
-            message,
-            "Render did not provide RENDER_SERVICE_ID. Check that this is running as a Render service."
-        );
-    }
-
     const databaseStatus = getDatabaseStatus();
     if (!databaseStatus.enabled || !["postgres", "mongodb"].includes(databaseStatus.type)) {
         return sendReply(
@@ -212,6 +202,7 @@ async function triggerUpdate(sock, message, updateInfo) {
     await setDocument(PENDING_UPDATE_KEY, pending);
 
     try {
+        const serviceId = await resolveRenderServiceId(apiKey);
         await sendReply(sock, message, UPDATING_MESSAGE);
 
         const response = await fetch(
