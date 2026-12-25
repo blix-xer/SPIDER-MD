@@ -446,6 +446,7 @@ export const groupPlugins = [
 
     {
         name: "invite",
+        ownerOnly: true,
         category: "GROUP",
         description: "Provides the group's invitation link.",
 
@@ -472,6 +473,7 @@ export const groupPlugins = [
 
     {
         name: "revoke",
+        ownerOnly: true,
         category: "GROUP",
         description: "Resets the group's invitation link.",
 
