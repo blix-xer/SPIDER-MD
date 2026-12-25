@@ -727,20 +727,10 @@ async function sendMentionResponse(sock, message, response) {
 
 export const mentionPlugin = {
     name: "mention",
+        ownerOnly: true,
     aliases: [],
 
     async execute(sock, message, args, { ownerMessage }) {
-        if (!ownerMessage) {
-            await sock.sendMessage(
-                message.key.remoteJid,
-                {
-                    text: "This command is only available to the bot owner."
-                },
-                { quoted: message }
-            );
-            return;
-        }
-
         const match = args.join(" ").trim();
         const saved = await readMentionConfig();
 
