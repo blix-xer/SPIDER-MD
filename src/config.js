@@ -322,7 +322,7 @@ export const config = {
     version: "1.1.0",
     get mode() {
         const selectedMode = String(
-            process.env.WORK_TYPE || process.env.MODE || variablesCache.mode || "private"
+            process.env.WORK_TYPE || process.env.MODE || variablesCache.mode || "public"
         ).toLowerCase();
 
         return selectedMode === "public" ? "public" : "private";
