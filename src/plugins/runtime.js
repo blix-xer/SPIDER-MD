@@ -66,6 +66,7 @@ async function sendReply(sock, message, text) {
 
 export const uptimePlugin = {
     name: "uptime",
+        ownerOnly: true,
     category: "SERVER",
     description: "Show how long SPIDER-MD has been running",
 
@@ -78,6 +79,7 @@ export const uptimePlugin = {
 
 export const runtimePlugin = {
     name: "runtime",
+        ownerOnly: true,
     category: "SERVER",
     description: "Show system and bot process runtime",
 
