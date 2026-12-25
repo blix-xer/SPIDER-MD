@@ -4,9 +4,9 @@ import {
     getDocument,
     setDocument
 } from "../database/index.js";
+import { SPIDER_API_URL } from "../spiderApiConfig.js";
 
 const RENDER_API_BASE = "https://api.render.com/v1";
-const GITHUB_API_BASE = "https://api.github.com";
 const PENDING_UPDATE_KEY = "render_update_pending";
 const UP_TO_DATE_MESSAGE = "𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗 𝘛𝘖 𝘋𝘈𝘛𝘌!";
 const UPDATING_MESSAGE = "𝘜𝘗𝘋𝘈𝘛𝘐𝘕𝘎....";
@@ -27,27 +27,6 @@ async function sendReply(sock, message, text) {
     );
 }
 
-async function fetchJson(url, headers = {}) {
-    const response = await fetch(url, {
-        headers: {
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "SPIDER-MD-Updater",
-            ...headers
-        },
-        signal: AbortSignal.timeout(15000)
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        const detail = data?.message || data?.error || `HTTP ${response.status}`;
-        throw new Error(String(detail).slice(0, 240));
-    }
-
-    return data;
-}
-
 async function getAvailableUpdates() {
     const repo = String(process.env.RENDER_GIT_REPO_SLUG || "").trim();
     const branch = String(process.env.RENDER_GIT_BRANCH || "main").trim();
@@ -61,21 +40,25 @@ async function getAvailableUpdates() {
         throw new Error("Render's deployed Git branch or commit information is unavailable.");
     }
 
-    const encodedBranch = encodeURIComponent(branch);
-    const repositoryUrl = `${GITHUB_API_BASE}/repos/${repo}`;
+    const endpoint = new URL(`${SPIDER_API_URL}/api/public/github/compare`);
+    endpoint.searchParams.set("repo", repo);
+    endpoint.searchParams.set("base", deployedCommit);
+    endpoint.searchParams.set("head", branch);
 
-    const latest = await fetchJson(
-        `${repositoryUrl}/commits/${encodedBranch}`,
-    );
+    const response = await fetch(endpoint, {
+        headers: { "Accept": "application/json" },
+        signal: AbortSignal.timeout(20000)
+    });
+    const data = await response.json().catch(() => ({}));
 
-    const comparison = await fetchJson(
-        `${repositoryUrl}/compare/${encodeURIComponent(deployedCommit)}...${encodedBranch}`,
-    );
+    if (!response.ok || data?.status !== true) {
+        throw new Error(
+            String(data?.error || `Shared GitHub updater failed (HTTP ${response.status}).`).slice(0, 240)
+        );
+    }
 
-    const aheadBy = Number(comparison?.ahead_by || 0);
-    const commits = Array.isArray(comparison?.commits)
-        ? comparison.commits
-        : [];
+    const aheadBy = Number(data.aheadBy || 0);
+    const commits = Array.isArray(data.commits) ? data.commits : [];
 
     if (aheadBy > 0 && commits.length === 0) {
         throw new Error("GitHub found newer commits but did not return their update details.");
@@ -85,7 +68,7 @@ async function getAvailableUpdates() {
         repository: repo,
         branch,
         deployedCommit,
-        latestCommit: String(latest?.sha || "").trim(),
+        latestCommit: String(data.latestCommit || "").trim(),
         aheadBy,
         commits
     };
