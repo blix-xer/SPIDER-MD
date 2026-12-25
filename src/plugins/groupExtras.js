@@ -663,8 +663,47 @@ export const groupExtraPlugins = [
             }
 
             if (value.toLowerCase() === "delete") {
-                return text(sock, message,
-                    "_*Reply to a vote message*_");
+                const context = message.message?.extendedTextMessage?.contextInfo;
+                if (!context?.quotedMessage || !context?.stanzaId) {
+                    return text(sock, message,
+                        "_Reply to a poll created by this bot and use .vote delete._");
+                }
+
+                const normalize = value =>
+                    String(value || "").replace(/:\\d+@/, "@").toLowerCase();
+
+                const botIds = [
+                    sock.user?.id,
+                    sock.user?.lid,
+                    sock.user?.phoneNumber
+                ].filter(Boolean).map(normalize);
+
+                const quotedParticipant = normalize(context.participant);
+                const isBotPoll = group(message)
+                    ? botIds.includes(quotedParticipant)
+                    : true;
+
+                if (!isBotPoll) {
+                    return text(sock, message,
+                        "_For safety, .vote delete can only remove a poll sent by this bot._");
+                }
+
+                const key = {
+                    remoteJid: jid(message),
+                    id: context.stanzaId,
+                    fromMe: true,
+                    ...(context.participant
+                        ? { participant: context.participant }
+                        : {})
+                };
+
+                try {
+                    await sock.sendMessage(jid(message), { delete: key });
+                    return text(sock, message, "_Bot-created poll deleted._");
+                } catch (error) {
+                    return text(sock, message,
+                        "_Unable to delete that poll: " + (error.message || error) + "_");
+                }
             }
 
             const split = value.split(";");
