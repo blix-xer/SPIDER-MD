@@ -351,6 +351,35 @@ export const groupExtraPlugins = [
     },
 
     {
+        name: "glist",
+        category: "GROUP",
+        description: "List pending group join requests.",
+        async execute(sock, message) {
+            const meta = await metadata(sock, message);
+            if (!meta || !await botAdmin(sock, message, meta)) return;
+
+            try {
+                const requests = await sock.groupRequestParticipantsList(jid(message));
+                if (!requests?.length) {
+                    return text(sock, message, "_*No pending requests*_");
+                }
+
+                const rows = requests.map((request, index) => {
+                    const value = String(request.jid || request.id || "");
+                    const number = value.split("@")[0].replace(/\\D/g, "");
+                    return `${index + 1}. ${number ? "+" + number : "Unknown participant"}`;
+                }).join("\\n");
+
+                return text(sock, message,
+                    `*Pending Group Join Requests*\\n\\n${rows}\\n\\n*Total:* ${requests.length}`);
+            } catch (error) {
+                return text(sock, message,
+                    `_Unable to retrieve pending requests: ${error.message || error}_`);
+            }
+        }
+    },
+
+    {
         name: "add",
         category: "GROUP",
         description: "Add a participant to the group.",
