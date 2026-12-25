@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import { config } from "../config.js";
-import { isOwnerMessage } from "../utils/identity.js";
 
 const FILE = path.join(process.cwd(), "data", "group-extras.json");
 
