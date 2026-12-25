@@ -79,25 +79,20 @@ SPIDER-MD's Render Blueprint follows an independent-deployment setup: every fork
 1. Fork this repository to your GitHub account.
 2. In Render, choose **New → Blueprint** and connect your fork through your GitHub account. If you instead use Render's public Git repository URL option, future commits require manual deploys; Git-provider connections support automatic deploys.
 3. Review the service. It uses the **Free** web-service plan and builds from this fork's Dockerfile.
-4. During the initial Blueprint setup, enter these values:
+4. During the initial Blueprint setup, enter these four values:
 
    | Variable | Purpose |
    | --- | --- |
-   | `SESSION_ID` | Your private SPIDER-MD session ID. Required to restore WhatsApp on Render. |
-   | `DATABASE_URL` | Your own PostgreSQL or MongoDB connection URL. Do not share it with another deployment. |
-   | `WORK_TYPE` | `public` or `private`. |
-   | `BOT_INFO` | Bot name;owner name;optional media URL, separated by semicolons. |
-   | `PREFIX` | Command prefix (up to five characters). |
-   | `SUDO` | Optional comma-separated list of trusted phone numbers with country codes. |
+   | `DATABASE_URL` | Your own PostgreSQL or MongoDB database URL. Each deployment must use its own database. |
+   | `RENDER_API_KEY` | Your Render API key, with permission to read services and create deployments in the workspace containing this bot. |
+   | `RENDER_NAME` | The exact name of this SPIDER-MD web service as shown in your Render dashboard (the default Blueprint name is `spider-md`). |
+   | `SESSION_ID` | Your private WhatsApp session ID. |
 
-5. In the Render service's **Secret Files** section, add a file named `secrets.json`. Include your GitHub token as the `githubToken` property (see `data/secrets.json.example`), merging it with any existing private keys rather than replacing them. Use a fine-grained token limited to the connected repository with read-only Contents access. The Docker startup copies this file into the private `data/secrets.json` path.
-6. Keep session, database, and secret-file values private, then apply the Blueprint and check the Render deploy logs.
+5. Keep all four values private, apply the Blueprint, and check the Render deploy logs.
 
-The Blueprint asks for `SESSION_ID`, `DATABASE_URL`, `WORK_TYPE`, `BOT_INFO`, `PREFIX`, and `SUDO` on initial setup. Render's `sync: false` prompts are only shown during initial Blueprint creation; later Blueprint updates do not prompt again. No `databases:` resource is defined, so each deployer must bring their own database. If `DATABASE_URL` is omitted outside the Blueprint flow, SPIDER-MD retains its existing SQLite/JSON fallback.
+The Blueprint asks only for `DATABASE_URL`, `RENDER_API_KEY`, `RENDER_NAME`, and `SESSION_ID`. It does not create a database; each deployer supplies their own. Other bot settings use built-in defaults, including public command mode and the `.` command prefix. No additional GitHub token or media API key is requested as a Render environment variable.
 
-**Render update command:** the owner-only `.update` command checks the latest commit on the repository branch connected to this Render service and lists available commits without deploying. If the bot is already on that branch's latest commit, it replies `𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗 𝘛𝘖 𝘋𝘈𝘛𝘌!`. Use `.update now` to deploy the latest available commit. The bot replies `𝘜𝘗𝘋𝘈𝘛𝘐𝘕𝘎....`, then sends a completion message after the new version reconnects successfully. This completion notice is stored in the configured database so it survives the Render restart.
-
-Add `RENDER_API_KEY` to the Render service's Environment settings. The key must be allowed to run deployments. Render automatically provides `RENDER_SERVICE_ID`, `RENDER_GIT_REPO_SLUG`, `RENDER_GIT_BRANCH`, and `RENDER_GIT_COMMIT`. For authenticated GitHub update checks, place a fine-grained GitHub token in the private `secrets.json` Secret File using the `githubToken` property; do not add a GitHub token to environment variables or commit it to the repository. The token should have read-only Contents access to the connected repository. The Docker startup installs this secret file at `data/secrets.json`. A working persistent `DATABASE_URL` is required for the post-deployment notification. The updater checks commits on the repository and branch connected to the service; it does not sync upstream commits into a separate fork. If you deploy from a fork, sync the fork's branch first so the new commits are available to Render.
+**Render update command:** the owner-only `.update` command checks the connected repository branch and lists available commits. Use `.update now` to deploy the latest available commit. The command uses Render's automatically supplied `RENDER_SERVICE_ID` when available and can resolve the service by `RENDER_NAME` using the Render API as a fallback. The `RENDER_API_KEY` must allow service read access and deployments. GitHub public API requests do not require a deployer's GitHub token, but GitHub may rate-limit frequent unauthenticated checks. A persistent `DATABASE_URL` is required for the completion notification after a restart. The updater checks the repository and branch connected to the Render service; it does not sync upstream commits into a separate fork.
 
 **Monitoring with Better Stack:** after deployment, create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. SPIDER-MD already exposes this health endpoint, so no Better Stack API key or extra bot plugin is required. This endpoint confirms that the web process is responding; it does not prove that the WhatsApp session is connected. Better Stack alerts are for monitoring, not a guarantee that a free Render service will stay continuously awake.
 
@@ -136,14 +131,14 @@ SPIDER-MD reads deployment variables from the hosting environment and can also l
 Environment settings currently supported by SPIDER-MD include:
 
 - Presence and connection: `ALWAYS_ONLINE`, `PAIRING_MODE`, `PAIRING_NUMBER`, `SESSION_ID`.
-- Identity and access: `BOT_INFO`, `SUDO`, `PREFIX`, `WORK_TYPE`.
+- Identity and access: `BOT_INFO`, `SUDO`, `PREFIX`, `WORK_TYPE` (all optional; public mode is the default).
 - Message handling: `READ_MSG`, `LOG_MSG`, `ERROR_MSG`, `AUTO_REACTION`.
 - Personal status automation: `AUTO_STATUS_VIEW`, `STATUS_REACTION`, `STATUS_REACTION_EMOJI`, `STATUS_REPLY`.
 - Group moderation: `WARN_COUNT`, `KICK_BLOCK`.
 - Bot content and tools: `ALIVE_DATA`, `TIMEZONE`, `LANGUAGE`, `STICKER_PACKNAME`, `FFMPEG_PATH`.
 - Calls and API integration: `REJECT_CALL`, `REJECT_GROUP_CALL`, `SPIDER_API_URL`.
 
-`AUTO_REACTION` is the single setting for automatic and command reactions; it can include a mode and optional emoji list in one value. `STATUS_REPLY` is the single setting for status replies and can include the reply text in the same value. API credentials belong in private files such as `data/secrets.json`, `data/spider-api.json`, or the supported Render secret-file mount. Do not put API keys or GitHub tokens in environment variables.
+`AUTO_REACTION` is the single setting for automatic and command reactions; it can include a mode and optional emoji list in one value. `STATUS_REPLY` is the single setting for status replies and can include the reply text in the same value. Optional third-party API integrations may still use their documented private configuration files. The four Render deployment values above are the only required Blueprint inputs.
 
 The always-online option refreshes presence periodically; it cannot guarantee uninterrupted WhatsApp connectivity. Keeping the account marked online can also affect push notifications on the paired phone. Some optional settings from other bot projects depend on features or hosting-provider integrations that SPIDER-MD does not currently have; those require their own implementation and are not exposed as inactive environment keys. Automatic reactions apply only to new incoming private and group messages, use a five-second per-sender cooldown, and are disabled by default. Set private values through your hosting provider's environment settings or a private local `config.env` file. Never commit credentials or session data.
 
