@@ -3,10 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import {
-    SPIDER_API_URL,
-    SPIDER_API_KEY
-} from "../spiderApiConfig.js";
+import { SPIDER_API_URL } from "../spiderApiConfig.js";
 
 function unwrapMessage(message) {
     let content = message;
@@ -141,12 +138,6 @@ export const urlPlugin = {
         if (!context?.quotedMessage || !context?.stanzaId) {
             return sock.sendMessage(jid, {
                 text: "Reply to an image, video, audio or sticker with .url"
-            }, { quoted: message });
-        }
-
-        if (!SPIDER_API_KEY) {
-            return sock.sendMessage(jid, {
-                text: "SPIDER-API key is not configured."
             }, { quoted: message });
         }
 
@@ -290,12 +281,9 @@ export const urlPlugin = {
             form.append("kind", "video");
 
             const response = await fetch(
-                `${SPIDER_API_URL}/api/url/upload`,
+                `${SPIDER_API_URL}/api/public/url/upload`,
                 {
                     method: "POST",
-                    headers: {
-                        "x-api-key": SPIDER_API_KEY
-                    },
                     body: form,
                     signal: AbortSignal.timeout(180000)
                 }
