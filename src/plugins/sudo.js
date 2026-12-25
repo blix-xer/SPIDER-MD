@@ -2,8 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
 import {
-    DEVELOPER_NUMBER,
-    isOwnerMessage
+    DEVELOPER_NUMBER
 } from "../utils/identity.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -26,14 +25,6 @@ function getNumbers(message) {
                 .replace(/\D/g, "")
         )
         .filter(Boolean);
-}
-
-function isOwner(sock, message) {
-    return isOwnerMessage(
-        sock,
-        message,
-        config.ownerNumber
-    );
 }
 
 async function readSudo() {
@@ -113,18 +104,11 @@ export async function isSudo(message) {
 export const sudoPlugins = [
     {
         name: "setsudo",
+        ownerOnly: true,
         category: "OWNER",
         description: "Add or remove sudo users",
 
         async execute(sock, message, args) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
-
             const action = args[0]?.toLowerCase();
             const number = (args[1] || "").replace(/\D/g, "");
 
@@ -208,18 +192,11 @@ export const sudoPlugins = [
 
     {
         name: "getsudo",
+        ownerOnly: true,
         category: "OWNER",
         description: "Display sudo users",
 
         async execute(sock, message) {
-            if (!isOwner(sock, message)) {
-                return reply(
-                    sock,
-                    message,
-                    "This command is restricted to the bot owner."
-                );
-            }
-
             const users = await readSudo();
 
             if (users.length === 0) {
