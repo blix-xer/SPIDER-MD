@@ -348,14 +348,14 @@ async function gmailCheck(sock, message, args) {
         "_This only checks the address format. It does not look up account identity, private profile details, IP addresses or account activity._");
 }
 
-function plugin(name, description, execute, aliases = []) {
-    return { name, aliases, category: "SEARCH", description, execute };
+function plugin(name, description, execute, aliases = [], ownerOnly = false) {
+    return { name, aliases, category: "SEARCH", description, ownerOnly, execute };
 }
 
 export const searchStalkPlugins = [
     plugin("img", "Search public web images.", imageSearch),
     plugin("bing", "Search the web with Bing.", bingSearch, ["bg"]),
-    plugin("ss", "Take a screenshot of a public website.", websiteScreenshot),
+    plugin("ss", "Take a screenshot of a public website.", websiteScreenshot, [], true),
     plugin("ig", "Show publicly available Instagram profile details.", instagramProfile),
     plugin("gitinfo", "Show public GitHub profile information.", githubInfo),
     plugin("tkt", "Show publicly available TikTok profile details.", tiktokProfile),
