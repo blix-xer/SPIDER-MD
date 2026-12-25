@@ -43,6 +43,7 @@ function getCurrentMode(data) {
 
 export const modePlugin = {
     name: "mode",
+        ownerOnly: true,
     category: "SERVER",
     description: "Change bot private or public mode",
 
