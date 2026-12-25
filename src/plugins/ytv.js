@@ -508,7 +508,7 @@ export const ytv = {
     name: "ytv",
     aliases: ["ytvideo"],
     category: "DOWNLOAD",
-    description: "Download YouTube videos or convert YouTube links to MP3",
+    description: "Download YouTube audio from links or videos from search",
 
     hasPendingReply(message) {
         const key = getPendingKey(message);
@@ -607,26 +607,18 @@ export const ytv = {
             );
         }
 
-        // Audio mode: .ytv mp3 <YouTube URL> [128|256|320]
-        // Also accepts: .ytv <YouTube URL> mp3 [128|256|320]
-        const audioMode = String(args?.[0] || "").toLowerCase() === "mp3"
-            ? { input: args.slice(1, 2).join(" ").trim(), quality: args[2] || "128" }
-            : String(args?.[1] || "").toLowerCase() === "mp3"
-                ? { input: args[0] || "", quality: args[2] || "128" }
-                : null;
-
-        if (audioMode) {
-            if (!audioMode.input) {
-                return sendText(
-                    "Give a YouTube URL for MP3 conversion.\n\nExample:\n.ytv mp3 https://youtu.be/VIDEO_ID 128"
-                );
-            }
+        // A direct YouTube URL downloads audio; a search query keeps the video-quality flow.
+        const directVideoUrl = extractYouTubeUrl(args?.[0] || input);
+        if (directVideoUrl) {
+            const quality = /^\d+$/.test(String(args?.[1] || ""))
+                ? String(args[1])
+                : "128";
 
             return sendYouTubeMp3(
                 sock,
                 message,
-                audioMode.input,
-                audioMode.quality
+                directVideoUrl,
+                quality
             );
         }
 
