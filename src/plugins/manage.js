@@ -295,7 +295,7 @@ async function togglePlugin(sock, message, context, key, help, extraHandler) {
 }
 
 function makePlugin(name, description, execute) {
-    return { name, category: "MANAGE", description, execute };
+    return { name, category: "MANAGE", description, ownerOnly: true, execute };
 }
 
 const plugins = [];
