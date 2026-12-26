@@ -46,7 +46,8 @@ import {
 } from "./plugins/manage.js";
 
 import {
-    restoreSupabaseSession
+    restoreSupabaseSession,
+    reportPairingSessionLoggedOut
 } from "./utils/sessionManager.js";
 
 /* =========================================================
@@ -937,6 +938,22 @@ function registerConnectionListener(
                         console.error(
                             "[SPIDER-MD] Render session is logged out. QR pairing is disabled; the existing Session ID was preserved."
                         );
+
+                        if (SESSION_ID) {
+                            try {
+                                await reportPairingSessionLoggedOut(SESSION_ID);
+                            } catch (error) {
+                                console.error(
+                                    "[SPIDER-MD] Pairing website may still show this session as connected:",
+                                    error?.message || error
+                                );
+                            }
+                        } else {
+                            console.error(
+                                "[SPIDER-MD] Cannot update pairing website: SESSION_ID is unavailable."
+                            );
+                        }
+
                         return;
                     }
 
