@@ -164,14 +164,6 @@ async function saveQuoted(sock, message) {
 
 export const jarvisExtraPlugins = [
     {
-        name: "whois",
-        category: "WHATSAPP",
-        description: "Show available WhatsApp profile information for a replied-to, mentioned, or specified user.",
-        async execute(sock, message, args) {
-            return whois(sock, message, args);
-        }
-    },
-    {
         name: "wm",
         category: "WHATSAPP",
         description: "Generate a WhatsApp chat link for a replied-to, mentioned, or specified user.",
