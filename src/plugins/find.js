@@ -218,7 +218,7 @@ async function prepareSample(sock, mediaMessage, directory) {
 async function uploadShazamSample(sample) {
     const apiBase = (
         process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
-    ).replace(/\\/+$/, "");
+    ).replace(/\/+$/, "");
 
     const endpoint =
         apiBase + "/api/upload?filename=" +
@@ -295,7 +295,7 @@ async function uploadShazamSample(sample) {
 async function identifyShazamTrack(sample) {
     const apiBase = (
         process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
-    ).replace(/\\/+$/, "");
+    ).replace(/\/+$/, "");
 
     const mediaUrl = await uploadShazamSample(sample);
     const endpoint =
@@ -604,8 +604,8 @@ async function identifyTrack(sample, input) {
         return await identifyAcoustID(input);
     } catch (error) {
         throw new Error(
-            "Shazam: " + (shazamError?.message || "No match") + "\\n" +
-            "ACRCloud: " + (acrError?.message || "No match") + "\\n" +
+            "Shazam: " + (shazamError?.message || "No match") + "\n" +
+            "ACRCloud: " + (acrError?.message || "No match") + "\n" +
             "AcoustID: " + error.message
         );
     }
