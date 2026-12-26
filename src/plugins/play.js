@@ -297,13 +297,11 @@ async function searchYouTube(query) {
             console.log("[SPIDER-MD] YouTube search: Nora provider fallback");
             return results;
         }
-        errors.push("Nora provider returned no video results.");
     } catch (error) {
         console.warn(
             "[SPIDER-MD] Play search provider fallback failed:",
             error?.message || error
         );
-
     }
 
     throw new Error(`YouTube search failed. ${errors.join(" | ")}`);
