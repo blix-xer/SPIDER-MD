@@ -129,6 +129,24 @@ function getMediaUrl(data, kind) {
     return candidate;
 }
 
+const IP_LOCKED_HOSTS = /(?:^|\.)(?:yt-dl\.click|cnv\.cx|googlevideo\.com)$/i;
+
+function getStreamUrl(rawUrl, kind = "video") {
+    const parsed = new URL(rawUrl);
+    if (!/^https?:$/.test(parsed.protocol)) throw new Error("Media provider returned an unsupported URL.");
+    if (IP_LOCKED_HOSTS.test(parsed.hostname)) {
+        const proxy = new URL(API_BASE + "/api/ytstream");
+        proxy.searchParams.set("url", rawUrl);
+        proxy.searchParams.set("type", kind);
+        return proxy.toString();
+    }
+    return rawUrl;
+}
+
+export async function downloadVideoUrl(url, maxBytes = 64 * 1024 * 1024) {
+    return fetchMediaBuffer(getStreamUrl(url, "video"), maxBytes, 180000);
+}
+
 async function fetchMediaBuffer(url, maxBytes, timeoutMs = 120000) {
     let lastError;
 
@@ -200,12 +218,18 @@ export async function downloadNoraAudio(videoUrl, maxBytes = 100 * 1024 * 1024) 
 }
 
 export async function downloadNoraVideo(videoUrl, quality = "2160", maxBytes = 64 * 1024 * 1024) {
-    const data = await requestJson(
-        "/api/ytv",
-        { url: videoUrl, quality },
-        90000
-    );
-    return fetchMediaBuffer(getMediaUrl(data, "video"), maxBytes, 180000);
+    let lastError;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            const data = await requestJson("/api/ytv", { url: videoUrl, quality }, 90000);
+            return await downloadVideoUrl(getMediaUrl(data, "video"), maxBytes);
+        } catch (error) {
+            lastError = error;
+            if (attempt === 3 || !isRetryable(error)) break;
+            await sleep(attempt * 1500);
+        }
+    }
+    throw lastError || new Error("Video download failed.");
 }
 
 export async function downloadNoraSpotifyAudio(query, maxBytes = 50 * 1024 * 1024) {
