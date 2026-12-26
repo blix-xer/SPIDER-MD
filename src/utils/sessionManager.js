@@ -18,17 +18,31 @@ function deserialize(value) {
     return JSON.parse(value, BufferJSON.reviver);
 }
 
-async function sessionApiRequest(path, sessionId, body) {
-    const response = await fetch(SESSION_API_BASE + path, {
-        method: "POST",
-        headers: {
-            Authorization: "Bearer " + sessionId,
-            "Content-Type": "application/json",
-            Accept: "application/json"
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(20000)
-    });
+async function sessionApiRequest(path, sessionId, body, timeoutMs = 30000) {
+    const startedAt = Date.now();
+    console.log("[SPIDER-MD] Central session API request started:", path);
+
+    let response;
+    try {
+        response = await fetch(SESSION_API_BASE + path, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer " + sessionId,
+                "Content-Type": "application/json",
+                Accept: "application/json"
+            },
+            body: body === undefined ? undefined : JSON.stringify(body),
+            signal: AbortSignal.timeout(timeoutMs)
+        });
+    } catch (error) {
+        if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+            throw new Error(
+                "Central SPIDER-API request timed out at " + path +
+                " after " + timeoutMs + "ms."
+            );
+        }
+        throw error;
+    }
 
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.status !== true) {
@@ -38,6 +52,8 @@ async function sessionApiRequest(path, sessionId, body) {
         error.statusCode = response.status;
         throw error;
     }
+
+    console.log("[SPIDER-MD] Central session API request completed:", path, "in", Date.now() - startedAt + "ms");
     return result;
 }
 
@@ -49,7 +65,9 @@ export async function restoreSupabaseSession(sessionId) {
     console.log("[SPIDER-MD] Restoring encrypted WhatsApp session through central SPIDER-API...");
     const restored = await sessionApiRequest(
         "/api/session/restore",
-        sessionId
+        sessionId,
+        undefined,
+        120000
     );
 
     if (!restored.creds || !Array.isArray(restored.keys)) {
