@@ -140,7 +140,16 @@ async function saveQuoted(sock, message) {
         return reply(sock, message, "_Your WhatsApp identity is not ready yet. Try again shortly._");
     }
     try {
-        await sock.sendMessage(selfJid, { forward: quoted });
+        const context = getContext(message);
+        const forwardedMessage = {
+            key: {
+                remoteJid: chatJid(message),
+                id: context.stanzaId,
+                participant: context.participant
+            },
+            message: quoted
+        };
+        await sock.sendMessage(selfJid, { forward: forwardedMessage });
         return reply(sock, message, "_Message forwarded to your own chat._");
     } catch (error) {
         console.error("[SPIDER-MD] Save command failed:", error?.message || error);
