@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { searchNoraYouTube, downloadNoraAudio } from "../utils/noraMusicSupport.js";
 
 const execFileAsync = promisify(execFile);
 const SEARCH_URL = "https://www.youtube.com/results?search_query=";
@@ -141,30 +142,47 @@ function extractInitialData(html) {
 }
 
 async function searchYouTube(query) {
-    const response = await fetch(
-        SEARCH_URL + encodeURIComponent(query),
-        {
-            headers: {
-                "User-Agent":
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
-            },
-            signal: AbortSignal.timeout(25000)
+    try {
+        const response = await fetch(
+            SEARCH_URL + encodeURIComponent(query),
+            {
+                headers: {
+                    "User-Agent":
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+                },
+                signal: AbortSignal.timeout(25000)
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`YouTube search failed: HTTP ${response.status}`);
         }
-    );
 
-    if (!response.ok) {
-        throw new Error(`YouTube search failed: HTTP ${response.status}`);
+        const html = await response.text();
+        const data = extractInitialData(html);
+        const results = findVideoRenderers(data);
+
+        if (!results.length) {
+            throw new Error("No YouTube results found.");
+        }
+
+        return results;
+    } catch (primaryError) {
+        try {
+            const results = await searchNoraYouTube(query);
+            if (results.length) {
+                console.log("[SPIDER-MD] Song search: Nora provider fallback");
+                return results;
+            }
+        } catch (fallbackError) {
+            console.warn(
+                "[SPIDER-MD] Song search provider fallback failed:",
+                fallbackError?.message || fallbackError
+            );
+        }
+
+        throw primaryError;
     }
-
-    const html = await response.text();
-    const data = extractInitialData(html);
-    const results = findVideoRenderers(data);
-
-    if (!results.length) {
-        throw new Error("No YouTube results found.");
-    }
-
-    return results;
 }
 
 async function downloadAudio(videoUrl) {
@@ -198,38 +216,42 @@ async function downloadAudio(videoUrl) {
                     maxBuffer: 8 * 1024 * 1024
                 }
             );
+
+            const files = await readdir(tempDir);
+            const audioFile = files.find(file =>
+                file.toLowerCase().endsWith(".mp3")
+            );
+
+            if (!audioFile) {
+                throw new Error("yt-dlp finished but did not produce an MP3 file.");
+            }
+
+            const audioBuffer = await readFile(join(tempDir, audioFile));
+            if (!audioBuffer.length) {
+                throw new Error("Downloaded audio file is empty.");
+            }
+            if (audioBuffer.length > MAX_AUDIO_SIZE) {
+                throw new Error("Audio exceeds the 50 MB WhatsApp sending limit.");
+            }
+
+            return audioBuffer;
         } catch (error) {
             const detail = String(
                 error.stderr || error.message || "Unknown yt-dlp error"
-            )
-                .trim()
-                .split("\n")
-                .slice(-5)
-                .join(" ");
+            ).trim().split("\n").slice(-5).join(" ");
 
-            throw new Error(`yt-dlp audio download failed: ${detail}`);
+            try {
+                const buffer = await downloadNoraAudio(videoUrl, MAX_AUDIO_SIZE);
+                console.log("[SPIDER-MD] Song audio: Nora provider fallback");
+                return buffer;
+            } catch (fallbackError) {
+                console.warn(
+                    "[SPIDER-MD] Song provider fallback failed:",
+                    fallbackError?.message || fallbackError
+                );
+                throw new Error(`yt-dlp audio download failed: ${detail}`);
+            }
         }
-
-        const files = await readdir(tempDir);
-        const audioFile = files.find(file =>
-            file.toLowerCase().endsWith(".mp3")
-        );
-
-        if (!audioFile) {
-            throw new Error("yt-dlp finished but did not produce an MP3 file.");
-        }
-
-        const audioBuffer = await readFile(join(tempDir, audioFile));
-
-        if (!audioBuffer.length) {
-            throw new Error("Downloaded audio file is empty.");
-        }
-
-        if (audioBuffer.length > MAX_AUDIO_SIZE) {
-            throw new Error("Audio exceeds the 50 MB WhatsApp sending limit.");
-        }
-
-        return audioBuffer;
     } finally {
         await rm(tempDir, {
             recursive: true,
