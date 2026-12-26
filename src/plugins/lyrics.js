@@ -6,7 +6,6 @@ import { spawn } from "node:child_process";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 
 const ACR_CONFIG = path.join(process.cwd(), "data", "acrcloud.json");
-const LRCLIB_CONFIG = path.join(process.cwd(), "data", "lrclib.json");
 
 function unwrap(content) {
     for (let i = 0; i < 10; i++) {
@@ -222,33 +221,45 @@ async function getYouTubeTitle(url) {
 }
 
 async function searchLyricsSource(query) {
-    const config = JSON.parse(
-        await fs.readFile(LRCLIB_CONFIG, "utf8")
-    );
-
-    if (!config.appId || !config.apiKey) {
-        throw new Error("LRCLIB configuration is incomplete.");
+    if (!query || !query.trim()) {
+        throw new Error("Please provide a song name to search.");
     }
 
     const url = new URL("https://lrclib.net/api/search");
-    url.searchParams.set("q", query);
+    url.searchParams.set("q", query.trim());
 
-    const response = await fetch(url, {
-        headers: {
-            "Authorization": `Bearer ${config.apiKey}`,
-            "Lrclib-Client": `${config.appId}/1.0.0`,
-            "Accept": "application/json"
-        },
-        signal: AbortSignal.timeout(25000)
-    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await fetch(url, {
+            headers: {
+                "User-Agent": "SPIDER-MD/1.1.0 (https://github.com/blix-xer/SPIDER-MD)",
+                "Accept": "application/json"
+            },
+            signal: AbortSignal.timeout(25000)
+        });
 
-    if (!response.ok) {
-        throw new Error(`LRCLIB returned HTTP ${response.status}.`);
+        if (response.status === 429 || response.status === 503) {
+            const retryAfter = Number(response.headers.get("retry-after") || 1);
+            if (attempt === 0 && Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 15) {
+                await new Promise(resolve => setTimeout(resolve, retryAfter * 1000));
+                continue;
+            }
+            throw new Error(`LRCLIB is temporarily rate-limiting requests (HTTP ${response.status}). Please try again shortly.`);
+        }
+
+        if (!response.ok) {
+            throw new Error(`LRCLIB returned HTTP ${response.status}.`);
+        }
+
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.toLowerCase().includes("application/json")) {
+            throw new Error("LRCLIB returned an unexpected response. Please try again later.");
+        }
+
+        const results = await response.json();
+        return Array.isArray(results) ? results.slice(0, 5) : [];
     }
 
-    const results = await response.json();
-
-    return Array.isArray(results) ? results.slice(0, 5) : [];
+    return [];
 }
 
 function isYouTubeUrl(value) {
@@ -328,12 +339,21 @@ export const lyrics = {
                 album = track.album;
             } else {
                 const parts = input.split(/\s+/);
-                const last = parts[parts.length - 1];
+                const last = (parts[parts.length - 1] || "").toLowerCase();
+                const supportedLanguageHints = new Set([
+                    "english", "hindi", "malayalam", "tamil", "telugu", "kannada",
+                    "bengali", "punjabi", "urdu", "arabic", "spanish", "french",
+                    "german", "japanese", "korean", "chinese", "russian", "portuguese",
+                    "italian", "marathi", "gujarati", "odia", "assamese", "nepali",
+                    "sinhala", "thai", "turkish", "indonesian", "en", "hi", "ml",
+                    "ta", "te", "kn", "bn", "pa", "ur", "ar", "es", "fr", "de",
+                    "ja", "ko", "zh", "ru", "pt", "it"
+                ]);
 
                 if (
                     parts.length > 1 &&
                     !isYouTubeUrl(input) &&
-                    /^[a-zA-Z]{2,20}$/i.test(last)
+                    supportedLanguageHints.has(last)
                 ) {
                     requestedLanguage = parts.pop();
                 }
