@@ -5,365 +5,125 @@ import {
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 
-import fsSync from "node:fs";
-import path from "node:path";
-import {
-    randomBytes,
-    createCipheriv,
-    createDecipheriv
-} from "node:crypto";
+const SESSION_API_BASE = (
+    process.env.SPIDER_API_URL || "https://spider-api-0ytw.onrender.com"
+).replace(/\\/+$/, "");
+const sessionLogger = pino({ level: "silent" });
 
-/*
- * Restore the Blix-xer pairing-service session directly from Supabase.
- * This uses the same AES-256-GCM format and AAD contexts as the pairing
- * service; no GitHub token or QR pairing is needed.
- */
-const supabaseSessionLogger = pino({ level: "silent" });
+function serialize(value) {
+    return JSON.stringify(value, BufferJSON.replacer);
+}
 
-function getSupabaseSessionConfig() {
-    const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-    let savedSecrets = {};
-    for (const secretsPath of [
-        "/etc/secrets/secrets.json",
-        path.join(process.cwd(), "data", "secrets.json")
-    ]) {
-        try {
-            savedSecrets = JSON.parse(
-                fsSync.readFileSync(secretsPath, "utf8")
-            );
-            break;
-        } catch {}
-    }
-    const key = String(savedSecrets.supabaseSecretKey || "").trim();
-    const encryptionKey = (
-        process.env.SESSION_ENCRYPTION_KEY || ""
-    ).trim();
+function deserialize(value) {
+    return JSON.parse(value, BufferJSON.reviver);
+}
 
-    if (!url || !key) {
-        throw new Error(
-            "Supabase session restore requires SUPABASE_URL and supabaseSecretKey in the private data/secrets.json file."
+async function sessionApiRequest(path, sessionId, body) {
+    const response = await fetch(SESSION_API_BASE + path, {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + sessionId,
+            "Content-Type": "application/json",
+            Accept: "application/json"
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(20000)
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.status !== true) {
+        const error = new Error(
+            result.error || "Central SPIDER-API session request failed (HTTP " + response.status + ")."
         );
+        error.statusCode = response.status;
+        throw error;
     }
-
-    if (!/^[a-fA-F0-9]{64}$/.test(encryptionKey)) {
-        throw new Error(
-            "SESSION_ENCRYPTION_KEY must be 64 hexadecimal characters."
-        );
-    }
-
-    return {
-        url,
-        key,
-        encryptionKey: Buffer.from(encryptionKey, "hex")
-    };
-}
-
-async function supabaseSessionRequest(resource, config, options = {}) {
-    const headers = {
-        apikey: config.key,
-        Authorization: "Bearer " + config.key,
-        Accept: "application/json",
-        ...(options.headers || {})
-    };
-
-    if (options.body !== undefined) {
-        headers["Content-Type"] = "application/json";
-    }
-
-    const response = await fetch(
-        config.url + "/rest/v1/" + resource,
-        {
-            method: options.method || "GET",
-            headers,
-            body: options.body === undefined
-                ? undefined
-                : JSON.stringify(options.body)
-        }
-    );
-
-    if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(
-            "Supabase session request failed (" +
-            response.status +
-            "): " +
-            detail.slice(0, 240)
-        );
-    }
-
-    if (response.status === 204) return null;
-
-    const body = await response.text();
-    return body ? JSON.parse(body) : null;
-}
-
-function decryptSupabaseSessionValue(payload, context, config) {
-    const parts = String(payload || "").split(".");
-
-    if (parts.length !== 4 || parts[0] !== "v1") {
-        throw new Error("Unsupported Supabase session encryption format.");
-    }
-
-    const decipher = createDecipheriv(
-        "aes-256-gcm",
-        config.encryptionKey,
-        Buffer.from(parts[1], "base64")
-    );
-
-    decipher.setAAD(Buffer.from(context, "utf8"));
-    decipher.setAuthTag(Buffer.from(parts[2], "base64"));
-
-    return Buffer.concat([
-        decipher.update(Buffer.from(parts[3], "base64")),
-        decipher.final()
-    ]).toString("utf8");
-}
-
-function encryptSupabaseSessionValue(plainText, context, config) {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv(
-        "aes-256-gcm",
-        config.encryptionKey,
-        iv
-    );
-
-    cipher.setAAD(Buffer.from(context, "utf8"));
-
-    const encrypted = Buffer.concat([
-        cipher.update(plainText, "utf8"),
-        cipher.final()
-    ]);
-
-    return [
-        "v1",
-        iv.toString("base64"),
-        cipher.getAuthTag().toString("base64"),
-        encrypted.toString("base64")
-    ].join(".");
-}
-
-function cloneSupabaseAuthValue(value) {
-    return JSON.parse(
-        JSON.stringify(value, BufferJSON.replacer),
-        BufferJSON.reviver
-    );
+    return result;
 }
 
 export async function restoreSupabaseSession(sessionId) {
-    if (!/^Blix-xer:[A-Za-z0-9]{10}$/.test(sessionId || "")) {
+    if (!/^Blix-xer:[a-fA-F0-9]{10}$/.test(sessionId || "")) {
         throw new Error("Invalid Blix-xer SESSION_ID format.");
     }
 
-    const config = getSupabaseSessionConfig();
-    const sessionQuery = new URLSearchParams({
-        select: "id,session_code,status,session_id_delivered,encrypted_creds",
-        session_code: "eq." + sessionId,
-        status: "eq.connected",
-        session_id_delivered: "eq.true",
-        limit: "2"
-    });
-
-    const sessions = await supabaseSessionRequest(
-        "whatsapp_sessions?" + sessionQuery.toString(),
-        config
+    console.log("[SPIDER-MD] Restoring encrypted WhatsApp session through central SPIDER-API...");
+    const restored = await sessionApiRequest(
+        "/api/session/restore",
+        sessionId
     );
 
-    if (!Array.isArray(sessions) || sessions.length !== 1) {
-        throw new Error(
-            "No unique connected Supabase session matches SESSION_ID."
-        );
+    if (!restored.creds || !Array.isArray(restored.keys)) {
+        throw new Error("Central SPIDER-API returned an incomplete WhatsApp session.");
     }
 
-    const session = sessions[0];
-
-    if (
-        session.session_code !== sessionId ||
-        !session.encrypted_creds
-    ) {
-        throw new Error(
-            "The saved Supabase session is incomplete or does not match SESSION_ID."
-        );
-    }
-
-    const creds = JSON.parse(
-        decryptSupabaseSessionValue(
-            session.encrypted_creds,
-            session.id + ":creds",
-            config
-        ),
-        BufferJSON.reviver
-    );
-
+    const creds = deserialize(JSON.stringify(restored.creds));
     const keyStore = new Map();
-    let offset = 0;
-    const pageSize = 1000;
 
-    while (true) {
-        const keyQuery = new URLSearchParams({
-            select: "key_type,key_id,encrypted_value",
-            session_id: "eq." + session.id,
-            order: "key_type.asc,key_id.asc",
-            limit: String(pageSize),
-            offset: String(offset)
-        });
-
-        const rows = await supabaseSessionRequest(
-            "whatsapp_session_keys?" + keyQuery.toString(),
-            config
-        );
-
-        if (!Array.isArray(rows)) {
-            throw new Error("Supabase returned an invalid session-key list.");
+    for (const row of restored.keys) {
+        if (
+            !row ||
+            typeof row.type !== "string" ||
+            typeof row.id !== "string" ||
+            !Object.prototype.hasOwnProperty.call(row, "value")
+        ) {
+            throw new Error("Central SPIDER-API returned an invalid authentication key.");
         }
-
-        for (const row of rows) {
-            const context =
-                session.id + ":key:" + row.key_type + ":" + row.key_id;
-
-            const value = JSON.parse(
-                decryptSupabaseSessionValue(
-                    row.encrypted_value,
-                    context,
-                    config
-                ),
-                BufferJSON.reviver
-            );
-
-            keyStore.set(
-                row.key_type + ":" + row.key_id,
-                value
-            );
-        }
-
-        if (rows.length < pageSize) break;
-        offset += rows.length;
+        keyStore.set(row.type + ":" + row.id, row.value);
     }
 
     const rawKeys = {
-        store: keyStore,
-
         async get(type, ids) {
             const result = {};
-
             for (const id of ids) {
                 const value = keyStore.get(type + ":" + id);
-
                 if (value === undefined) continue;
-
-                const cloned = cloneSupabaseAuthValue(value);
-
+                const cloned = deserialize(serialize(value));
                 result[id] = type === "app-state-sync-key"
                     ? proto.Message.AppStateSyncKeyData.fromObject(cloned)
                     : cloned;
             }
-
             return result;
         },
 
         async set(data) {
-            const upserts = [];
-
-            for (const [type, entries] of Object.entries(data)) {
-                for (const [keyId, value] of Object.entries(entries)) {
-                    const mapKey = type + ":" + keyId;
-
+            const entries = {};
+            for (const [type, values] of Object.entries(data)) {
+                entries[type] = {};
+                for (const [id, value] of Object.entries(values)) {
                     if (value === null) {
-                        keyStore.delete(mapKey);
-
-                        const deleteQuery = new URLSearchParams({
-                            session_id: "eq." + session.id,
-                            key_type: "eq." + type,
-                            key_id: "eq." + keyId
-                        });
-
-                        await supabaseSessionRequest(
-                            "whatsapp_session_keys?" + deleteQuery.toString(),
-                            config,
-                            { method: "DELETE" }
-                        );
-
-                        continue;
+                        keyStore.delete(type + ":" + id);
+                        entries[type][id] = null;
+                    } else {
+                        const cloned = deserialize(serialize(value));
+                        keyStore.set(type + ":" + id, cloned);
+                        entries[type][id] = JSON.parse(serialize(cloned));
                     }
-
-                    keyStore.set(
-                        mapKey,
-                        cloneSupabaseAuthValue(value)
-                    );
-
-                    const context =
-                        session.id + ":key:" + type + ":" + keyId;
-
-                    upserts.push({
-                        session_id: session.id,
-                        key_type: type,
-                        key_id: keyId,
-                        encrypted_value: encryptSupabaseSessionValue(
-                            JSON.stringify(value, BufferJSON.replacer),
-                            context,
-                            config
-                        ),
-                        updated_at: new Date().toISOString()
-                    });
                 }
             }
 
-            if (upserts.length) {
-                const upsertQuery = new URLSearchParams({
-                    on_conflict: "session_id,key_type,key_id"
-                });
-
-                await supabaseSessionRequest(
-                    "whatsapp_session_keys?" + upsertQuery.toString(),
-                    config,
-                    {
-                        method: "POST",
-                        body: upserts,
-                        headers: {
-                            Prefer: "resolution=merge-duplicates,return=minimal"
-                        }
-                    }
-                );
-            }
+            await sessionApiRequest(
+                "/api/session/keys",
+                sessionId,
+                { entries }
+            );
         }
     };
 
     const state = {
         creds,
-        keys: makeCacheableSignalKeyStore(
-            rawKeys,
-            supabaseSessionLogger
-        )
+        keys: makeCacheableSignalKeyStore(rawKeys, sessionLogger)
     };
 
     async function saveCreds() {
-        const encryptedCreds = encryptSupabaseSessionValue(
-            JSON.stringify(creds, BufferJSON.replacer),
-            session.id + ":creds",
-            config
-        );
-
-        const updateQuery = new URLSearchParams({
-            id: "eq." + session.id
-        });
-
-        await supabaseSessionRequest(
-            "whatsapp_sessions?" + updateQuery.toString(),
-            config,
-            {
-                method: "PATCH",
-                body: {
-                    encrypted_creds: encryptedCreds,
-                    updated_at: new Date().toISOString()
-                },
-                headers: {
-                    Prefer: "return=minimal"
-                }
-            }
+        await sessionApiRequest(
+            "/api/session/creds",
+            sessionId,
+            { creds: serialize(creds) }
         );
     }
 
     console.log(
-        "[SPIDER-MD] Supabase session restored. Authentication keys loaded:",
+        "[SPIDER-MD] WhatsApp session restored through central SPIDER-API. Authentication keys loaded:",
         keyStore.size
     );
 
