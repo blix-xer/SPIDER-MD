@@ -1,3 +1,5 @@
+import { downloadNoraVideo } from "../utils/noraMusicSupport.js";
+
 const API = "https://cnv.cx/v2";
 const HEADERS = {
     "user-agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36",
@@ -163,8 +165,24 @@ async function performDownload(sock, message, video, quality) {
 
     try {
         await reply("⬇️ Converting and downloading " + video.title + " (" + quality + "p) via Y2meta...");
-        const converted = await y2mate(video.id, quality);
-        const buffer = await download(converted.url);
+        let buffer;
+
+        try {
+            const converted = await y2mate(video.id, quality);
+            buffer = await download(converted.url);
+        } catch (primaryError) {
+            try {
+                const videoUrl = "https://www.youtube.com/watch?v=" + video.id;
+                buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
+                console.log("[SPIDER-MD] YTV completed via Nora provider fallback: " + video.title);
+            } catch (fallbackError) {
+                console.warn(
+                    "[SPIDER-MD] YTV provider fallback failed:",
+                    fallbackError?.message || fallbackError
+                );
+                throw primaryError;
+            }
+        }
 
         await sock.sendMessage(jid, {
             video: buffer,
