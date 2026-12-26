@@ -197,11 +197,11 @@ async function prepareSample(sock, mediaMessage, directory) {
     await run("ffmpeg", [
         "-y",
         "-i", input,
-        "-t", "10",
+        "-t", "20",
         "-vn",
-        "-ac", "1",
-        "-ar", "8000",
-        "-b:a", "64k",
+        "-ac", "2",
+        "-ar", "44100",
+        "-b:a", "96k",
         "-f", "mp3",
         output
     ]);
@@ -213,6 +213,147 @@ async function prepareSample(sock, mediaMessage, directory) {
     }
 
     return { sample, input };
+}
+
+async function uploadShazamSample(sample) {
+    const apiBase = (
+        process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
+    ).replace(/\\/+$/, "");
+
+    const endpoint =
+        apiBase + "/api/upload?filename=" +
+        encodeURIComponent("spider_find_" + Date.now() + ".mp3");
+
+    let lastError;
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "audio/mpeg",
+                    "User-Agent": "Mozilla/5.0"
+                },
+                body: sample,
+                signal: AbortSignal.timeout(35000)
+            });
+
+            const raw = await response.text();
+            let data;
+
+            try {
+                data = JSON.parse(raw);
+            } catch {
+                throw new Error("The Shazam upload service returned an invalid response.");
+            }
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || data.message ||
+                    "Shazam upload returned HTTP " + response.status + "."
+                );
+            }
+
+            const uploadedUrl =
+                data?.result?.url ||
+                (typeof data?.result === "string" ? data.result : "") ||
+                data?.url ||
+                "";
+
+            let parsedUrl;
+            try {
+                parsedUrl = new URL(String(uploadedUrl).trim());
+            } catch {
+                parsedUrl = null;
+            }
+
+            if (
+                data?.status === false ||
+                !parsedUrl ||
+                !["http:", "https:"].includes(parsedUrl.protocol)
+            ) {
+                throw new Error(
+                    data?.error || "The Shazam upload service did not return a media URL."
+                );
+            }
+
+            return parsedUrl.href;
+        } catch (error) {
+            lastError = error;
+            if (attempt < 2) {
+                await new Promise(resolve => setTimeout(resolve, 1200));
+            }
+        }
+    }
+
+    throw new Error(
+        "Unable to upload the audio for Shazam recognition: " +
+        (lastError?.message || "Unknown upload error.")
+    );
+}
+
+async function identifyShazamTrack(sample) {
+    const apiBase = (
+        process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
+    ).replace(/\\/+$/, "");
+
+    const mediaUrl = await uploadShazamSample(sample);
+    const endpoint =
+        apiBase + "/api/shazam?url=" + encodeURIComponent(mediaUrl);
+
+    let lastError;
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            const response = await fetch(endpoint, {
+                headers: { "User-Agent": "Mozilla/5.0" },
+                signal: AbortSignal.timeout(45000)
+            });
+
+            const raw = await response.text();
+            let data;
+
+            try {
+                data = JSON.parse(raw);
+            } catch {
+                throw new Error("The Shazam service returned an invalid response.");
+            }
+
+            if (!response.ok) {
+                const error = new Error(
+                    data.error || data.message ||
+                    "Shazam returned HTTP " + response.status + "."
+                );
+                error.status = response.status;
+                throw error;
+            }
+
+            const track = data?.result;
+
+            if (!data?.status || !track?.title) {
+                throw new Error(
+                    data?.error || data?.message ||
+                    "Shazam could not identify this audio."
+                );
+            }
+
+            return track;
+        } catch (error) {
+            lastError = error;
+            const status = error.status;
+            const retryable =
+                !status ||
+                status === 408 ||
+                status === 425 ||
+                status === 429 ||
+                status >= 500;
+
+            if (attempt >= 3 || !retryable) break;
+            await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        }
+    }
+
+    throw lastError || new Error("Shazam could not identify this audio.");
 }
 
 async function identifyAcrTrack(sample) {
@@ -412,6 +553,42 @@ async function identifyAcoustID(input) {
 }
 
 async function identifyTrack(sample, input) {
+    let shazamError;
+
+    try {
+        const track = await identifyShazamTrack(sample);
+        const artistNames = Array.isArray(track.artists)
+            ? track.artists
+                .map(item => typeof item === "string" ? item : item?.name)
+                .filter(Boolean)
+            : [
+                track.artist ||
+                track.subtitle ||
+                ""
+            ].filter(Boolean);
+
+        const albumName =
+            typeof track.album === "string"
+                ? track.album
+                : track.album?.name || track.album_name || "";
+
+        console.log(
+            "[SPIDER-MD] Shazam match: " + track.title + " | " + artistNames.join(", ")
+        );
+
+        return {
+            title: track.title,
+            album: { name: albumName },
+            artists: artistNames.map(name => ({ name })),
+            release_date: track.release_date || track.releaseDate || ""
+        };
+    } catch (error) {
+        shazamError = error;
+        console.log(
+            "[SPIDER-MD] Shazam did not identify the audio: " + error.message
+        );
+    }
+
     let acrError;
 
     try {
@@ -419,7 +596,7 @@ async function identifyTrack(sample, input) {
     } catch (error) {
         acrError = error;
         console.log(
-            `[SPIDER-MD] ACRCloud did not identify the audio: ${error.message}`
+            "[SPIDER-MD] ACRCloud did not identify the audio: " + error.message
         );
     }
 
@@ -427,8 +604,9 @@ async function identifyTrack(sample, input) {
         return await identifyAcoustID(input);
     } catch (error) {
         throw new Error(
-            `ACRCloud: ${acrError?.message || "No match"}\n` +
-            `AcoustID: ${error.message}`
+            "Shazam: " + (shazamError?.message || "No match") + "\\n" +
+            "ACRCloud: " + (acrError?.message || "No match") + "\\n" +
+            "AcoustID: " + error.message
         );
     }
 }
