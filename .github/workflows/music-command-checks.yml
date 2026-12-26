@@ -1,0 +1,40 @@
+name: Music command checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/plugins/play.js"
+      - "src/plugins/song.js"
+      - "src/plugins/ytv.js"
+      - "src/plugins/spotify.js"
+      - "src/utils/noraMusicSupport.js"
+      - ".github/workflows/music-command-checks.yml"
+  pull_request:
+    paths:
+      - "src/plugins/play.js"
+      - "src/plugins/song.js"
+      - "src/plugins/ytv.js"
+      - "src/plugins/spotify.js"
+      - "src/utils/noraMusicSupport.js"
+      - ".github/workflows/music-command-checks.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check command syntax
+        run: |
+          node --check src/utils/noraMusicSupport.js
+          node --check src/plugins/play.js
+          node --check src/plugins/song.js
+          node --check src/plugins/ytv.js
+          node --check src/plugins/spotify.js
+      - name: Import provider support module
+        run: node --input-type=module -e "import('./src/utils/noraMusicSupport.js')"
