@@ -67,6 +67,7 @@ import { tts } from "./plugins/tts.js";
 import { lyrics } from "./plugins/lyrics.js";
 import { advancedUtilityPlugins, handleMessageFilters } from "./plugins/advancedUtilities.js";
 import { searchStalkPlugins } from "./plugins/searchStalk.js";
+import { jarvisExtraPlugins } from "./plugins/jarvisExtras.js";
 
 const pluginList = [
     ping,
@@ -118,7 +119,8 @@ const pluginList = [
     urlPlugin,
     fancy,
     ...advancedUtilityPlugins,
-    ...searchStalkPlugins
+    ...searchStalkPlugins,
+    ...jarvisExtraPlugins
 ];
 
 const commandMap = new Map();
