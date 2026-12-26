@@ -355,7 +355,7 @@ function plugin(name, description, execute, aliases = [], ownerOnly = false) {
 export const searchStalkPlugins = [
     plugin("img", "Search public web images.", imageSearch),
     plugin("bing", "Search the web with Bing.", bingSearch, ["bg"]),
-    plugin("ss", "Take a screenshot of a public website.", websiteScreenshot, [], true),
+    plugin("ss", "Take a screenshot of a public website.", websiteScreenshot),
     plugin("ig", "Show publicly available Instagram profile details.", instagramProfile),
     plugin("gitinfo", "Show public GitHub profile information.", githubInfo),
     plugin("tkt", "Show publicly available TikTok profile details.", tiktokProfile),
