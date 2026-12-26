@@ -515,7 +515,9 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
 
     if (activeSocket !== sock) return false;
 
-    await runHandler("GroupActivity", () =>
+    // Group activity is independent of command execution. Do not let a
+    // slow group-statistics/database operation hold up the command pipeline.
+    void runHandler("GroupActivity", () =>
         activeSocket === sock
             ? handleGroupActivity(rawMessage)
             : Promise.resolve()
