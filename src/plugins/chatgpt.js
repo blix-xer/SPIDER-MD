@@ -1,5 +1,5 @@
 import { config } from "../config.js";
-import { askJarvisChatGPT } from "../utils/jarvisChatGPT.js";
+import { askSpiderChatGPT } from "../utils/spiderChatGPT.js";
 
 const MAX_PROMPT_LENGTH = 12000;
 const MAX_REPLY_LENGTH = 3500;
@@ -88,7 +88,7 @@ export const chatgpt = {
 
         try {
             // Jarvis-style anonymous ChatGPT flow; no API key or account cookies.
-            const answer = await askJarvisChatGPT(prompt);
+            const answer = await askSpiderChatGPT(prompt);
 
             if (typeof answer !== "string" || !answer.trim()) {
                 await sendText(
