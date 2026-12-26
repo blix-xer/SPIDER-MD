@@ -68,6 +68,7 @@ import { lyrics } from "./plugins/lyrics.js";
 import { advancedUtilityPlugins, handleMessageFilters } from "./plugins/advancedUtilities.js";
 import { searchStalkPlugins } from "./plugins/searchStalk.js";
 import { jarvisExtraPlugins } from "./plugins/jarvisExtras.js";
+import { chatgpt } from "./plugins/chatgpt.js";
 
 const pluginList = [
     ping,
@@ -120,7 +121,8 @@ const pluginList = [
     fancy,
     ...advancedUtilityPlugins,
     ...searchStalkPlugins,
-    ...jarvisExtraPlugins
+    ...jarvisExtraPlugins,
+    chatgpt
 ];
 
 const commandMap = new Map();
