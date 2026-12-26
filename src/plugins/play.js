@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { reportRecoveryResult } from "../utils/autoRecovery.js";
+import { searchNoraYouTube, downloadNoraAudio } from "../utils/noraMusicSupport.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -270,12 +271,10 @@ async function searchYouTube(query) {
 
     try {
         const results = await searchWithYtDlp(query);
-
         if (results.length) {
             console.log("[SPIDER-MD] YouTube search: yt-dlp");
             return results;
         }
-
         errors.push("yt-dlp returned no results.");
     } catch (error) {
         errors.push(`yt-dlp: ${error.message}`);
@@ -283,20 +282,27 @@ async function searchYouTube(query) {
 
     try {
         const results = await searchWithWebpage(query);
-
         if (results.length) {
             console.log("[SPIDER-MD] YouTube search: webpage fallback");
             return results;
         }
-
         errors.push("YouTube webpage returned no video results.");
     } catch (error) {
         errors.push(`Webpage: ${error.message}`);
     }
 
-    throw new Error(
-        `YouTube search failed. ${errors.join(" | ")}`
-    );
+    try {
+        const results = await searchNoraYouTube(query);
+        if (results.length) {
+            console.log("[SPIDER-MD] YouTube search: Nora provider fallback");
+            return results;
+        }
+        errors.push("Nora provider returned no video results.");
+    } catch (error) {
+        errors.push(`Nora provider: ${error.message}`);
+    }
+
+    throw new Error(`YouTube search failed. ${errors.join(" | ")}`);
 }
 
 async function downloadAudio(videoUrl) {
@@ -305,10 +311,7 @@ async function downloadAudio(videoUrl) {
     );
 
     try {
-        const outputTemplate = join(
-            tempDir,
-            "audio.%(ext)s"
-        );
+        const outputTemplate = join(tempDir, "audio.%(ext)s");
 
         try {
             await execFileAsync(
@@ -333,42 +336,42 @@ async function downloadAudio(videoUrl) {
                     maxBuffer: 8 * 1024 * 1024
                 }
             );
+
+            const files = await readdir(tempDir);
+            const audioFile = files.find(file =>
+                file.toLowerCase().endsWith(".mp3")
+            );
+
+            if (!audioFile) {
+                throw new Error("yt-dlp finished but did not produce an MP3 file.");
+            }
+
+            const audioBuffer = await readFile(join(tempDir, audioFile));
+            if (!audioBuffer.length) {
+                throw new Error("Downloaded audio file is empty.");
+            }
+            if (audioBuffer.length > 100 * 1024 * 1024) {
+                throw new Error("Downloaded audio exceeds the 100 MB safety limit.");
+            }
+
+            return audioBuffer;
         } catch (error) {
             const detail = String(
                 error.stderr || error.message || "Unknown yt-dlp error"
-            )
-                .trim()
-                .split("\n")
-                .slice(-5)
-                .join(" ");
+            ).trim().split("\n").slice(-5).join(" ");
 
-            throw new Error(
-                `yt-dlp audio download failed: ${detail}`
-            );
+            try {
+                const buffer = await downloadNoraAudio(videoUrl, 100 * 1024 * 1024);
+                console.log("[SPIDER-MD] Play audio: Nora provider fallback");
+                return buffer;
+            } catch (fallbackError) {
+                console.warn(
+                    "[SPIDER-MD] Play provider fallback failed:",
+                    fallbackError?.message || fallbackError
+                );
+                throw new Error(`yt-dlp audio download failed: ${detail}`);
+            }
         }
-
-        const files = await readdir(tempDir);
-
-        const audioFile = files.find(file =>
-            file.toLowerCase().endsWith(".mp3")
-        );
-
-        if (!audioFile) {
-            throw new Error(
-                "yt-dlp finished but did not produce an MP3 file."
-            );
-        }
-
-        const audioBuffer = await readFile(
-            join(tempDir, audioFile)
-        );
-
-        if (!audioBuffer.length) {
-            throw new Error("Downloaded audio file is empty.");
-        }
-
-        return audioBuffer;
-
     } finally {
         await rm(tempDir, {
             recursive: true,
