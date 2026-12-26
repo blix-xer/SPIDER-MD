@@ -1,4 +1,5 @@
 import { SPIDER_API_URL } from "../spiderApiConfig.js";
+import { searchNoraYouTube, downloadNoraVideo, downloadNoraSpotifyAudio } from "../utils/noraMusicSupport.js";
 
 
 const pendingSelections = new Map();
@@ -232,32 +233,54 @@ function searchRenderers(data, results = []) {
 }
 
 async function searchYouTube(query) {
-    const url =
-        "https://www.youtube.com/results?search_query=" +
-        encodeURIComponent(query);
+    try {
+        const url =
+            "https://www.youtube.com/results?search_query=" +
+            encodeURIComponent(query);
 
-    const response = await fetch(url, {
-        headers: {
-            "User-Agent":
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+        const response = await fetch(url, {
+            headers: {
+                "User-Agent":
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+            },
+            signal: AbortSignal.timeout(25000)
+        });
+
+        if (!response.ok) {
+            throw new Error("YouTube search is unavailable.");
         }
-    });
 
-    if (!response.ok) {
-        throw new Error("YouTube search is unavailable.");
+        const html = await response.text();
+        const data =
+            extractJson(html, "var ytInitialData =") ||
+            extractJson(html, "ytInitialData =");
+
+        if (!data) {
+            throw new Error("Couldn't read YouTube search results.");
+        }
+
+        const results = searchRenderers(data);
+        if (!results.length) {
+            throw new Error("No matching YouTube results were found.");
+        }
+
+        return results;
+    } catch (primaryError) {
+        try {
+            const results = await searchNoraYouTube(query);
+            if (results.length) {
+                console.log("[SPIDER-MD] Spotify YouTube search: Nora provider fallback");
+                return results;
+            }
+        } catch (fallbackError) {
+            console.warn(
+                "[SPIDER-MD] Spotify search provider fallback failed:",
+                fallbackError?.message || fallbackError
+            );
+        }
+
+        throw primaryError;
     }
-
-    const html = await response.text();
-
-    const data =
-        extractJson(html, "var ytInitialData =") ||
-        extractJson(html, "ytInitialData =");
-
-    if (!data) {
-        throw new Error("Couldn't read YouTube search results.");
-    }
-
-    return searchRenderers(data);
 }
 
 function normalizeText(value) {
@@ -349,42 +372,54 @@ async function getAudioUrl(query) {
 }
 
 async function getVideoBuffer(videoUrl) {
-    const url =
-        `${SPIDER_API_URL}/api/public/youtube/video?url=${encodeURIComponent(videoUrl)}`;
-
-    const response = await fetch(url, {
-        method: "GET",
-        headers: {
-            "Accept": "video/mp4"
-        },
-        signal: AbortSignal.timeout(200000)
-    });
-
-    if (!response.ok) {
-        const body = await response.text();
-        throw new Error(
-            `SPIDER-API HTTP ${response.status}: ${body.slice(0, 1000)}`
-        );
-    }
-
-    const contentLength = Number(response.headers.get("content-length") || 0);
     const maxSize = 64 * 1024 * 1024;
 
-    if (contentLength > maxSize) {
-        throw new Error("Video exceeds the 64 MB WhatsApp sending limit.");
+    try {
+        const url =
+            `${SPIDER_API_URL}/api/public/youtube/video?url=${encodeURIComponent(videoUrl)}`;
+
+        const response = await fetch(url, {
+            method: "GET",
+            headers: {
+                "Accept": "video/mp4"
+            },
+            signal: AbortSignal.timeout(200000)
+        });
+
+        if (!response.ok) {
+            const body = await response.text();
+            throw new Error(
+                `SPIDER-API HTTP ${response.status}: ${body.slice(0, 1000)}`
+            );
+        }
+
+        const contentLength = Number(response.headers.get("content-length") || 0);
+        if (contentLength > maxSize) {
+            throw new Error("Video exceeds the 64 MB WhatsApp sending limit.");
+        }
+
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (!buffer.length) {
+            throw new Error("SPIDER-API returned an empty video.");
+        }
+        if (buffer.length > maxSize) {
+            throw new Error("Video exceeds the 64 MB WhatsApp sending limit.");
+        }
+
+        return buffer;
+    } catch (primaryError) {
+        try {
+            const buffer = await downloadNoraVideo(videoUrl, "2160", maxSize);
+            console.log("[SPIDER-MD] Spotify video: Nora provider fallback");
+            return buffer;
+        } catch (fallbackError) {
+            console.warn(
+                "[SPIDER-MD] Spotify video provider fallback failed:",
+                fallbackError?.message || fallbackError
+            );
+            throw primaryError;
+        }
     }
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-
-    if (!buffer.length) {
-        throw new Error("SPIDER-API returned an empty video.");
-    }
-
-    if (buffer.length > maxSize) {
-        throw new Error("Video exceeds the 64 MB WhatsApp sending limit.");
-    }
-
-    return buffer;
 }
 
 async function editStatus(sock, jid, key, text) {
@@ -547,22 +582,53 @@ async function performDownload(sock, message, pending, choice) {
         );
 
         if (choice === "1") {
-            const mediaUrl = await getAudioUrl(
-                `${track.title} ${track.description || ""}`.trim()
-            );
+            const audioQuery =
+                `${track.title} ${track.description || ""}`.trim();
 
-            await sock.sendMessage(
-                jid,
-                {
-                    audio: { url: mediaUrl },
-                    mimetype: "audio/mpeg",
-                    fileName: `${track.title}.mp3`,
-                    ptt: false
-                },
-                {
-                    quoted: status
+            try {
+                const mediaUrl = await getAudioUrl(audioQuery);
+
+                await sock.sendMessage(
+                    jid,
+                    {
+                        audio: { url: mediaUrl },
+                        mimetype: "audio/mpeg",
+                        fileName: `${track.title}.mp3`,
+                        ptt: false
+                    },
+                    {
+                        quoted: status
+                    }
+                );
+            } catch (primaryError) {
+                try {
+                    const fallback = await downloadNoraSpotifyAudio(
+                        track.sourceUrl || audioQuery,
+                        50 * 1024 * 1024
+                    );
+
+                    await sock.sendMessage(
+                        jid,
+                        {
+                            audio: fallback.buffer,
+                            mimetype: "audio/mpeg",
+                            fileName: `${track.title}.mp3`,
+                            ptt: false
+                        },
+                        {
+                            quoted: status
+                        }
+                    );
+
+                    console.log("[SPIDER-MD] Spotify audio: Nora provider fallback");
+                } catch (fallbackError) {
+                    console.warn(
+                        "[SPIDER-MD] Spotify audio provider fallback failed:",
+                        fallbackError?.message || fallbackError
+                    );
+                    throw primaryError;
                 }
-            );
+            }
 
         } else {
             const candidates = (
@@ -741,7 +807,8 @@ export const spotify = {
                 track = {
                     title: input,
                     description: "",
-                    artwork: ""
+                    artwork: "",
+                    sourceUrl: ""
                 };
             }
 
