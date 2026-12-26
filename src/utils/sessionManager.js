@@ -193,7 +193,7 @@ export async function restoreSupabaseSession(sessionId) {
 
 const PAIRING_SERVICE_BASE = (
     process.env.PAIRING_SERVICE_URL || "https://blix-xer-pairing.onrender.com"
-).replace(/\\/+$/, "");
+).replace(/\/+$/, "");
 
 export async function reportPairingSessionLoggedOut(sessionId) {
     if (!/^Blix-xer:[a-fA-F0-9]{10}$/.test(sessionId || "")) {
