@@ -1,4 +1,4 @@
-import { downloadNoraVideo } from "../utils/musicProviderSupport.js";
+import { downloadNoraVideo, downloadVideoUrl } from "../utils/musicProviderSupport.js";
 
 const API = "https://cnv.cx/v2";
 const HEADERS = {
@@ -144,19 +144,7 @@ async function y2mate(input, quality = "360") {
 }
 
 async function download(url) {
-    const response = await fetch(url, {
-        headers: { "user-agent": HEADERS["user-agent"] },
-        signal: AbortSignal.timeout(180000)
-    });
-    if (!response.ok) throw new Error("Video download failed: HTTP " + response.status);
-
-    const length = Number(response.headers.get("content-length") || 0);
-    if (length > MAX_VIDEO_SIZE) throw new Error("Video exceeds the 64 MB WhatsApp limit.");
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (!buffer.length) throw new Error("Video download returned an empty file.");
-    if (buffer.length > MAX_VIDEO_SIZE) throw new Error("Video exceeds the 64 MB WhatsApp limit.");
-    return buffer;
+    return downloadVideoUrl(url, MAX_VIDEO_SIZE);
 }
 
 async function performDownload(sock, message, video, quality) {
@@ -167,20 +155,34 @@ async function performDownload(sock, message, video, quality) {
         await reply("⬇️ Converting and downloading " + video.title + " (" + quality + "p) via Y2meta...");
         let buffer;
 
-        try {
-            const converted = await y2mate(video.id, quality);
-            buffer = await download(converted.url);
-        } catch (primaryError) {
+        let primaryError;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                const converted = await y2mate(video.id, quality);
+                buffer = await download(converted.url);
+                break;
+            } catch (error) {
+                primaryError = error;
+                if (attempt < 3) {
+                    console.warn("[SPIDER-MD] YTV Y2meta attempt " + attempt + " failed:", error?.message || error);
+                    await new Promise(resolve => setTimeout(resolve, attempt * 1200));
+                }
+            }
+        }
+
+        if (!buffer) {
             try {
                 const videoUrl = "https://www.youtube.com/watch?v=" + video.id;
                 buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
                 console.log("[SPIDER-MD] YTV completed via Nora provider fallback: " + video.title);
             } catch (fallbackError) {
-                console.warn(
-                    "[SPIDER-MD] YTV provider fallback failed:",
-                    fallbackError?.message || fallbackError
+                console.warn("[SPIDER-MD] YTV provider fallback failed:", fallbackError?.message || fallbackError);
+                throw new Error(
+                    "All video providers failed. Y2meta: " +
+                    String(primaryError?.message || primaryError) +
+                    "; Nora fallback: " +
+                    String(fallbackError?.message || fallbackError)
                 );
-                throw primaryError;
             }
         }
 
