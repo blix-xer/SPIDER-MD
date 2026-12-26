@@ -4,6 +4,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import {
+    searchNoraYouTube,
+    downloadNoraAudio,
+    downloadNoraVideo
+} from "../utils/musicProviderSupport.js";
 
 const ACR_CONFIG = path.join(process.cwd(), "data", "acrcloud.json");
 const ACOUSTID_CONFIG = path.join(process.cwd(), "data", "acoustid.json");
@@ -614,159 +619,18 @@ async function identifyTrack(sample, input) {
 }
 
 async function searchYouTube(query) {
-    const url =
-        "https://www.youtube.com/results?search_query=" +
-        encodeURIComponent(query);
+    const results = await searchNoraYouTube(query);
+    const first = results[0];
 
-    const response = await fetch(url, {
-        headers: {
-            "User-Agent":
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
-        },
-        signal: AbortSignal.timeout(30000)
-    });
-
-    if (!response.ok) {
-        throw new Error("YouTube search is temporarily unavailable.");
-    }
-
-    const html = await response.text();
-
-    const match = html.match(
-        /"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})"/
-    );
-
-    if (!match?.[1]) {
+    if (!first?.url || !first?.videoId) {
         throw new Error("No matching YouTube video was found.");
     }
 
-    const videoId = match[1];
-    const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
-
-    let title = query;
-    let thumbnail = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-
-    try {
-        const infoResponse = await fetch(
-            "https://www.youtube.com/oembed?url=" +
-                encodeURIComponent(videoUrl) +
-                "&format=json",
-            { signal: AbortSignal.timeout(20000) }
-        );
-
-        if (infoResponse.ok) {
-            const info = await infoResponse.json();
-            title = info.title || title;
-            thumbnail = info.thumbnail_url || thumbnail;
-        }
-    } catch {
-        // Keep the search title and standard thumbnail.
-    }
-
-    return { videoUrl, title, thumbnail };
-}
-
-async function downloadAudio(url, directory) {
-    const template = path.join(
-        directory,
-        "%(title).80s [%(id)s].%(ext)s"
-    );
-
-    const output = await run("yt-dlp", [
-        "--js-runtimes", "node",
-        "--extract-audio",
-        "--audio-format", "mp3",
-        "--audio-quality", "0",
-        "--no-playlist",
-        "--no-warnings",
-        "--no-progress",
-        "--output", template,
-        "--print", "after_move:filepath",
-        url
-    ]);
-
-    const lines = output
-        .split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(Boolean);
-
-    const filePath = lines[lines.length - 1];
-
-    if (!filePath) {
-        throw new Error("The audio file was not created.");
-    }
-
-    const stats = await fs.stat(filePath);
-
-    if (!stats.isFile() || !stats.size) {
-        throw new Error("The downloaded audio is empty.");
-    }
-
-    if (stats.size > 40 * 1024 * 1024) {
-        throw new Error("Audio exceeds the 40 MB sending limit.");
-    }
-
-    return filePath;
-}
-
-async function downloadVideo(url) {
-    const api = (
-        process.env.SPIDER_API_URL || "http://127.0.0.1:3000"
-    ).replace(/\/+$/, "");
-
-    const key =
-        process.env.SPIDER_API_KEY ||
-        process.env.API_KEY ||
-        "";
-
-    if (!key) {
-        throw new Error("SPIDER-API key is missing.");
-    }
-
-    const endpoint =
-        `${api}/api/youtube/video?` +
-        new URLSearchParams({ url });
-
-    const response = await fetch(endpoint, {
-        headers: {
-            "x-api-key": key,
-            "Accept": "video/mp4"
-        },
-        signal: AbortSignal.timeout(200000)
-    });
-
-    if (!response.ok) {
-        let reason = `SPIDER-API returned HTTP ${response.status}.`;
-
-        try {
-            const result = await response.json();
-            reason = result.error || result.message || reason;
-        } catch {}
-
-        throw new Error(reason);
-    }
-
-    const type = response.headers.get("content-type") || "";
-
-    if (/application\/json|text\/html/i.test(type)) {
-        throw new Error("SPIDER-API returned an error instead of a video.");
-    }
-
-    const length = Number(
-        response.headers.get("content-length") || 0
-    );
-
-    if (length > MAX_VIDEO_SIZE) {
-        throw new Error("Video exceeds the 64 MB sending limit.");
-    }
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-
-    if (!buffer.length || buffer.length > MAX_VIDEO_SIZE) {
-        throw new Error("Invalid video size returned by SPIDER-API.");
-    }
-
-    return buffer;
+    return {
+        videoUrl: first.url,
+        title: first.title || query,
+        thumbnail: `https://i.ytimg.com/vi/${first.videoId}/hqdefault.jpg`
+    };
 }
 
 function getSender(message) {
@@ -828,26 +692,14 @@ export const find = {
         const reply = value =>
             sock.sendMessage(jid, { text: value }, { quoted: message });
 
-        let directory;
-
         try {
-            await reply(
-                choice === "1"
-                    ? `_*downloading ${item.title}*_`
-                    : `_*downloading ${item.title}*_`
-            );
-
-            directory = await fs.mkdtemp(
-                path.join(os.tmpdir(), "spider-find-")
-            );
+            await reply(`_*downloading ${item.title}*_`);
 
             if (choice === "1") {
-                const audioPath = await downloadAudio(
+                const audio = await downloadNoraAudio(
                     item.videoUrl,
-                    directory
+                    40 * 1024 * 1024
                 );
-
-                const audio = await fs.readFile(audioPath);
 
                 await sock.sendMessage(
                     jid,
@@ -860,7 +712,11 @@ export const find = {
                     { quoted: message }
                 );
             } else {
-                const video = await downloadVideo(item.videoUrl);
+                const video = await downloadNoraVideo(
+                    item.videoUrl,
+                    "720",
+                    MAX_VIDEO_SIZE
+                );
 
                 await sock.sendMessage(
                     jid,
@@ -877,15 +733,7 @@ export const find = {
             await reply(
                 `❌ *DOWNLOAD FAILED*\n\n${error.message || "Unknown error."}`
             );
-        } finally {
-            if (directory) {
-                await fs.rm(directory, {
-                    recursive: true,
-                    force: true
-                }).catch(() => {});
-            }
         }
-
         return true;
     },
 
