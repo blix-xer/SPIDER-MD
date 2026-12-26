@@ -147,16 +147,20 @@ export async function restoreSupabaseSession(sessionId) {
 
         async set(data) {
             const entries = {};
+            const mutations = [];
+
+            // Stage changes first. Do not alter the live in-memory key store
+            // until SPIDER-API confirms the complete atomic database write.
             for (const [type, values] of Object.entries(data)) {
                 entries[type] = {};
                 for (const [id, value] of Object.entries(values)) {
                     if (value === null) {
-                        keyStore.delete(type + ":" + id);
                         entries[type][id] = null;
+                        mutations.push({ type, id, value: null });
                     } else {
                         const cloned = deserialize(serialize(value));
-                        keyStore.set(type + ":" + id, cloned);
                         entries[type][id] = JSON.parse(serialize(cloned));
+                        mutations.push({ type, id, value: cloned });
                     }
                 }
             }
@@ -166,6 +170,17 @@ export async function restoreSupabaseSession(sessionId) {
                 sessionId,
                 { entries }
             );
+
+            // The remote transaction succeeded; now commit the same changes
+            // to the local key store.
+            for (const mutation of mutations) {
+                const key = mutation.type + ":" + mutation.id;
+                if (mutation.value === null) {
+                    keyStore.delete(key);
+                } else {
+                    keyStore.set(key, mutation.value);
+                }
+            }
         }
     };
 
