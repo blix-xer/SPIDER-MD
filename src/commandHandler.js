@@ -69,6 +69,7 @@ import { advancedUtilityPlugins, handleMessageFilters } from "./plugins/advanced
 import { searchStalkPlugins } from "./plugins/searchStalk.js";
 import { jarvisExtraPlugins } from "./plugins/jarvisExtras.js";
 import { chatgpt } from "./plugins/chatgpt.js";
+import { tiktok } from "./plugins/tiktokDownloader.js";
 
 const pluginList = [
     ping,
@@ -122,7 +123,8 @@ const pluginList = [
     ...advancedUtilityPlugins,
     ...searchStalkPlugins,
     ...jarvisExtraPlugins,
-    chatgpt
+    chatgpt,
+    tiktok
 ];
 
 const commandMap = new Map();
