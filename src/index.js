@@ -934,26 +934,28 @@ function registerConnectionListener(
                         "[SPIDER-MD] WhatsApp confirmed logout."
                     );
 
+                    // Report the confirmed logout in every runtime. Termux previously
+                    // invalidated its local credentials without notifying the pairing
+                    // service, leaving the delivered session stuck as "connected".
+                    if (SESSION_ID) {
+                        try {
+                            await reportPairingSessionLoggedOut(SESSION_ID);
+                        } catch (error) {
+                            console.error(
+                                "[SPIDER-MD] Pairing website may still show this session as connected:",
+                                error?.message || error
+                            );
+                        }
+                    } else {
+                        console.error(
+                            "[SPIDER-MD] Cannot update pairing website: SESSION_ID is unavailable."
+                        );
+                    }
+
                     if (!isTermux) {
                         console.error(
                             "[SPIDER-MD] Render session is logged out. QR pairing is disabled; the existing Session ID was preserved."
                         );
-
-                        if (SESSION_ID) {
-                            try {
-                                await reportPairingSessionLoggedOut(SESSION_ID);
-                            } catch (error) {
-                                console.error(
-                                    "[SPIDER-MD] Pairing website may still show this session as connected:",
-                                    error?.message || error
-                                );
-                            }
-                        } else {
-                            console.error(
-                                "[SPIDER-MD] Cannot update pairing website: SESSION_ID is unavailable."
-                            );
-                        }
-
                         return;
                     }
 
