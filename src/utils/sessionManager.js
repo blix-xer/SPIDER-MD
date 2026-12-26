@@ -20,11 +20,13 @@ function deserialize(value) {
 
 async function sessionApiRequest(path, sessionId, body, timeoutMs = 30000) {
     const startedAt = Date.now();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
     console.log("[SPIDER-MD] Central session API request started:", path);
 
-    let response;
     try {
-        response = await fetch(SESSION_API_BASE + path, {
+        const response = await fetch(SESSION_API_BASE + path, {
             method: "POST",
             headers: {
                 Authorization: "Bearer " + sessionId,
@@ -32,29 +34,69 @@ async function sessionApiRequest(path, sessionId, body, timeoutMs = 30000) {
                 Accept: "application/json"
             },
             body: body === undefined ? undefined : JSON.stringify(body),
-            signal: AbortSignal.timeout(timeoutMs)
+            signal: controller.signal
         });
-    } catch (error) {
-        if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+
+        console.log(
+            "[SPIDER-MD] Central session API response received:",
+            path,
+            "HTTP",
+            response.status,
+            "| Content-Type:",
+            response.headers.get("content-type") || "unknown"
+        );
+
+        // Keep the timeout active while reading the response body too.
+        const responseText = await response.text();
+        let result;
+
+        try {
+            result = responseText ? JSON.parse(responseText) : {};
+        } catch {
             throw new Error(
-                "Central SPIDER-API request timed out at " + path +
-                " after " + timeoutMs + "ms."
+                "Central SPIDER-API returned invalid JSON at " + path +
+                " (HTTP " + response.status + ")."
             );
         }
-        throw error;
-    }
 
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.status !== true) {
-        const error = new Error(
-            result.error || "Central SPIDER-API session request failed (HTTP " + response.status + ")."
+        if (!response.ok || result.status !== true) {
+            const error = new Error(
+                result.error || "Central SPIDER-API session request failed (HTTP " + response.status + ")."
+            );
+            error.statusCode = response.status;
+            throw error;
+        }
+
+        console.log(
+            "[SPIDER-MD] Central session API request completed:",
+            path,
+            "in",
+            Date.now() - startedAt + "ms"
         );
-        error.statusCode = response.status;
-        throw error;
-    }
 
-    console.log("[SPIDER-MD] Central session API request completed:", path, "in", Date.now() - startedAt + "ms");
-    return result;
+        return result;
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === "AbortError" || error?.name === "TimeoutError") {
+            const timeoutError = new Error(
+                "Central SPIDER-API request timed out at " + path +
+                " after " + timeoutMs + "ms (including response-body reading)."
+            );
+            timeoutError.cause = error;
+            console.error("[SPIDER-MD] Central session API timeout:", path, "after", Date.now() - startedAt + "ms");
+            throw timeoutError;
+        }
+
+        console.error(
+            "[SPIDER-MD] Central session API request failed:",
+            path,
+            "after",
+            Date.now() - startedAt + "ms:",
+            error?.message || error
+        );
+        throw error;
+    } finally {
+        clearTimeout(timeout);
+    }
 }
 
 export async function restoreSupabaseSession(sessionId) {
