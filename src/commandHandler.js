@@ -208,7 +208,19 @@ export async function handleMessage(sock, message, eventType = "notify") {
         }
 
         const text = getMessageText(message);
+        const prefix = String(config.prefix || ".");
         const chatJid = String(message.key.remoteJid || "").toLowerCase();
+
+        // Ignore the bot's own ordinary replies to prevent message feedback loops.
+        // Commands explicitly sent from the owner account remain supported.
+        if (
+            message.key.fromMe === true &&
+            !text.startsWith(prefix) &&
+            !text.startsWith(">")
+        ) {
+            return;
+        }
+
         const ownerBypass = isOwnerMessage(
             sock,
             message,
@@ -232,8 +244,6 @@ export async function handleMessage(sock, message, eventType = "notify") {
 
             if (await isChatBlocked(chatJid, isGroupChat, isPrivateChat)) return;
         }
-
-        const prefix = String(config.prefix || ".");
 
         // Creator-only custom evaluator commands.
         if (text.startsWith(">")) {
@@ -300,7 +310,11 @@ export async function handleMessage(sock, message, eventType = "notify") {
         }
 
         // Spotify numbered selection replies.
-        if (text && spotify.hasPendingReply(message)) {
+        if (
+            text &&
+            typeof spotify.hasPendingReply === "function" &&
+            spotify.hasPendingReply(message)
+        ) {
             const ownerMessage = isOwnerMessage(
                 sock,
                 message,
