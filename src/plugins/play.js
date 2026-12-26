@@ -299,8 +299,10 @@ async function searchYouTube(query) {
         }
         errors.push("Nora provider returned no video results.");
     } catch (error) {
-        errors.push(`Nora provider: ${error.message}`);
-    }
+        console.warn(
+            "[SPIDER-MD] Play search provider fallback failed:",
+            error?.message || error
+        );
 
     throw new Error(`YouTube search failed. ${errors.join(" | ")}`);
 }
