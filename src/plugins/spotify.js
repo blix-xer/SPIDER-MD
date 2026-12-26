@@ -91,7 +91,8 @@ function upgradeSpotifyArtwork(url) {
 
 async function getSpotifyInfo(url) {
     const response = await fetch(
-        `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`
+        `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
+        { signal: AbortSignal.timeout(20000) }
     );
 
     if (!response.ok) {
@@ -99,7 +100,6 @@ async function getSpotifyInfo(url) {
     }
 
     const data = await response.json();
-
     let html = "";
 
     try {
@@ -108,12 +108,11 @@ async function getSpotifyInfo(url) {
                 "User-Agent": "Mozilla/5.0",
                 "Accept-Language": "en",
                 "Accept": "text/html"
-            }
+            },
+            signal: AbortSignal.timeout(20000)
         });
 
-        if (page.ok) {
-            html = await page.text();
-        }
+        if (page.ok) html = await page.text();
     } catch (error) {
         console.log("[SPOTIFY METADATA]", error.message);
     }
@@ -135,7 +134,8 @@ async function getSpotifyInfo(url) {
     return {
         title,
         description,
-        artwork: upgradeSpotifyArtwork(thumbnail)
+        artwork: upgradeSpotifyArtwork(thumbnail),
+        sourceUrl: url
     };
 }
 
