@@ -55,7 +55,7 @@ export const chatgpt = {
     name: "chatgpt",
     aliases: ["gpt"],
     category: "AI",
-    description: "Ask ChatGPT without an API key",
+    description: "Ask ChatGPT without an API key (Jarvis transport)",
 
     async execute(sock, message, args = []) {
         const promptText = args.join(" ").trim();
