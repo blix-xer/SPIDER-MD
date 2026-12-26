@@ -66,7 +66,7 @@ async function requestJson(path, params = {}, timeoutMs = 45000) {
                     "Music provider returned an invalid response (HTTP " +
                     response.status + ")."
                 );
-                error.status = response.status;
+                error.status = response.status >= 400 ? response.status : undefined;
                 throw error;
             }
 
@@ -211,7 +211,13 @@ export async function downloadNoraVideo(videoUrl, quality = "2160", maxBytes = 6
 export async function downloadNoraSpotifyAudio(query, maxBytes = 50 * 1024 * 1024) {
     let spotifyUrl = String(query || "").trim();
 
-    if (!/^(https?:\/\/)?(open\.)?spotify\.com\//i.test(spotifyUrl)) {
+    let isSpotifyUrl = false;
+    try {
+        const host = new URL(spotifyUrl).hostname.toLowerCase();
+        isSpotifyUrl = ["open.spotify.com", "spotify.com", "spotify.link"].includes(host);
+    } catch {}
+
+    if (!isSpotifyUrl) {
         const search = await requestJson(
             "/api/spotifysearch",
             { q: spotifyUrl, limit: 1 }
