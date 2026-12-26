@@ -1,3 +1,5 @@
+import { config } from "../config.js";
+
 const API_BASE = "https://kiraxmd-api.onrender.com";
 const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -205,7 +207,7 @@ export const tiktok = {
                 jid,
                 {
                     text: "Please provide a valid TikTok video link.\n\nExample: " +
-                        (configPrefix() + "tiktok https://www.tiktok.com/@user/video/123456789")
+                        (String(config.prefix || ".") + "tiktok https://www.tiktok.com/@user/video/123456789")
                 },
                 { quoted: message }
             );
@@ -251,6 +253,3 @@ export const tiktok = {
     }
 };
 
-function configPrefix() {
-    return ".";
-}
