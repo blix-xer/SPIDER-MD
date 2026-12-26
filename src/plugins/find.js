@@ -216,9 +216,10 @@ async function prepareSample(sock, mediaMessage, directory) {
 }
 
 async function uploadShazamSample(sample) {
-    const apiBase = (
+    let apiBase = String(
         process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
-    ).replace(/\/+$/, "");
+    ).trim();
+    while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
 
     const endpoint =
         apiBase + "/api/upload?filename=" +
@@ -293,9 +294,10 @@ async function uploadShazamSample(sample) {
 }
 
 async function identifyShazamTrack(sample) {
-    const apiBase = (
+    let apiBase = String(
         process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
-    ).replace(/\/+$/, "");
+    ).trim();
+    while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
 
     const mediaUrl = await uploadShazamSample(sample);
     const endpoint =
