@@ -200,52 +200,73 @@ export async function reportPairingSessionLoggedOut(sessionId) {
         throw new Error("Cannot report logout: SESSION_ID format is invalid.");
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const maxAttempts = 3;
+    let lastError;
 
-    try {
-        const response = await fetch(
-            PAIRING_SERVICE_BASE + "/api/session/logout",
-            {
-                method: "POST",
-                headers: {
-                    Authorization: "Bearer " + sessionId,
-                    Accept: "application/json"
-                },
-                signal: controller.signal
-            }
-        );
-
-        const responseText = await response.text();
-        let result = {};
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
 
         try {
-            result = responseText ? JSON.parse(responseText) : {};
-        } catch {
-            throw new Error(
-                "Pairing service returned invalid JSON (HTTP " + response.status + ")."
+            const response = await fetch(
+                PAIRING_SERVICE_BASE + "/api/session/logout",
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: "Bearer " + sessionId,
+                        Accept: "application/json"
+                    },
+                    signal: controller.signal
+                }
             );
-        }
 
-        if (!response.ok || result.status !== true) {
-            throw new Error(
-                result.error ||
-                "Pairing service logout update failed (HTTP " + response.status + ")."
+            const responseText = await response.text();
+            let result = {};
+
+            try {
+                result = responseText ? JSON.parse(responseText) : {};
+            } catch {
+                const error = new Error(
+                    "Pairing service returned invalid JSON (HTTP " + response.status + ")."
+                );
+                error.statusCode = response.status;
+                throw error;
+            }
+
+            if (!response.ok || result.status !== true) {
+                const error = new Error(
+                    result.error ||
+                    "Pairing service logout update failed (HTTP " + response.status + ")."
+                );
+                error.statusCode = response.status;
+                throw error;
+            }
+
+            console.log(
+                "[SPIDER-MD] Pairing website logout status updated successfully."
             );
+
+            return result;
+        } catch (error) {
+            lastError = error;
+            const statusCode = Number(error?.statusCode) || 0;
+            const retryable = !statusCode || statusCode === 429 || statusCode >= 500;
+
+            if (!retryable || attempt === maxAttempts) break;
+
+            console.warn(
+                "[SPIDER-MD] Pairing website logout notification failed; retrying:",
+                { attempt, maxAttempts, statusCode: statusCode || null }
+            );
+            await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+        } finally {
+            clearTimeout(timeout);
         }
-
-        console.log(
-            "[SPIDER-MD] Pairing website logout status updated successfully."
-        );
-
-        return result;
-    } catch (error) {
-        console.error(
-            "[SPIDER-MD] Pairing website logout notification failed:",
-            error?.message || error
-        );
-        throw error;
-    } finally {
-        clearTimeout(timeout);
     }
+
+    console.error(
+        "[SPIDER-MD] Pairing website logout notification failed after retries:",
+        lastError?.message || lastError
+    );
+    throw lastError || new Error("Pairing website logout notification failed.");
 }
