@@ -1,4 +1,4 @@
-import { downloadNoraVideo } from "../utils/noraMusicSupport.js";
+import { downloadNoraVideo } from "../utils/musicProviderSupport.js";
 
 const API = "https://cnv.cx/v2";
 const HEADERS = {
