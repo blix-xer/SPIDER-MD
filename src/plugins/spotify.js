@@ -1,5 +1,5 @@
 import { SPIDER_API_URL } from "../spiderApiConfig.js";
-import { searchNoraYouTube, downloadNoraVideo, downloadNoraSpotifyAudio } from "../utils/noraMusicSupport.js";
+import { searchNoraYouTube, downloadNoraVideo, downloadNoraSpotifyAudio } from "../utils/musicProviderSupport.js";
 
 
 const pendingSelections = new Map();
