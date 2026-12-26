@@ -34,7 +34,12 @@ function getTargetJid(sock, message, args) {
     const mentioned = context.mentionedJid?.[0];
     const quoted = getQuotedParticipant(message);
     const raw = mentioned || quoted || args.join("").trim();
-    if (raw && String(raw).includes("@")) return String(raw).replace(/:\d+@/, "@");
+    if (raw && String(raw).includes("@")) {
+        const normalized = String(raw).replace(/:\\d+@/, "@");
+        return normalized.endsWith("@s.whatsapp.net") || normalized.endsWith("@c.us")
+            ? normalized
+            : "";
+    }
     const digits = String(raw || "").replace(/\D/g, "");
     if (digits.length < 7 || digits.length > 15) return "";
     return digits + "@s.whatsapp.net";
@@ -135,7 +140,7 @@ async function saveQuoted(sock, message) {
     if (!quoted) {
         return reply(sock, message, "_Reply to the message you want to save._");
     }
-    const selfJid = sock?.user?.id || sock?.user?.lid;
+    const selfJid = String(sock?.user?.id || sock?.user?.lid || "").replace(/:\\d+@/, "@");
     if (!selfJid) {
         return reply(sock, message, "_Your WhatsApp identity is not ready yet. Try again shortly._");
     }
