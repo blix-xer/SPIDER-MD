@@ -8,7 +8,8 @@ import { SPIDER_API_URL } from "../spiderApiConfig.js";
 
 const RENDER_API_BASE = "https://api.render.com/v1";
 const PENDING_UPDATE_KEY = "render_update_pending";
-const UP_TO_DATE_MESSAGE = "𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗 𝘛𝘖 𝘋𝘈𝘛𝘌!";
+const BOT_VERSION = "1.1.0";
+const UP_TO_DATE_MESSAGE = `_SPIDER-MD is on the latest version: v${BOT_VERSION}_`;
 const UPDATING_MESSAGE = "𝘜𝘗𝘋𝘈𝘛𝘐𝘕𝘎....";
 const UPDATED_MESSAGE =
     "𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗𝘋𝘈𝘛𝘌𝘋. 𝘠𝘖𝘜 𝘊𝘈𝘕 𝘊𝘖𝘕𝘛𝘐𝘕𝘜𝘌 𝘜𝘚𝘐𝘕𝘎 𝘛𝘏𝘌 𝘉𝘖𝘛";
@@ -95,8 +96,8 @@ async function showAvailableUpdates(sock, message, updateInfo) {
     const remaining = Math.max(0, updateInfo.aheadBy - visibleCommits.length);
 
     let response =
-        `SPIDER-MD UPDATES AVAILABLE: ${updateInfo.aheadBy}\n\n` +
-        lines.join("\n");
+        `*Beta update available for SPIDER-MD*\n\n_v${BOT_VERSION} (beta)_\n\n` +
+        lines.map((line) => line.replace(/^\d+\. /, "●  ")).join("\n");
 
     if (remaining > 0) {
         response += `\n\nAnd ${remaining} more update(s) are available.`;
@@ -245,9 +246,8 @@ export async function notifyRenderUpdateCompleted(sock) {
 export const renderUpdatePlugin = {
     name: "update",
     aliases: ["redeploy"],
-    category: "OWNER",
+    category: "GENERAL",
     description: "Check for SPIDER-MD updates or install available updates",
-    ownerOnly: true,
 
     async execute(sock, message, args = []) {
         if (!process.env.RENDER) {
