@@ -7,7 +7,7 @@ import pino from "pino";
 
 const SESSION_API_BASE = (
     process.env.SPIDER_API_URL || "https://spider-api-0ytw.onrender.com"
-).replace(/\\/+$/, "");
+).replace(/\/+$/, "");
 const sessionLogger = pino({ level: "silent" });
 
 function serialize(value) {
