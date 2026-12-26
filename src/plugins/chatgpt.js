@@ -1,5 +1,5 @@
 import { config } from "../config.js";
-import { ChatGPTWeb } from "@etrnkz/chatgpt/web";
+import { askJarvisChatGPT } from "../utils/jarvisChatGPT.js";
 
 const MAX_PROMPT_LENGTH = 12000;
 const MAX_REPLY_LENGTH = 3500;
@@ -87,14 +87,8 @@ export const chatgpt = {
         }
 
         try {
-            // Anonymous ChatGPT web access: no OpenAI API key or login cookies.
-            // A fresh client per command prevents conversation context leaking
-            // between different WhatsApp chats or users.
-            const client = new ChatGPTWeb({
-                maxRetries: 2,
-                timeout: 45000
-            });
-            const answer = await client.ask(prompt);
+            // Jarvis-style anonymous ChatGPT flow; no API key or account cookies.
+            const answer = await askJarvisChatGPT(prompt);
 
             if (typeof answer !== "string" || !answer.trim()) {
                 await sendText(
