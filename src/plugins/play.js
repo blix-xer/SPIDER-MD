@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { reportRecoveryResult } from "../utils/autoRecovery.js";
-import { searchNoraYouTube, downloadNoraAudio } from "../utils/noraMusicSupport.js";
+import { searchNoraYouTube, downloadNoraAudio } from "../utils/musicProviderSupport.js";
 
 const execFileAsync = promisify(execFile);
 
