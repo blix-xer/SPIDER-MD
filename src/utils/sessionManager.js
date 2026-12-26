@@ -189,3 +189,63 @@ export async function restoreSupabaseSession(sessionId) {
 
     return { state, saveCreds };
 }
+
+
+const PAIRING_SERVICE_BASE = (
+    process.env.PAIRING_SERVICE_URL || "https://blix-xer-pairing.onrender.com"
+).replace(/\\/+$/, "");
+
+export async function reportPairingSessionLoggedOut(sessionId) {
+    if (!/^Blix-xer:[a-fA-F0-9]{10}$/.test(sessionId || "")) {
+        throw new Error("Cannot report logout: SESSION_ID format is invalid.");
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+
+    try {
+        const response = await fetch(
+            PAIRING_SERVICE_BASE + "/api/session/logout",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: "Bearer " + sessionId,
+                    Accept: "application/json"
+                },
+                signal: controller.signal
+            }
+        );
+
+        const responseText = await response.text();
+        let result = {};
+
+        try {
+            result = responseText ? JSON.parse(responseText) : {};
+        } catch {
+            throw new Error(
+                "Pairing service returned invalid JSON (HTTP " + response.status + ")."
+            );
+        }
+
+        if (!response.ok || result.status !== true) {
+            throw new Error(
+                result.error ||
+                "Pairing service logout update failed (HTTP " + response.status + ")."
+            );
+        }
+
+        console.log(
+            "[SPIDER-MD] Pairing website logout status updated successfully."
+        );
+
+        return result;
+    } catch (error) {
+        console.error(
+            "[SPIDER-MD] Pairing website logout notification failed:",
+            error?.message || error
+        );
+        throw error;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
