@@ -304,6 +304,8 @@ async function searchYouTube(query) {
             error?.message || error
         );
 
+    }
+
     throw new Error(`YouTube search failed. ${errors.join(" | ")}`);
 }
 
