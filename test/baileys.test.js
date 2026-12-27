@@ -5,6 +5,7 @@ import makeWASocket, {
     BAILEYS_PACKAGE_NAME,
     BAILEYS_PACKAGE_VERSION,
     BufferJSON,
+    downloadMediaMessage,
     DisconnectReason,
     fetchLatestWaWebVersion,
     proto,
@@ -13,6 +14,7 @@ import makeWASocket, {
 
 test("central Baileys loader exposes the APIs used by SPIDER-MD", () => {
     assert.equal(typeof makeWASocket, "function");
+    assert.equal(typeof downloadMediaMessage, "function");
     assert.equal(typeof useMultiFileAuthState, "function");
     assert.equal(typeof fetchLatestWaWebVersion, "function");
     assert.ok(DisconnectReason);
