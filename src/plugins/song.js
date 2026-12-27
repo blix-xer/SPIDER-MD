@@ -441,6 +441,14 @@ function getSender(message) {
     );
 }
 
+function getSenderIds(message) {
+    return [
+        message?.key?.participant,
+        message?.key?.participantAlt,
+        message?.participant
+    ].filter(Boolean).map(value => String(value).toLowerCase());
+}
+
 function getContextInfo(message) {
     let content = message?.message;
 
@@ -554,7 +562,7 @@ async function sendSelection(sock, message, track, video, videoCandidates = [vid
         `${jid}:${menuMessage.key.id}`;
 
     pendingSelections.set(pendingKey, {
-        sender: getSender(message),
+        senderIds: getSenderIds(message),
         jid,
         track,
         video,
@@ -724,7 +732,7 @@ export const song = {
         const pending = pendingSelections.get(key);
 
         if (!pending || pending.processing) return false;
-        if (pending.sender && getSender(message) !== pending.sender) return false;
+        if (pending.senderIds?.length && !pending.senderIds.some(id => getSenderIds(message).includes(id))) return false;
 
         if (Date.now() > pending.expires) {
             pendingSelections.delete(key);
