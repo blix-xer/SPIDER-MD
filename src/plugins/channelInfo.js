@@ -66,7 +66,6 @@ export const channelInfoPlugin = {
     name: "cinfo",
     aliases: ["channelinfo"],
     category: "WHATSAPP",
-    ownerOnly: true,
     description: "Show public information about a WhatsApp channel.",
     async execute(sock, message, args) {
         const chatJid = String(message?.key?.remoteJid || "");
