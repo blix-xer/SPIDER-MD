@@ -213,6 +213,16 @@ function collectMessageContexts(root) {
         seen.add(current);
         inspected++;
 
+        // Baileys versions may place native group-mention metadata directly
+        // on messageContextInfo, contextInfo, or another message wrapper.
+        // Collect every object carrying either supported mention field.
+        if (
+            Array.isArray(current.mentionedJid) ||
+            current.groupMentions !== undefined
+        ) {
+            contexts.push(current);
+        }
+
         for (const [key, value] of Object.entries(current)) {
             if (!value || typeof value !== "object") continue;
 
@@ -241,7 +251,8 @@ async function isMentionTrigger(sock, message) {
 
     const contexts = collectMessageContexts(content);
 
-    if (!contexts.length) return false;
+    // Do not require a traditional contextInfo object: native @all metadata
+    // can be attached elsewhere in the Baileys message structure.
 
     const ownerNumber = getOwnerNumber();
 
@@ -323,15 +334,23 @@ async function isMentionTrigger(sock, message) {
         }
 
         // Native WhatsApp group mention (@all).
-        const groupMentions = Array.isArray(context.groupMentions)
-            ? context.groupMentions
-            : [];
+        const rawGroupMentions = context.groupMentions;
+        const groupMentions = Array.isArray(rawGroupMentions)
+            ? rawGroupMentions
+            : rawGroupMentions && typeof rawGroupMentions === "object"
+                ? [rawGroupMentions]
+                : [];
 
         if (groupMentions.some(item => {
-            const groupJid = normalizeJid(item?.groupJid);
+            const groupJid = normalizeJid(
+                item?.groupJid ||
+                item?.jid ||
+                item?.groupJidAlt
+            );
 
             return groupJid && groupJid === normalizeJid(chat);
         })) {
+            console.log("[SPIDER-MD] Native WhatsApp @all mention detected.");
             return true;
         }
     }
