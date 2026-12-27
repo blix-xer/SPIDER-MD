@@ -1,4 +1,4 @@
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { downloadMediaMessage } from "../utils/baileys.js";
 import { config } from "../config.js";
 import { getStoredMessage } from "../utils/messageStore.js";
 

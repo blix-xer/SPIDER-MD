@@ -1,4 +1,4 @@
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { downloadMediaMessage } from "../utils/baileys.js";
 import { SPIDER_API_URL, SPIDER_API_KEY } from "../spiderApiConfig.js";
 
 function unwrap(content) {

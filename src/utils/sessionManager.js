@@ -1,7 +1,7 @@
 import {
     BufferJSON,
     proto
-} from "@whiskeysockets/baileys";
+} from "./baileys.js";
 import { randomUUID } from "node:crypto";
 
 const SESSION_API_BASE = (

@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import pino from "pino";
 
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { downloadMediaMessage } from "../utils/baileys.js";
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
 
