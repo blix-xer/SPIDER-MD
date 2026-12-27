@@ -472,6 +472,20 @@ export async function handleMessage(sock, message, eventType = "notify") {
             return;
         }
 
+        if (
+            plugin.chatAdminOnly === true &&
+            chatJid.endsWith("@g.us") &&
+            !ownerMessage &&
+            !await isGroupAdminMessage(sock, message)
+        ) {
+            await sock.sendMessage(
+                chatJid,
+                { text: "Only group admins can configure this command in a group." },
+                { quoted: message }
+            );
+            return;
+        }
+
         // Explicit owner-only plugin protection.
         // This applies in BOTH public and private modes.
         if (plugin.ownerOnly === true && !ownerMessage) {
