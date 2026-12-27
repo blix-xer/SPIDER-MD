@@ -108,7 +108,6 @@ function owner(sock, message) {
 }
 
 async function scheduleCommand(sock, message, args) {
-    if (!owner(sock, message)) return reply(sock, message, "Owner only.");
     const parsed = parseScheduleInput(args.join(" "));
     if (!parsed) {
         return reply(sock, message,
@@ -165,7 +164,6 @@ function parseQuotedPair(input) {
 }
 
 async function filterCommand(sock, message, args) {
-    if (!owner(sock, message)) return reply(sock, message, "Owner only.");
     const action = String(args[0] || "help").toLowerCase();
     const store = await readStore(FILTER_FILE, { chats: {} });
     store.chats ||= {};
@@ -198,7 +196,7 @@ async function filterCommand(sock, message, args) {
         return reply(sock, message, `Filter saved: ${pair.pattern}`);
     }
     return reply(sock, message,
-        `Custom auto-replies (owner only):\n${config.prefix}filter add "trigger" "reply"\n${config.prefix}filter list\n${config.prefix}filter del "trigger"\nFilters apply only in the chat where they are configured.`);
+        `Custom auto-replies for this chat:\n${config.prefix}filter add "trigger" "reply"\n${config.prefix}filter list\n${config.prefix}filter del "trigger"\nFilters apply only in the chat where they are configured.`);
 }
 
 async function createTextPdf(text) {
@@ -236,7 +234,6 @@ async function createTextPdf(text) {
 }
 
 async function pdfCommand(sock, message, args) {
-    if (!owner(sock, message)) return reply(sock, message, "Owner only.");
     const content = args.join(" ").trim() || messageText({ message: unwrap(message.message).extendedTextMessage?.contextInfo?.quotedMessage });
     if (!content) return reply(sock, message, `Usage: ${config.prefix}pdf Your text here`);
     const buffer = await createTextPdf(content);
