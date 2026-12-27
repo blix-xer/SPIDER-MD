@@ -167,12 +167,24 @@ async function isBotAdmin(sock, jid) {
     if (!isGroup(jid)) return false;
     try {
         const metadata = await sock.groupMetadata(jid);
-        const self = cleanJid(sock.user?.id || "");
-        const selfNumber = self.split("@")[0].split(":")[0];
-        return (metadata.participants || []).some(p => {
-            const id = cleanJid(p.id || p.jid || "");
-            const sameAccount = id === self || Boolean(selfNumber && id.split("@")[0].split(":")[0] === selfNumber);
-            return sameAccount && (p.admin === "admin" || p.admin === "superadmin");
+        const selfIds = [
+            sock.user?.id,
+            sock.user?.lid,
+            sock.user?.phoneNumber
+        ].filter(Boolean).map(cleanJid);
+        const selfNumbers = selfIds.map(id => id.split("@")[0].split(":")[0]).filter(Boolean);
+
+        return (metadata.participants || []).some(participant => {
+            const participantIds = [
+                participant.id,
+                participant.jid,
+                participant.lid,
+                participant.phoneNumber,
+                participant.phone_number
+            ].filter(Boolean).map(cleanJid);
+            const sameAccount = selfIds.some(id => participantIds.includes(id)) ||
+                participantIds.some(id => selfNumbers.includes(id.split("@")[0].split(":")[0]));
+            return sameAccount && ["admin", "superadmin"].includes(participant.admin);
         });
     } catch (error) {
         console.error("[SPIDER-MD] Manage admin check failed:", error.message);
