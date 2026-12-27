@@ -4,11 +4,14 @@ import {
     proto
 } from "@whiskeysockets/baileys";
 import pino from "pino";
+import { randomUUID } from "node:crypto";
 
 const SESSION_API_BASE = (
     process.env.SPIDER_API_URL || "https://spider-api-0ytw.onrender.com"
 ).replace(/\/+$/, "");
 const sessionLogger = pino({ level: "silent" });
+let activeLeaseOwner = null;
+let leaseHeartbeatTimer = null;
 
 function serialize(value) {
     return JSON.stringify(value, BufferJSON.replacer);
@@ -18,7 +21,7 @@ function deserialize(value) {
     return JSON.parse(value, BufferJSON.reviver);
 }
 
-async function sessionApiRequest(path, sessionId, body, timeoutMs = 90000) {
+async function sessionApiRequest(path, sessionId, body, timeoutMs = 90000, extraHeaders = {}) {
     const startedAt = Date.now();
     const deadline = startedAt + timeoutMs;
     const maxAttempts = 3;
@@ -44,7 +47,9 @@ async function sessionApiRequest(path, sessionId, body, timeoutMs = 90000) {
                 headers: {
                     Authorization: "Bearer " + sessionId,
                     "Content-Type": "application/json",
-                    Accept: "application/json"
+                    Accept: "application/json",
+                    ...(activeLeaseOwner ? { "X-SPIDER-Session-Lease": activeLeaseOwner } : {}),
+                    ...extraHeaders
                 },
                 body: body === undefined ? undefined : JSON.stringify(body),
                 signal: controller.signal
@@ -144,6 +149,96 @@ async function sessionApiRequest(path, sessionId, body, timeoutMs = 90000) {
     }
 
     throw lastError || new Error("Central SPIDER-API request failed at " + path + ".");
+}
+
+export async function acquireSessionLease(sessionId, maxWaitMs = 180000) {
+    if (activeLeaseOwner) return activeLeaseOwner;
+    if (!/^Blix-xer:[a-fA-F0-9]{10}$/.test(sessionId || "")) {
+        throw new Error("Cannot acquire a runtime lease: SESSION_ID format is invalid.");
+    }
+
+    const owner = randomUUID();
+    const deadline = Date.now() + maxWaitMs;
+    let conflictLogged = false;
+
+    while (Date.now() < deadline) {
+        try {
+            await sessionApiRequest(
+                "/api/session/lease/acquire",
+                sessionId,
+                { owner },
+                15000
+            );
+            activeLeaseOwner = owner;
+            console.log("[SPIDER-MD] Exclusive WhatsApp session runtime lease acquired.");
+            return owner;
+        } catch (error) {
+            if (Number(error?.statusCode) !== 409) throw error;
+            if (!conflictLogged) {
+                console.warn("[SPIDER-MD] This WhatsApp session is active on another SPIDER-MD instance; waiting for its runtime lease to be released.");
+                conflictLogged = true;
+            }
+            await new Promise(resolve => setTimeout(resolve, 5000));
+        }
+    }
+
+    throw new Error("The WhatsApp session is still active on another SPIDER-MD instance. This instance did not start to avoid logging the linked device out.");
+}
+
+export function startSessionLeaseHeartbeat(sessionId, onLost) {
+    if (!activeLeaseOwner || leaseHeartbeatTimer) return;
+
+    let inFlight = false;
+    leaseHeartbeatTimer = setInterval(async () => {
+        if (inFlight || !activeLeaseOwner) return;
+        inFlight = true;
+        try {
+            await sessionApiRequest(
+                "/api/session/lease/renew",
+                sessionId,
+                { owner: activeLeaseOwner },
+                15000
+            );
+        } catch (error) {
+            const statusCode = Number(error?.statusCode) || 0;
+            if (statusCode === 401 || statusCode === 409) {
+                clearInterval(leaseHeartbeatTimer);
+                leaseHeartbeatTimer = null;
+                console.error("[SPIDER-MD] WhatsApp session runtime lease was lost. This instance is stopping to prevent concurrent connections.");
+                onLost?.(error);
+            } else {
+                console.error("[SPIDER-MD] WhatsApp session runtime lease renewal failed temporarily:", error?.message || error);
+            }
+        } finally {
+            inFlight = false;
+        }
+    }, 20000);
+
+    leaseHeartbeatTimer.unref?.();
+}
+
+export async function releaseSessionLease(sessionId) {
+    if (leaseHeartbeatTimer) {
+        clearInterval(leaseHeartbeatTimer);
+        leaseHeartbeatTimer = null;
+    }
+
+    const owner = activeLeaseOwner;
+    if (!owner || !sessionId) return;
+
+    try {
+        await sessionApiRequest(
+            "/api/session/lease/release",
+            sessionId,
+            { owner },
+            15000
+        );
+        console.log("[SPIDER-MD] WhatsApp session runtime lease released.");
+    } catch (error) {
+        console.warn("[SPIDER-MD] Runtime lease release was not confirmed; it will expire automatically:", error?.message || error);
+    } finally {
+        activeLeaseOwner = null;
+    }
 }
 
 export async function restoreSupabaseSession(sessionId) {

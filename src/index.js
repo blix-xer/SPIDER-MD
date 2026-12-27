@@ -46,6 +46,9 @@ import {
 } from "./plugins/manage.js";
 
 import {
+    acquireSessionLease,
+    startSessionLeaseHeartbeat,
+    releaseSessionLease,
     restoreSupabaseSession,
     reportPairingSessionLoggedOut
 } from "./utils/sessionManager.js";
@@ -145,6 +148,7 @@ let stopScheduledMessages = null;
 let reconnecting = false;
 let starting = false;
 let shuttingDown = false;
+let sessionLeaseLost = false;
 
 let sessionBackupStarted = false;
 let sessionIdConfirmed = false;
@@ -768,7 +772,7 @@ async function startWithRetry(label, initialDelay = 15000) {
     let delay = initialDelay;
 
     try {
-        while (!activeSocket && !shuttingDown) {
+        while (!activeSocket && !shuttingDown && !sessionLeaseLost) {
             if (delay > 0) {
                 console.log(
                     `[SPIDER-MD] ${label}: retrying in ${Math.ceil(delay / 1000)} seconds...`
@@ -929,6 +933,11 @@ function registerConnectionListener(
 
                 if (shuttingDown) return;
 
+                if (sessionLeaseLost) {
+                    console.error("[SPIDER-MD] Reconnection cancelled because this instance no longer owns the WhatsApp session runtime lease.");
+                    return;
+                }
+
                 if (
                     statusCode === DisconnectReason.loggedOut
                 ) {
@@ -940,6 +949,7 @@ function registerConnectionListener(
                     // invalidated its local credentials without notifying the pairing
                     // service, leaving the delivered session stuck as "connected".
                     if (SESSION_ID) {
+                        await releaseSessionLease(SESSION_ID);
                         try {
                             await reportPairingSessionLoggedOut(SESSION_ID);
                         } catch (error) {
@@ -1105,6 +1115,16 @@ async function startSpider() {
             isLatest
         );
 
+        // Acquire a distributed lease before restoring or opening this WhatsApp session.
+        // This prevents a second deployment from connecting with the same Session ID.
+        if (SESSION_ID) {
+            await acquireSessionLease(SESSION_ID);
+            startSessionLeaseHeartbeat(SESSION_ID, () => {
+                sessionLeaseLost = true;
+                void shutdown("SESSION_LEASE_LOST");
+            });
+        }
+
         // Restore remote authentication if necessary.
         const restoredAuth = await prepareSession();
 
@@ -1241,6 +1261,9 @@ async function shutdown(signal) {
             );
         }
     }
+
+    await releaseSessionLease(SESSION_ID);
+    healthServer.close();
 
     try {
         await closeDatabase();
