@@ -26,7 +26,7 @@ function getContextInfo(message) {
 }
 
 function getSender(message) {
-    return message?.key?.participant || message?.key?.remoteJid || "";
+    return message?.key?.participant || message?.key?.participantAlt || message?.key?.remoteJid || "";
 }
 
 function getPendingKey(message) {
