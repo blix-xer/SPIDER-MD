@@ -1,0 +1,44 @@
+name: Baileys loader validation
+
+on:
+  push:
+    branches:
+      - baileys-loader
+    paths:
+      - "src/utils/baileys.js"
+      - "src/index.js"
+      - "src/utils/sessionManager.js"
+      - "test/baileys.test.js"
+      - ".github/workflows/baileys-loader-check.yml"
+  pull_request:
+    paths:
+      - "src/utils/baileys.js"
+      - "src/index.js"
+      - "src/utils/sessionManager.js"
+      - "test/baileys.test.js"
+      - ".github/workflows/baileys-loader-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check Baileys integration syntax
+        run: |
+          node --check src/utils/baileys.js
+          node --check src/index.js
+          node --check src/utils/sessionManager.js
+          node --check test/baileys.test.js
+      - name: Test centralized Baileys exports
+        run: node --test test/baileys.test.js
