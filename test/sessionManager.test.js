@@ -27,6 +27,18 @@ test("revives base64 BufferJSON values nested inside stored Signal key objects",
     assert.equal(restored.counter, original.counter);
 });
 
+
+test("revives numeric-key JSON objects as stored binary key bytes", () => {
+    const bytes = Array.from({ length: 33 }, (_, index) => (index * 37 + 5) % 256);
+    const stored = Object.fromEntries(bytes.map((byte, index) => [String(index), byte]));
+
+    const restored = deserializeStoredKey({ senderKey: stored, untouched: { "0": 7, "1": 9 } });
+
+    assert.ok(Buffer.isBuffer(restored.senderKey));
+    assert.deepEqual(restored.senderKey, Buffer.from(bytes));
+    assert.deepEqual(restored.untouched, { "0": 7, "1": 9 });
+});
+
 test("revives legacy JSONB Buffer objects with numeric byte arrays", () => {
     const stored = {
         key: { type: "Buffer", data: [0, 1, 127, 128, 254, 255] },
