@@ -724,6 +724,7 @@ export const song = {
         const pending = pendingSelections.get(key);
 
         if (!pending || pending.processing) return false;
+        if (pending.sender && getSender(message) !== pending.sender) return false;
 
         if (Date.now() > pending.expires) {
             pendingSelections.delete(key);
