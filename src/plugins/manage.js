@@ -272,15 +272,50 @@ async function requireGroupAdmin(sock, message) {
         await send(sock, message, "This command can only be used in a group.");
         return false;
     }
+
+    const senderIds = [
+        message?.key?.participant,
+        message?.key?.participantAlt
+    ].filter(Boolean).map(cleanJid);
+
+    if (!senderIds.length && message?.key?.fromMe !== true) {
+        await send(sock, message, "Only group admins can use this command.");
+        return false;
+    }
+
+    if (message?.key?.fromMe !== true) {
+        try {
+            const metadata = await sock.groupMetadata(jid);
+            const sender = (metadata.participants || []).find(participant => {
+                const ids = [
+                    participant.id,
+                    participant.jid,
+                    participant.lid,
+                    participant.phoneNumber
+                ].filter(Boolean).map(cleanJid);
+                return senderIds.some(id => ids.includes(id));
+            });
+
+            if (!sender || !["admin", "superadmin"].includes(sender.admin)) {
+                await send(sock, message, "Only group admins can use this command.");
+                return false;
+            }
+        } catch (error) {
+            console.error("[SPIDER-MD] Group admin permission check failed:", error.message);
+            await send(sock, message, "Could not verify your group admin status. Please try again.");
+            return false;
+        }
+    }
+
     if (!await isBotAdmin(sock, jid)) {
         await send(sock, message, "I'm not an admin");
         return false;
     }
+
     return true;
 }
 
 async function togglePlugin(sock, message, context, key, help, extraHandler) {
-    if (!await requireOwner(sock, message, context)) return;
     if (!await requireGroupAdmin(sock, message)) return;
     const jid = message.key.remoteJid;
     const arg = String(context.rawArgs || "").trim().split(/\s+/).slice(1).join(" ").toLowerCase();
@@ -379,7 +414,7 @@ plugins.push(makePlugin("antiviewones", "View-once privacy setting", async (sock
 }));
 
 plugins.push(makePlugin("pdm", "Enable promotion and demotion notices", async (sock, message, args, context) => {
-    if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+    if (!await requireGroupAdmin(sock, message)) return;
     const arg = (args[0] || "").toLowerCase();
     if (!["on", "off"].includes(arg)) return send(sock, message, "*Usage:* .pdm on/off");
     const store = await readStore();
@@ -389,7 +424,7 @@ plugins.push(makePlugin("pdm", "Enable promotion and demotion notices", async (s
 }));
 
 plugins.push(makePlugin("gcaccess", "Set group command access preference", async (sock, message, args, context) => {
-    if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+    if (!await requireGroupAdmin(sock, message)) return;
     const arg = (args[0] || "").toLowerCase();
     if (!["on", "off"].includes(arg)) return send(sock, message, "*Usage:* .gcaccess on/off");
     const store = await readStore();
@@ -399,7 +434,7 @@ plugins.push(makePlugin("gcaccess", "Set group command access preference", async
 }));
 
 plugins.push(makePlugin("antiword", "Moderate configured restricted words", async (sock, message, args, context) => {
-    if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+    if (!await requireGroupAdmin(sock, message)) return;
     const jid = message.key.remoteJid;
     const value = args.join(" ").trim();
     const store = await readStore(); const cfg = groupConfig(store, jid);
@@ -424,7 +459,7 @@ plugins.push(makePlugin("antiword", "Moderate configured restricted words", asyn
 }));
 
 plugins.push(makePlugin("antilink", "Moderate group links", async (sock, message, args, context) => {
-    if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+    if (!await requireGroupAdmin(sock, message)) return;
     const jid = message.key.remoteJid; const value = args.join(" ").trim();
     const store = await readStore(); const cfg = groupConfig(store, jid);
     const old = cfg.antilink || { enabled: false, allowed: [], action: "null" };
@@ -447,7 +482,7 @@ plugins.push(makePlugin("antilink", "Moderate group links", async (sock, message
 }));
 
 plugins.push(makePlugin("antifake", "Restrict group member phone prefixes", async (sock, message, args, context) => {
-    if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+    if (!await requireGroupAdmin(sock, message)) return;
     const value = args.join(" ").trim(); const store = await readStore(); const cfg = groupConfig(store, message.key.remoteJid);
     const old = cfg.antifake || { enabled: false, prefixes: [] }; const lower = value.toLowerCase();
     if (!value) return send(sock, message, "*Usage:* .antifake on/off/get | .antifake 91,92");
@@ -458,7 +493,7 @@ plugins.push(makePlugin("antifake", "Restrict group member phone prefixes", asyn
 }));
 
 plugins.push(makePlugin("antibot", "Bot account moderation preference", async (sock, message, args, context) => {
-    if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+    if (!await requireGroupAdmin(sock, message)) return;
     const arg = (args[0] || "").toLowerCase(); if (!["on", "off"].includes(arg)) return send(sock, message, "*Usage:* .antibot on/off\nWhatsApp does not provide a reliable bot-account flag, so this setting will not automatically remove members.");
     const store = await readStore(); groupConfig(store, message.key.remoteJid).antibot = arg === "on"; await writeStore(store);
     return send(sock, message, `Antibot preference ${arg === "on" ? "enabled" : "disabled"}. WhatsApp does not expose reliable bot-account identification; no members will be removed based on guesses.`);
@@ -466,7 +501,7 @@ plugins.push(makePlugin("antibot", "Bot account moderation preference", async (s
 
 for (const [name, setting, opposite] of [["antidemote", "antidemote", "promote"], ["antipromote", "antipromote", "demote"]]) {
     plugins.push(makePlugin(name, `Prevent unauthorized ${opposite} actions`, async (sock, message, args, context) => {
-        if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+        if (!await requireGroupAdmin(sock, message)) return;
         const arg = (args[0] || "").toLowerCase(); if (!["on", "off"].includes(arg)) return send(sock, message, `*Usage:* .${name} on/off`);
         const store = await readStore(); groupConfig(store, message.key.remoteJid)[setting] = arg === "on"; await writeStore(store);
         return send(sock, message, `${name} ${arg === "on" ? "activated" : "deactivated"}.`);
@@ -618,7 +653,7 @@ plugins.push(makePlugin("listcmd", "List all media commands", async (sock, messa
 
 for (const [name, field, value] of [["automute", "automute", "announcement"], ["autounmute", "autounmute", "not_announcement"]]) {
     plugins.push(makePlugin(name, `Schedule group ${name === "automute" ? "mute" : "unmute"}`, async (sock, message, args, context) => {
-        if (!await requireOwner(sock, message, context) || !await requireGroupAdmin(sock, message)) return;
+        if (!await requireGroupAdmin(sock, message)) return;
         const input = args.join(" ").trim(); const store = await readStore(); const cfg = groupConfig(store, message.key.remoteJid);
         if (input.toLowerCase() === "message") return send(sock, message, `Current ${name} message:\n${cfg[field]?.message || "(default message)"}\nUsage: .${name} message <text> | .${name} message reset`);
         if (input.toLowerCase().startsWith("message ")) {
@@ -641,7 +676,7 @@ for (const [name, field, value] of [["automute", "automute", "announcement"], ["
 }
 
 plugins.push(makePlugin("getmute", "Show scheduled group mute settings", async (sock, message, args, context) => {
-    if (!await requireOwner(sock, message, context)) return;
+    if (!await requireGroupAdmin(sock, message)) return;
     if (!isGroup(message.key.remoteJid)) return send(sock, message, "This command can only be used in a group.");
     const store = await readStore(); const cfg = store.groups[message.key.remoteJid] || {};
     const format = item => item?.enabled ? `${String(item.hour % 12 || 12).padStart(2, "0")}:${String(item.minute).padStart(2, "0")} ${item.hour >= 12 ? "PM" : "AM"}` : "OFF";
@@ -650,20 +685,9 @@ plugins.push(makePlugin("getmute", "Show scheduled group mute settings", async (
 
 const JARVIS_OWNER_ONLY_MANAGE_COMMANDS = new Set([
     "antidelete",
-    "pdm",
-    "gcaccess",
-    "antiword",
-    "antilink",
-    "antifake",
-    "antibot",
     "setschedule",
     "getschedule",
-    "delschedule",
-    "getmute",
-    "antidemote",
-    "antipromote",
-    "automute",
-    "autounmute"
+    "delschedule"
 ]);
 
 for (const plugin of plugins) {
