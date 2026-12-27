@@ -22,6 +22,7 @@ import { notifyRenderUpdateCompleted } from "./plugins/renderUpdate.js";
 
 import { handleMessage } from "./commandHandler.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
+import { storeIncomingMessage } from "./utils/messageStore.js";
 import { reviveBuffers } from "./utils/viewOnce.js";
 import { saveContact } from "./utils/contacts.js";
 import { createMessageScheduler } from "./utils/messageScheduler.js";
@@ -613,6 +614,11 @@ function registerMessageListener(sock) {
         }
 
         for (const rawMessage of messages) {
+            // Cache the complete incoming payload so commands such as .quoted
+            // can recover nested quote metadata even if WhatsApp's embedded
+            // quotedMessage payload is incomplete.
+            storeIncomingMessage(rawMessage);
+
             const jid = rawMessage?.key?.remoteJid;
 
             if (!jid) {
