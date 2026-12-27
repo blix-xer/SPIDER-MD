@@ -309,6 +309,12 @@ export async function handleMessage(sock, message, eventType = "notify") {
             if (handled) return;
         }
 
+        // Facebook HD/SD selection replies in groups.
+        if (text && fb.hasPendingReply(message)) {
+            const handled = await fb.handleReply(sock, message, text);
+            if (handled) return;
+        }
+
         // Spotify numbered selection replies.
         if (
             text &&
