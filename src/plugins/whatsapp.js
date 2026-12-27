@@ -249,7 +249,7 @@ async function whoisCommand(sock, message, args) {
         if (business.address) caption += `\n*Address:* ${business.address}`;
         if (business.email) caption += `\n*Email:* ${business.email}`;
         if (Array.isArray(business.website) && business.website.length) {
-            caption += `\n*Website:* ${business.website.join("\\n")}\n`.trimEnd();
+            caption += `\n*Website:* ${business.website.join("\n")}\n`.trimEnd();
         }
 
         const timezone = business.business_hours?.timezone;
@@ -270,7 +270,7 @@ async function whoisCommand(sock, message, args) {
                 return null;
             })
             .filter(Boolean)
-            .join("\\n");
+            .join("\n");
         if (hours) caption += `\n*Hours:*\n${hours}`;
     }
 
@@ -728,7 +728,6 @@ export const whatsappPlugins = [
 
         return reply(sock, message, "_Unpined.._");
     }),
-    makePlugin("whois", [], whoisCommand, false),
     makePlugin("block", ["blk"], blockCommand),
     makePlugin("unblock", ["unblk"], unblockCommand),
     makePlugin("setbio", [], setBioCommand),
