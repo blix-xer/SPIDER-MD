@@ -4,7 +4,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import webpmux from "node-webpmux";
 import { config } from "../config.js";
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { downloadMediaMessage } from "../utils/baileys.js";
 
 const PACK_NAME = `${config.stickerPackName}/${config.stickerPackPublisher}`;
 const PACK_PUBLISHER = config.stickerPackPublisher;
