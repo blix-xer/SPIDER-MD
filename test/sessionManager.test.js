@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BufferJSON } from "@whiskeysockets/baileys";
+import { BufferJSON } from "../src/utils/baileys.js";
 import { deserializeStoredKey } from "../src/utils/sessionManager.js";
 
 test("restores persisted Signal sender-key bytes without re-encoding", () => {
