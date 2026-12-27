@@ -72,6 +72,61 @@ test("quoted explains when the replied-to message has no earlier quote", async (
     assert.match(sent[0][1].text, /does not contain an earlier quoted message/i);
 });
 
+
+test("quoted recovers nested quote metadata from the incoming-message cache", async () => {
+    const sent = [];
+    const chat = "120000000000000000@g.us";
+    const repliedId = "cached-replied-message";
+    const originalText = "Recovered from the complete cached message";
+
+    const { storeIncomingMessage } = await import("../src/utils/messageStore.js");
+    storeIncomingMessage({
+        key: {
+            remoteJid: chat,
+            id: repliedId,
+            participant: "120000000000000001@s.whatsapp.net"
+        },
+        message: {
+            audioMessage: {
+                contextInfo: {
+                    stanzaId: "earlier-message",
+                    quotedMessage: {
+                        conversation: originalText
+                    }
+                }
+            }
+        }
+    });
+
+    const command = {
+        key: { remoteJid: chat, id: "quoted-command" },
+        message: {
+            extendedTextMessage: {
+                text: ".quoted",
+                contextInfo: {
+                    stanzaId: repliedId,
+                    participant: "120000000000000001@s.whatsapp.net",
+                    quotedMessage: {
+                        extendedTextMessage: {
+                            text: "Embedded payload without nested quote metadata"
+                        }
+                    }
+                }
+            }
+        }
+    };
+    const sock = {
+        sendMessage: async (...args) => {
+            sent.push(args);
+        }
+    };
+
+    await quotedCommand.execute(sock, command, [], {});
+
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0][1], { text: originalText });
+});
+
 test("quoted is available to all users", () => {
     assert.equal(quotedCommand.ownerOnly, false);
 });
