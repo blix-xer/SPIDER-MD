@@ -100,7 +100,7 @@ async function metadata(sock, message) {
 }
 
 function normalizeParticipantId(value) {
-    return String(value || "").replace(/:\\d+@/, "@").toLowerCase();
+    return String(value || "").replace(/:\d+@/, "@").toLowerCase();
 }
 
 function admin(meta, who) {
