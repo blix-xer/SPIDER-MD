@@ -189,6 +189,7 @@ export function startSessionLeaseHeartbeat(sessionId, onLost) {
     if (!activeLeaseOwner || leaseHeartbeatTimer) return;
 
     let inFlight = false;
+    let consecutiveFailures = 0;
     leaseHeartbeatTimer = setInterval(async () => {
         if (inFlight || !activeLeaseOwner) return;
         inFlight = true;
@@ -199,15 +200,20 @@ export function startSessionLeaseHeartbeat(sessionId, onLost) {
                 { owner: activeLeaseOwner },
                 15000
             );
+            consecutiveFailures = 0;
         } catch (error) {
+            consecutiveFailures++;
             const statusCode = Number(error?.statusCode) || 0;
-            if (statusCode === 401 || statusCode === 409) {
+            if (statusCode === 401 || statusCode === 409 || consecutiveFailures >= 3) {
                 clearInterval(leaseHeartbeatTimer);
                 leaseHeartbeatTimer = null;
-                console.error("[SPIDER-MD] WhatsApp session runtime lease was lost. This instance is stopping to prevent concurrent connections.");
+                console.error("[SPIDER-MD] WhatsApp session runtime lease could not be confirmed. This instance is stopping before the lease expires to prevent concurrent connections.");
                 onLost?.(error);
             } else {
-                console.error("[SPIDER-MD] WhatsApp session runtime lease renewal failed temporarily:", error?.message || error);
+                console.error("[SPIDER-MD] WhatsApp session runtime lease renewal failed temporarily:", {
+                    consecutiveFailures,
+                    error: error?.message || error
+                });
             }
         } finally {
             inFlight = false;
