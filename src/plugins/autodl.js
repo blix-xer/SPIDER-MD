@@ -210,9 +210,8 @@ export const autoDl = {
     aliases: ["autodownload"],
     category: "DOWNLOAD",
     description: "Automatically handle YouTube links in selected chats",
-    ownerOnly: true,
 
-    async execute(sock, message, args) {
+    async execute(sock, message, args, context) {
         const jid = String(message?.key?.remoteJid || "");
         const input = Array.isArray(args)
             ? args.join(" ").trim().toLowerCase()
@@ -256,6 +255,12 @@ export const autoDl = {
         }
 
         const enabled = action === "on";
+
+        if (target === "groups" || target === "dms") {
+            if (context?.ownerMessage !== true) {
+                return sendText("Only the bot owner can change AutoDL for all groups or all DMs.");
+            }
+        }
 
         if (target === "groups") {
             store.allGroups = enabled;
