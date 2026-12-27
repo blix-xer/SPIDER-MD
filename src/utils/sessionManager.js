@@ -1,15 +1,12 @@
 import {
     BufferJSON,
-    makeCacheableSignalKeyStore,
     proto
 } from "@whiskeysockets/baileys";
-import pino from "pino";
 import { randomUUID } from "node:crypto";
 
 const SESSION_API_BASE = (
     process.env.SPIDER_API_URL || "https://spider-api-0ytw.onrender.com"
 ).replace(/\/+$/, "");
-const sessionLogger = pino({ level: "silent" });
 let activeLeaseOwner = null;
 let leaseHeartbeatTimer = null;
 
@@ -332,9 +329,14 @@ export async function restoreSupabaseSession(sessionId) {
         }
     };
 
+    // Baileys adds its transaction layer around this store internally.
+    // Keep the raw store as the only cache: it is updated only after the
+    // central API confirms the durable database write. An additional
+    // makeCacheableSignalKeyStore layer caches mutations before persistence
+    // and can retain uncommitted Signal keys after a failed remote write.
     const state = {
         creds,
-        keys: makeCacheableSignalKeyStore(rawKeys, sessionLogger)
+        keys: rawKeys
     };
 
     async function saveCreds() {
