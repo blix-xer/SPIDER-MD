@@ -73,7 +73,7 @@ export const itt = {
                 new Blob([image], { type: "application/octet-stream" }),
                 "image"
             );
-            form.append("language", "eng");
+            form.append("language", "auto");
             form.append("isOverlayRequired", "false");
             form.append("OCREngine", "2");
             form.append("scale", "true");
@@ -82,7 +82,7 @@ export const itt = {
                 "https://api.ocr.space/parse/image",
                 {
                     method: "POST",
-                    headers: { apikey: "helloworld" },
+                    headers: { apikey: process.env.OCR_SPACE_API_KEY || "helloworld" },
                     body: form,
                     signal: AbortSignal.timeout(90000)
                 }
