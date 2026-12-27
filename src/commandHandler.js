@@ -164,6 +164,45 @@ function getCurrentMode() {
     return config.mode;
 }
 
+function normalizeGroupJid(value) {
+    return String(value || "").trim().toLowerCase().replace(/:\\d+@/, "@");
+}
+
+async function isGroupAdminMessage(sock, message) {
+    const jid = String(message?.key?.remoteJid || "");
+    if (!jid.endsWith("@g.us")) return false;
+
+    const senderIds = [
+        message?.key?.participant,
+        message?.key?.participantAlt,
+        message?.participant
+    ].filter(Boolean).map(normalizeGroupJid);
+
+    if (!senderIds.length) return false;
+
+    try {
+        const metadata = await sock.groupMetadata(jid);
+        return (metadata.participants || []).some(participant => {
+            const participantIds = [
+                participant.id,
+                participant.jid,
+                participant.lid,
+                participant.phoneNumber
+            ].filter(Boolean).map(normalizeGroupJid);
+
+            const isSender = senderIds.some(id => participantIds.includes(id));
+            const isAdmin = participant.admin === "admin" ||
+                participant.admin === "superadmin" ||
+                participant.isAdmin === true;
+
+            return isSender && isAdmin;
+        });
+    } catch (error) {
+        console.error("[SPIDER-MD] Group permission check failed:", error?.message || error);
+        return false;
+    }
+}
+
 function getMessageText(message) {
     let content = message?.message;
 
@@ -418,6 +457,20 @@ export async function handleMessage(sock, message, eventType = "notify") {
         );
 
         const currentMode = await getCurrentMode();
+
+        // Group-admin commands remain available to group admins, not only the bot owner.
+        if (
+            plugin.adminOnly === true &&
+            !ownerMessage &&
+            !await isGroupAdminMessage(sock, message)
+        ) {
+            await sock.sendMessage(
+                chatJid,
+                { text: "Only group admins can use this command." },
+                { quoted: message }
+            );
+            return;
+        }
 
         // Explicit owner-only plugin protection.
         // This applies in BOTH public and private modes.
