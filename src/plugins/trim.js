@@ -94,8 +94,8 @@ function getTarget(message) {
         fromMe: false
     };
 
-    if (context.participant) {
-        key.participant = context.participant;
+    if (context.participant || context.participantAlt) {
+        key.participant = context.participant || context.participantAlt;
     }
 
     return {
