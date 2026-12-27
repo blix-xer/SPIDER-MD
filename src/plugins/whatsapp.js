@@ -443,7 +443,7 @@ async function deleteCommand(sock, message) {
         return reply(sock, message, "_Reply to the message you want to delete._");
     }
 
-    const senderJid = message.key.participant || message.participant;
+    const senderJids = [message.key.participant, message.key.participantAlt, message.participant].filter(Boolean);
     const botJids = [
         sock.user?.id,
         sock.user?.lid,
@@ -476,7 +476,7 @@ async function deleteCommand(sock, message) {
         });
     };
 
-    if (!isDeleteAdmin(findMember([senderJid]))) {
+    if (!isDeleteAdmin(findMember(senderJids))) {
         return reply(sock, message, "_Only group admins can use this command._");
     }
 
