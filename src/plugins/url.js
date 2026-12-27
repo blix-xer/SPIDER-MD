@@ -132,8 +132,12 @@ export const urlPlugin = {
 
     async execute(sock, message) {
         const jid = message.key.remoteJid;
+        const current = unwrapMessage(message.message);
         const context =
-            message.message?.extendedTextMessage?.contextInfo;
+            current.extendedTextMessage?.contextInfo ||
+            current.imageMessage?.contextInfo ||
+            current.videoMessage?.contextInfo ||
+            current.documentMessage?.contextInfo;
 
         if (!context?.quotedMessage || !context?.stanzaId) {
             return sock.sendMessage(jid, {
@@ -152,9 +156,9 @@ export const urlPlugin = {
         const quotedKey = {
             remoteJid: jid,
             id: context.stanzaId,
-            fromMe: !context.participant,
-            ...(context.participant
-                ? { participant: context.participant }
+            fromMe: !(context.participant || context.participantAlt),
+            ...((context.participant || context.participantAlt)
+                ? { participant: context.participant || context.participantAlt }
                 : {})
         };
 
