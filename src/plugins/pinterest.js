@@ -7,10 +7,35 @@ const PINTEREST_HOSTS = [
 ];
 
 function getPinterestUrl(args, message) {
+    let content = message?.message || {};
+    for (let i = 0; i < 10; i++) {
+        const wrapped =
+            content.ephemeralMessage?.message ||
+            content.viewOnceMessage?.message ||
+            content.viewOnceMessageV2?.message ||
+            content.viewOnceMessageV2Extension?.message ||
+            content.documentWithCaptionMessage?.message;
+        if (!wrapped) break;
+        content = wrapped;
+    }
+
+    const context =
+        content.extendedTextMessage?.contextInfo ||
+        content.imageMessage?.contextInfo ||
+        content.videoMessage?.contextInfo ||
+        content.documentMessage?.contextInfo;
+    const quoted = context?.quotedMessage || {};
+    const quotedText =
+        quoted.conversation ||
+        quoted.extendedTextMessage?.text ||
+        quoted.imageMessage?.caption ||
+        quoted.videoMessage?.caption ||
+        quoted.documentMessage?.caption ||
+        "";
+
     const text = [
         ...(Array.isArray(args) ? args : [String(args || "")]),
-        message.message?.conversation || "",
-        message.message?.extendedTextMessage?.text || ""
+        quotedText
     ].join(" ");
 
     return text.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[)>.,]+$/, "");
