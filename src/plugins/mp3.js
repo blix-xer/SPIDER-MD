@@ -37,7 +37,7 @@ function findMedia(message) {
         key: {
             remoteJid: message.key.remoteJid,
             id: context.stanzaId,
-            participant: context.participant,
+            participant: context.participant || context.participantAlt,
             fromMe: false
         },
         message: context.quotedMessage
