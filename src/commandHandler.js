@@ -252,12 +252,24 @@ export async function handleMessage(sock, message, eventType = "notify") {
         const prefix = String(config.prefix || ".");
         const chatJid = String(message.key.remoteJid || "").toLowerCase();
 
-        // Ignore the bot's own ordinary replies to prevent message feedback loops.
-        // Commands explicitly sent from the owner account remain supported.
+        // Allow only replies that match an active media-selection menu from the
+        // owner chat; continue ignoring all other ordinary self-sent messages.
+        const hasPendingSelectionReply = Boolean(text) && [
+            ytv,
+            fb,
+            song,
+            spotify,
+            find
+        ].some(plugin =>
+            typeof plugin.hasPendingReply === "function" &&
+            plugin.hasPendingReply(message)
+        );
+
         if (
             message.key.fromMe === true &&
             !text.startsWith(prefix) &&
-            !text.startsWith(">")
+            !text.startsWith(">") &&
+            !hasPendingSelectionReply
         ) {
             return;
         }
@@ -353,6 +365,12 @@ export async function handleMessage(sock, message, eventType = "notify") {
         // Facebook HD/SD selection replies in groups.
         if (text && fb.hasPendingReply(message)) {
             const handled = await fb.handleReply(sock, message, text);
+            if (handled) return;
+        }
+
+        // Song audio/video numbered selection replies.
+        if (text && song.hasPendingReply(message)) {
+            const handled = await song.handleReply(sock, message, text);
             if (handled) return;
         }
 
