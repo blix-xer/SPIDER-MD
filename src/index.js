@@ -1,8 +1,9 @@
 import makeWASocket, {
     useMultiFileAuthState,
     DisconnectReason,
-    fetchLatestWaWebVersion
-} from "@whiskeysockets/baileys";
+    fetchLatestWaWebVersion,
+    BAILEYS_PACKAGE_VERSION
+} from "./utils/baileys.js";
 
 import fs from "node:fs/promises";
 import qrcode from "qrcode-terminal";
@@ -132,7 +133,7 @@ const BOT_VERSION = config.version;
 const OWNER_NAME = config.ownerName;
 const OWNER_NUMBER = config.ownerNumber;
 
-const BAILEYS_VERSION = "7.3.0";
+const BAILEYS_VERSION = BAILEYS_PACKAGE_VERSION;
 
 const isTermux = Boolean(
     process.env.TERMUX_VERSION ||
