@@ -214,7 +214,7 @@ export const groupExtraPlugins = [
 
     {
         name: "gjid",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Show group and participant JIDs.",
         async execute(sock, message, args) {
@@ -244,7 +244,6 @@ export const groupExtraPlugins = [
 
     {
         name: "ginfo",
-        ownerOnly: true,
         category: "GROUP",
         description: "Get information about a group invite.",
         async execute(sock, message, args) {
@@ -274,7 +273,7 @@ export const groupExtraPlugins = [
 
     {
         name: "gapprove",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Approve group join requests.",
         async execute(sock, message, args) {
@@ -316,7 +315,7 @@ export const groupExtraPlugins = [
 
     {
         name: "greject",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Reject group join requests.",
         async execute(sock, message, args) {
@@ -358,7 +357,7 @@ export const groupExtraPlugins = [
 
     {
         name: "glist",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "List pending group join requests.",
         async execute(sock, message) {
@@ -388,7 +387,7 @@ export const groupExtraPlugins = [
 
     {
         name: "add",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Add a participant to the group.",
         async execute(sock, message, args) {
@@ -433,7 +432,7 @@ export const groupExtraPlugins = [
 
     {
         name: "warn",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Warn a group member or reset warnings.",
         async execute(sock, message, args) {
@@ -557,7 +556,7 @@ export const groupExtraPlugins = [
 
     {
         name: "lock",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Allow only admins to edit group settings.",
         async execute(sock, message) {
@@ -573,7 +572,7 @@ export const groupExtraPlugins = [
 
     {
         name: "unlock",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Allow all members to edit group settings.",
         async execute(sock, message) {
@@ -589,7 +588,7 @@ export const groupExtraPlugins = [
 
     {
         name: "gpp",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Change or remove the group profile picture.",
         async execute(sock, message, args) {
@@ -631,7 +630,7 @@ export const groupExtraPlugins = [
 
     {
         name: "gadd",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Change who can add members.",
         async execute(sock, message, args) {
