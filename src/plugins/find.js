@@ -698,8 +698,9 @@ export const find = {
         const key = getPendingKey(message);
         const item = pending.get(key);
 
-        if (!item || Date.now() > item.expires) {
-            pending.delete(key);
+        if (!item) return false;
+        if (Date.now() > item.expires) {
+            deletePendingItem(item);
             return false;
         }
 
