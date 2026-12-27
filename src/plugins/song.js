@@ -435,6 +435,7 @@ async function editStatus(sock, jid, key, text) {
 function getSender(message) {
     return (
         message?.key?.participant ||
+        message?.key?.participantAlt ||
         message?.key?.remoteJid ||
         ""
     );
@@ -738,11 +739,8 @@ export const song = {
             return true;
         }
 
-        // Read the actual incoming WhatsApp reply, not a parsed command value.
-        const actualReply =
-            message?.message?.extendedTextMessage?.text;
-
-        const choice = String(actualReply ?? "").trim();
+        // Use the normalized message text so wrapped/ephemeral group replies work too.
+        const choice = String(text ?? "").trim();
 
         if (!["1", "2"].includes(choice)) {
             return false;
