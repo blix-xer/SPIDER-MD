@@ -633,24 +633,41 @@ async function searchYouTube(query) {
     };
 }
 
+function normalizeSenderId(value) {
+    return String(value || "")
+        .trim()
+        .toLowerCase()
+        .replace(/:\\d+@/, "@");
+}
+
 function getSender(message) {
-    return (
-        message.key.participant ||
-        message.key.participantAlt ||
-        message.key.remoteJid
+    return normalizeSenderId(
+        message?.key?.participant ||
+        message?.key?.participantAlt ||
+        message?.participant ||
+        message?.key?.remoteJid
     );
 }
 
 function getSenderIds(message) {
-    return [
+    const ids = [
         message?.key?.participant,
         message?.key?.participantAlt,
         message?.participant
-    ].filter(Boolean).map(value => String(value).toLowerCase());
+    ].filter(Boolean);
+
+    // Private chats have no participant field; use the chat JID as the sender.
+    if (!ids.length && !String(message?.key?.remoteJid || "").endsWith("@g.us")) {
+        ids.push(message?.key?.remoteJid);
+    }
+
+    return [...new Set(ids.map(normalizeSenderId).filter(Boolean))];
 }
 
 function getPendingKey(message) {
-    return `${message.key.remoteJid}:${getSender(message)}`;
+    const jid = String(message?.key?.remoteJid || "");
+    const sender = getSender(message);
+    return jid && sender ? `${jid}:${sender}` : null;
 }
 
 function deletePendingItem(item) {
