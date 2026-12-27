@@ -63,6 +63,7 @@ function jid(message) {
 
 function sender(message) {
     return message?.key?.participant ||
+        message?.key?.participantAlt ||
         message?.participant ||
         "";
 }
@@ -98,20 +99,37 @@ async function metadata(sock, message) {
     }
 }
 
+function normalizeParticipantId(value) {
+    return String(value || "").replace(/:\\d+@/, "@").toLowerCase();
+}
+
 function admin(meta, who) {
-    const p = meta?.participants?.find(x =>
-        [x.id, x.jid, x.lid].filter(Boolean).includes(who)
-    );
-    return Boolean(p && (
-        p.admin === "admin" ||
-        p.admin === "superadmin" ||
-        p.isAdmin === true
+    const wanted = (Array.isArray(who) ? who : [who])
+        .filter(Boolean).map(normalizeParticipantId);
+    const participant = meta?.participants?.find(item => {
+        const ids = [
+            item.id,
+            item.jid,
+            item.lid,
+            item.phoneNumber,
+            item.phone_number
+        ].filter(Boolean).map(normalizeParticipantId);
+        return wanted.some(id => ids.includes(id));
+    });
+    return Boolean(participant && (
+        participant.admin === "admin" ||
+        participant.admin === "superadmin" ||
+        participant.isAdmin === true
     ));
 }
 
 async function botAdmin(sock, message, meta) {
-    const bot = sock.user?.id || "";
-    if (!admin(meta, bot)) {
+    const botIds = [
+        sock.user?.id,
+        sock.user?.lid,
+        sock.user?.phoneNumber
+    ].filter(Boolean);
+    if (!admin(meta, botIds)) {
         await text(sock, message, "_I'm not admin_");
         return false;
     }
