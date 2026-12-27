@@ -286,7 +286,7 @@ export function startScheduledMessages(sock) {
 }
 
 export const advancedUtilityPlugins = [
-    { name: "schedule", category: "UTILITY", ownerOnly: true, description: "Schedule a text message in this chat.", execute: scheduleCommand },
-    { name: "filter", category: "UTILITY", ownerOnly: true, description: "Configure chat-specific automatic replies.", execute: filterCommand },
-    { name: "pdf", category: "UTILITY", ownerOnly: true, description: "Create a PDF from text.", execute: pdfCommand }
+    { name: "schedule", category: "UTILITY", chatAdminOnly: true, description: "Schedule a text message in this chat.", execute: scheduleCommand },
+    { name: "filter", category: "UTILITY", chatAdminOnly: true, description: "Configure chat-specific automatic replies.", execute: filterCommand },
+    { name: "pdf", category: "UTILITY", description: "Create a PDF from text.", execute: pdfCommand }
 ];
