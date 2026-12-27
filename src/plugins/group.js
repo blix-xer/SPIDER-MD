@@ -273,7 +273,7 @@ async function changeGroupSetting(
 export const groupPlugins = [
     {
         name: "tag",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Tag all participants with message.",
 
@@ -338,7 +338,7 @@ export const groupPlugins = [
 
     {
         name: "kick",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Kicks members from the group.",
 
@@ -354,7 +354,7 @@ export const groupPlugins = [
 
     {
         name: "promote",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Promotes participants to admin role.",
 
@@ -371,7 +371,7 @@ export const groupPlugins = [
 
     {
         name: "demote",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Demotes participants to member role.",
 
@@ -388,7 +388,7 @@ export const groupPlugins = [
 
     {
         name: "mute",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Mutes group chat. Only the admins can send messages.",
 
@@ -403,7 +403,7 @@ export const groupPlugins = [
 
     {
         name: "unmute",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Unmutes group chat allowing all participants to send messages.",
 
@@ -446,7 +446,7 @@ export const groupPlugins = [
 
     {
         name: "invite",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Provides the group's invitation link.",
 
@@ -473,7 +473,7 @@ export const groupPlugins = [
 
     {
         name: "revoke",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Resets the group's invitation link.",
 
@@ -491,7 +491,7 @@ export const groupPlugins = [
 
     {
         name: "gname",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Change the group name(subject).",
 
@@ -522,7 +522,7 @@ export const groupPlugins = [
 
     {
         name: "gdesc",
-        ownerOnly: true,
+        adminOnly: true,
         category: "GROUP",
         description: "Change the group description.",
 
