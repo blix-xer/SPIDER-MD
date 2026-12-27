@@ -510,6 +510,77 @@ async function deleteCommand(sock, message) {
     }
 }
 
+function getMessageContextInfo(messageContent) {
+    const content = unwrap(messageContent);
+    for (const value of Object.values(content || {})) {
+        if (value?.contextInfo) return value.contextInfo;
+    }
+    return null;
+}
+
+function extractMessageText(messageContent) {
+    const content = unwrap(messageContent);
+    const candidates = [
+        content?.conversation,
+        content?.extendedTextMessage?.text,
+        content?.imageMessage?.caption,
+        content?.videoMessage?.caption,
+        content?.documentMessage?.caption
+    ];
+    return candidates.find(value => typeof value === "string") ?? "";
+}
+
+async function quotedCommand(sock, message) {
+    const repliedMessage = quotedMessage(message);
+
+    if (!repliedMessage) {
+        return reply(sock, message, "_Reply to a message that quotes another message._");
+    }
+
+    // Prefer a stored copy when the runtime exposes a message store. The
+    // embedded quoted payload remains the fallback for normal Baileys sockets.
+    let sourceMessage = repliedMessage;
+    const store = sock.store || sock.messageStore;
+
+    if (typeof store?.loadMessage === "function" && repliedMessage.key?.id) {
+        try {
+            const storedMessage = await store.loadMessage(
+                message.key.remoteJid,
+                repliedMessage.key.id
+            );
+            if (storedMessage?.message) sourceMessage = storedMessage;
+        } catch (error) {
+            console.warn(
+                "[SPIDER-MD] Quoted command store lookup failed:",
+                error?.message || error
+            );
+        }
+    }
+
+    const sourceContext = getMessageContextInfo(sourceMessage.message);
+    const originalMessage = sourceContext?.quotedMessage;
+
+    if (!originalMessage) {
+        return reply(
+            sock,
+            message,
+            "_The replied message does not contain an earlier quoted message._"
+        );
+    }
+
+    const originalText = extractMessageText(originalMessage);
+
+    if (originalText.length === 0) {
+        return reply(sock, message, "_The earlier quoted message does not contain text._");
+    }
+
+    return sock.sendMessage(
+        message.key.remoteJid,
+        { text: originalText },
+        { quoted: message }
+    );
+}
+
 function makePlugin(name, aliases, execute, ownerOnly = true) {
     return {
         name,
@@ -522,6 +593,7 @@ function makePlugin(name, aliases, execute, ownerOnly = true) {
 }
 
 export const whatsappPlugins = [
+    makePlugin("quoted", [], quotedCommand, false),
     makePlugin("delete", [], deleteCommand, false),
     makePlugin("whois", [], whoisCommand),
     makePlugin("jid", [], jidCommand),
