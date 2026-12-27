@@ -636,6 +636,7 @@ async function searchYouTube(query) {
 function getSender(message) {
     return (
         message.key.participant ||
+        message.key.participantAlt ||
         message.key.remoteJid
     );
 }
