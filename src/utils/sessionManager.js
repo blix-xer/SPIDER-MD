@@ -244,11 +244,35 @@ export async function releaseSessionLease(sessionId) {
     }
 }
 
-// Values returned by SPIDER-API are already in BufferJSON's stored JSON form.
-// Revive them directly; passing them through serialize() first would encode
-// the base64 payload a second time and corrupt restored Signal sender keys.
+// SPIDER-API can return both BufferJSON base64 strings and legacy JSONB
+// Buffer objects whose data is a numeric byte array. Normalize both forms
+// recursively into real Buffers before handing Signal records to Baileys.
 export function deserializeStoredKey(value) {
-    return deserialize(JSON.stringify(value));
+    function revive(item) {
+        if (Array.isArray(item)) {
+            return item.map(revive);
+        }
+        if (!item || typeof item !== "object") {
+            return item;
+        }
+
+        if (
+            item.type === "Buffer" &&
+            (Array.isArray(item.data) || typeof item.data === "string")
+        ) {
+            return typeof item.data === "string"
+                ? Buffer.from(item.data, "base64")
+                : Buffer.from(item.data);
+        }
+
+        const result = {};
+        for (const [key, nested] of Object.entries(item)) {
+            result[key] = revive(nested);
+        }
+        return result;
+    }
+
+    return revive(value);
 }
 
 export async function restoreSupabaseSession(sessionId) {
