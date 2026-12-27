@@ -29,6 +29,14 @@ function getSender(message) {
     return message?.key?.participant || message?.key?.participantAlt || message?.key?.remoteJid || "";
 }
 
+function getSenderIds(message) {
+    return [
+        message?.key?.participant,
+        message?.key?.participantAlt,
+        message?.participant
+    ].filter(Boolean).map(value => String(value).toLowerCase());
+}
+
 function getPendingKey(message) {
     const jid = message?.key?.remoteJid;
     const stanzaId = getContextInfo(message)?.stanzaId;
@@ -225,7 +233,8 @@ export const ytv = {
         if (!key) return false;
 
         const item = pendingSelections.get(key);
-        if (!item || item.processing || getSender(message) !== item.sender) return false;
+        if (!item || item.processing) return false;
+        if (item.senderIds?.length && !item.senderIds.some(id => getSenderIds(message).includes(id))) return false;
 
         if (Date.now() > item.expires) {
             pendingSelections.delete(key);
@@ -285,7 +294,7 @@ export const ytv = {
             pendingSelections.set(jid + ":" + menuMessage.key.id, {
                 video: { id, title },
                 qualities,
-                sender: getSender(message),
+                senderIds: getSenderIds(message),
                 expires: Date.now() + PENDING_TIME,
                 processing: false
             });
