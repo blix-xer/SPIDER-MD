@@ -36,7 +36,7 @@ function findImageMessage(message) {
         key: {
             remoteJid: message.key.remoteJid,
             id: contextInfo.stanzaId,
-            participant: contextInfo.participant,
+            participant: contextInfo.participant || contextInfo.participantAlt,
             fromMe: false
         },
         message: quotedMessage
