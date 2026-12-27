@@ -311,6 +311,7 @@ export const groupPlugins = [
 
     {
         name: "tagall",
+        adminOnly: true,
         category: "GROUP",
         description: "Tags all members in a group chat with mentions.",
 
