@@ -146,7 +146,9 @@ function getBotJid(sock) {
 }
 
 async function requireAdmins(sock, message, metadata) {
-    const sender = getSenderJid(message);
+    const sender = message?.key?.fromMe === true
+        ? getBotJid(sock)
+        : getSenderJid(message);
     const bot = getBotJid(sock);
 
     const senderParticipant = findParticipant(metadata, sender);
