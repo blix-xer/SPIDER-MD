@@ -35,7 +35,17 @@ function extractText(message) {
 }
 
 function getQuotedText(message) {
-    const content = message?.message || {};
+    let content = message?.message || {};
+    for (let i = 0; i < 10; i++) {
+        const wrapped =
+            content.ephemeralMessage?.message ||
+            content.viewOnceMessage?.message ||
+            content.viewOnceMessageV2?.message ||
+            content.documentWithCaptionMessage?.message;
+        if (!wrapped) break;
+        content = wrapped;
+    }
+
     const context =
         content.extendedTextMessage?.contextInfo ||
         content.imageMessage?.contextInfo ||
