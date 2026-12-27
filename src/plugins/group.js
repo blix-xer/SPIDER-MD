@@ -130,9 +130,11 @@ function isAdminParticipant(participant) {
 }
 
 function getSenderJid(message) {
-    return message?.key?.participant ||
-        message?.participant ||
-        "";
+    return [
+        message?.key?.participant,
+        message?.key?.participantAlt,
+        message?.participant
+    ].filter(Boolean);
 }
 
 function getBotJid(sock) {
@@ -167,7 +169,7 @@ function getTargetJid(message, args) {
     const context = getContextInfo(message);
 
     const mentioned = context.mentionedJid?.[0];
-    const quoted = context.participant;
+    const quoted = context.participant || context.participantAlt;
     const supplied = args.join(" ").trim();
 
     const target = mentioned || quoted || supplied;
