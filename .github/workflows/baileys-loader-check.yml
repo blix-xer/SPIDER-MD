@@ -8,7 +8,15 @@ on:
       - "src/utils/baileys.js"
       - "src/index.js"
       - "src/utils/sessionManager.js"
+      - "src/plugins/find.js"
+      - "src/plugins/alive.js"
+      - "src/plugins/mp3.js"
+      - "src/plugins/sticker.js"
+      - "src/plugins/stickerTools.js"
+      - "src/plugins/whatsapp.js"
+      - "src/plugins/trim.js"
       - "test/baileys.test.js"
+      - "test/sessionManager.test.js"
       - ".github/workflows/baileys-loader-check.yml"
   pull_request:
     paths:
@@ -40,5 +48,5 @@ jobs:
           node --check src/index.js
           node --check src/utils/sessionManager.js
           node --check test/baileys.test.js
-      - name: Test centralized Baileys exports
-        run: node --test test/baileys.test.js
+      - name: Run complete test suite
+        run: npm test
