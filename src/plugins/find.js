@@ -641,8 +641,30 @@ function getSender(message) {
     );
 }
 
+function getSenderIds(message) {
+    return [
+        message?.key?.participant,
+        message?.key?.participantAlt,
+        message?.participant
+    ].filter(Boolean).map(value => String(value).toLowerCase());
+}
+
 function getPendingKey(message) {
     return `${message.key.remoteJid}:${getSender(message)}`;
+}
+
+function deletePendingItem(item) {
+    for (const [key, value] of pending) {
+        if (value === item) pending.delete(key);
+    }
+}
+
+function setPendingForSender(message, item) {
+    const ids = getSenderIds(message);
+    if (!ids.length) return;
+    for (const id of ids) {
+        pending.set(`${message.key.remoteJid}:${id}`, item);
+    }
 }
 
 function cleanName(value) {
@@ -665,7 +687,7 @@ export const find = {
         if (!item) return false;
 
         if (Date.now() > item.expires) {
-            pending.delete(key);
+            deletePendingItem(item);
             return false;
         }
 
@@ -687,7 +709,7 @@ export const find = {
             return false;
         }
 
-        pending.delete(key);
+        deletePendingItem(item);
 
         const jid = message.key.remoteJid;
         const reply = value =>
@@ -800,7 +822,7 @@ export const find = {
                 await reply(caption);
             }
 
-            pending.set(getPendingKey(message), {
+            setPendingForSender(message, {
                 videoUrl: result.videoUrl,
                 title: result.title || title,
                 expires: Date.now() + PENDING_TIME
