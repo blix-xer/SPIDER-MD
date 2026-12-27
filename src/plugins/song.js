@@ -792,7 +792,7 @@ export const song = {
 
             const status = await sock.sendMessage(
                 jid,
-                { text: "*Fetching Spotify info...*" },
+                { text: "*Fetching song info...*" },
                 { quoted: message }
             );
 
