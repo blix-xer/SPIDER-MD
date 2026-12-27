@@ -165,7 +165,7 @@ function getCurrentMode() {
 }
 
 function normalizeGroupJid(value) {
-    return String(value || "").trim().toLowerCase().replace(/:\\d+@/, "@");
+    return String(value || "").trim().toLowerCase().replace(/:\d+@/, "@");
 }
 
 async function isGroupAdminMessage(sock, message) {
