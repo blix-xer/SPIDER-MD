@@ -12,11 +12,11 @@ RUN apt-get update \
         ffmpeg \
         gosu \
         libchromaprint-tools \
-        python3 \\
-        tesseract-ocr \\
-        tesseract-ocr-eng \\
-        tesseract-ocr-hin \\
-        tesseract-ocr-mal \\
+        python3 \
+        tesseract-ocr \
+        tesseract-ocr-eng \
+        tesseract-ocr-hin \
+        tesseract-ocr-mal \
     && curl -fsSL \
         "https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp" \
         -o /usr/local/bin/yt-dlp \
