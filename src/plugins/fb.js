@@ -3,47 +3,39 @@ const MAX_VIDEO_SIZE = 128 * 1024 * 1024;
 const SELECTION_TTL = 3 * 60 * 1000;
 const pendingSelections = new Map();
 
-function getTextFromMessage(content) {
-    if (!content) return "";
-
+function unwrap(content) {
+    let current = content || {};
     for (let i = 0; i < 10; i++) {
         const wrapped =
-            content.ephemeralMessage?.message ||
-            content.viewOnceMessage?.message ||
-            content.viewOnceMessageV2?.message ||
-            content.viewOnceMessageV2Extension?.message ||
-            content.documentWithCaptionMessage?.message;
-
+            current.ephemeralMessage?.message ||
+            current.viewOnceMessage?.message ||
+            current.viewOnceMessageV2?.message ||
+            current.viewOnceMessageV2Extension?.message ||
+            current.documentWithCaptionMessage?.message;
         if (!wrapped) break;
-        content = wrapped;
+        current = wrapped;
     }
+    return current;
+}
 
+function getTextFromMessage(content) {
+    const value = unwrap(content);
     return (
-        content.conversation ||
-        content.extendedTextMessage?.text ||
-        content.imageMessage?.caption ||
-        content.videoMessage?.caption ||
-        content.documentMessage?.caption ||
+        value.conversation ||
+        value.extendedTextMessage?.text ||
+        value.imageMessage?.caption ||
+        value.videoMessage?.caption ||
+        value.documentMessage?.caption ||
         ""
     ).trim();
 }
 
 function getContextInfo(message) {
-    let content = message?.message;
-    for (let i = 0; i < 10 && content; i++) {
-        const wrapped =
-            content.ephemeralMessage?.message ||
-            content.viewOnceMessage?.message ||
-            content.viewOnceMessageV2?.message ||
-            content.viewOnceMessageV2Extension?.message ||
-            content.documentWithCaptionMessage?.message;
-        if (!wrapped) break;
-        content = wrapped;
-    }
-    return content?.extendedTextMessage?.contextInfo ||
-        content?.imageMessage?.contextInfo ||
-        content?.videoMessage?.contextInfo ||
-        content?.documentMessage?.contextInfo ||
+    const content = unwrap(message?.message);
+    return content.extendedTextMessage?.contextInfo ||
+        content.imageMessage?.contextInfo ||
+        content.videoMessage?.contextInfo ||
+        content.documentMessage?.contextInfo ||
         null;
 }
 
@@ -51,8 +43,7 @@ function getSenderIds(message) {
     return [
         message?.key?.participant,
         message?.key?.participantAlt,
-        message?.key?.remoteJid,
-        message?.key?.remoteJidAlt
+        message?.participant
     ].filter(Boolean).map(value => String(value).toLowerCase());
 }
 
@@ -61,22 +52,16 @@ function sameSender(left = [], right = []) {
 }
 
 function getFacebookUrl(text) {
-    const matches = String(text || "").match(/https?:\\/\\/[^\\s]+/gi) || [];
-
+    const matches = String(text || "").match(/https?:\/\/[^\s]+/gi) || [];
     return matches
-        .map(url => url.replace(/[)\\]}>,.!?]+$/g, ""))
+        .map(url => url.replace(/[)\]}>,.!?]+$/g, ""))
         .find(url => {
             try {
-                const hostname = new URL(url).hostname
-                    .toLowerCase()
-                    .replace(/^www\\./, "");
-
-                return (
-                    hostname === "facebook.com" ||
+                const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+                return hostname === "facebook.com" ||
                     hostname.endsWith(".facebook.com") ||
                     hostname === "fb.watch" ||
-                    hostname.endsWith(".fb.watch")
-                );
+                    hostname.endsWith(".fb.watch");
             } catch {
                 return false;
             }
@@ -93,25 +78,25 @@ async function react(sock, message, emoji) {
 
 async function sendFacebookVideo(sock, message, videoUrl) {
     const jid = message.key.remoteJid;
-    const apiResponse = await fetch(videoUrl, {
+    const response = await fetch(videoUrl, {
         signal: AbortSignal.timeout(120000)
     });
 
-    if (!apiResponse.ok) {
-        throw new Error(`Video download failed with HTTP ${apiResponse.status}`);
+    if (!response.ok) {
+        throw new Error("Video download failed with HTTP " + response.status);
     }
 
-    const contentType = (apiResponse.headers.get("content-type") || "video/mp4").toLowerCase();
+    const contentType = (response.headers.get("content-type") || "video/mp4").toLowerCase();
     if (!contentType.startsWith("video/") && !contentType.includes("octet-stream")) {
-        throw new Error(`Unsupported video content type: ${contentType}`);
+        throw new Error("Unsupported video content type: " + contentType);
     }
 
-    const declaredSize = Number(apiResponse.headers.get("content-length") || 0);
+    const declaredSize = Number(response.headers.get("content-length") || 0);
     if (declaredSize > MAX_VIDEO_SIZE) {
         throw new Error("The video is too large to send.");
     }
 
-    const videoBuffer = Buffer.from(await apiResponse.arrayBuffer());
+    const videoBuffer = Buffer.from(await response.arrayBuffer());
     if (!videoBuffer.length) throw new Error("Downloaded video is empty.");
     if (videoBuffer.length > MAX_VIDEO_SIZE) throw new Error("The video is too large to send.");
 
@@ -129,11 +114,12 @@ export const fb = {
     description: "Download Facebook videos",
 
     hasPendingReply(message) {
-        const stanzaId = getContextInfo(message)?.stanzaId;
+        const context = getContextInfo(message);
         const jid = message?.key?.remoteJid;
+        const stanzaId = context?.stanzaId;
         if (!jid || !stanzaId) return false;
 
-        const key = `${jid}:${stanzaId}`;
+        const key = jid + ":" + stanzaId;
         const item = pendingSelections.get(key);
         if (!item) return false;
         if (Date.now() > item.expires) {
@@ -148,7 +134,7 @@ export const fb = {
         const jid = message?.key?.remoteJid;
         if (!jid || !context?.stanzaId || !context?.quotedMessage) return false;
 
-        const key = `${jid}:${context.stanzaId}`;
+        const key = jid + ":" + context.stanzaId;
         const item = pendingSelections.get(key);
         if (!item) return false;
 
@@ -163,7 +149,7 @@ export const fb = {
         if (item.processing || !sameSender(item.senderIds, getSenderIds(message))) return false;
 
         const choice = String(text || "").trim();
-        if (!/^\\d+$/.test(choice)) return false;
+        if (!/^\d+$/.test(choice)) return false;
 
         const selected = item.options[Number(choice) - 1];
         if (!selected) {
@@ -184,7 +170,7 @@ export const fb = {
             console.error("[SPIDER-MD] Facebook downloader error:", error);
             await react(sock, message, "❌");
             await sock.sendMessage(jid, {
-                text: "Could not download the Facebook video.\\nPlease check that the link is public and try again."
+                text: "Could not download the Facebook video.\nPlease check that the link is public and try again."
             }, { quoted: message });
         }
 
@@ -193,18 +179,15 @@ export const fb = {
 
     async execute(sock, message, args) {
         const jid = message.key.remoteJid;
-        const quotedMessage =
-            message.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
-            message.message?.ephemeralMessage?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-        const quotedText = getTextFromMessage(quotedMessage);
+        const quotedText = getTextFromMessage(getContextInfo(message)?.quotedMessage);
         const input = [...(args || []), quotedText].filter(Boolean).join(" ");
         const url = getFacebookUrl(input);
 
         if (!url) {
             return sock.sendMessage(jid, {
                 text:
-                    "*Need a Facebook public video link*\\n\\n" +
-                    "Example: fb https://www.facebook.com/watch/?v=123456\\n\\n" +
+                    "*Need a Facebook public video link*\n\n" +
+                    "Example: fb https://www.facebook.com/watch/?v=123456\n\n" +
                     "Only public Facebook video links are supported."
             }, { quoted: message });
         }
@@ -220,7 +203,7 @@ export const fb = {
             });
 
             if (!apiResponse.ok) {
-                throw new Error(`Facebook API returned HTTP ${apiResponse.status}`);
+                throw new Error("Facebook API returned HTTP " + apiResponse.status);
             }
 
             const response = await apiResponse.json();
@@ -236,14 +219,21 @@ export const fb = {
 
             if (jid.endsWith("@g.us") && options.length > 1) {
                 const menu = await sock.sendMessage(jid, {
-                    text: "*Choose Facebook video quality*\\n\\n1. HD\\n2. SD\\n\\nReply to this message with 1 or 2."
+                    text: "*Choose Facebook video quality*\n\n1. HD\n2. SD\n\nReply to this message with 1 or 2."
                 }, { quoted: message });
 
-                if (!menu?.key?.id) throw new Error("Could not create the quality selection menu.");
+                if (!menu?.key?.id) {
+                    throw new Error("Could not create the quality selection menu.");
+                }
 
-                pendingSelections.set(`${jid}:${menu.key.id}`, {
+                const senderIds = getSenderIds(message);
+                if (!senderIds.length) {
+                    throw new Error("Could not identify the group sender for this selection.");
+                }
+
+                pendingSelections.set(jid + ":" + menu.key.id, {
                     options,
-                    senderIds: getSenderIds(message),
+                    senderIds,
                     expires: Date.now() + SELECTION_TTL,
                     processing: false
                 });
@@ -251,7 +241,7 @@ export const fb = {
             }
 
             const selected = jid.endsWith("@g.us")
-                ? (options[0] || options[options.length - 1])
+                ? options[0]
                 : (options.find(item => item.label === "SD") || options[0]);
 
             await sendFacebookVideo(sock, message, selected.url);
@@ -261,7 +251,7 @@ export const fb = {
             await react(sock, message, "❌");
             await sock.sendMessage(jid, {
                 text:
-                    "Could not download the Facebook video.\\n" +
+                    "Could not download the Facebook video.\n" +
                     "Please check that the link is public and try again."
             }, { quoted: message });
         }
