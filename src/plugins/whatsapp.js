@@ -171,21 +171,108 @@ async function whoisCommand(sock, message, args) {
     const target = getTarget(message, args);
 
     if (!target) {
-        return reply(sock, message, "*Reply to a user or provide a phone number.*");
+        return reply(
+            sock,
+            message,
+            "*Reply to a user, mention them, or provide a phone number.*\n*Example:* .whois 911234567891"
+        );
     }
 
-    let picture;
+    const number = numberFromJid(target);
+    const isCurrentChat = target === message.key.remoteJid;
+    const contact = sock.contacts?.[target] || {};
+    const name =
+        contact.name ||
+        contact.notify ||
+        contact.verifiedName ||
+        (isCurrentChat ? message.pushName : null) ||
+        "Not available";
 
+    let picture = null;
     try {
         picture = await sock.profilePictureUrl(target, "image");
     } catch {
-        picture = null;
+        // The profile picture may be hidden by the user's WhatsApp privacy settings.
     }
 
-    const caption =
-        `*Name:* ${target === message.key.remoteJid ? message.pushName || "Unknown" : "Not available"}\n` +
-        `*JID:* ${target}\n` +
-        `*WhatsApp:* https://wa.me/${numberFromJid(target)}`;
+    let aboutText = "Private or unavailable";
+    let formattedSetAt = "Not available";
+    if (typeof sock.fetchStatus === "function") {
+        try {
+            const statusResult = await sock.fetchStatus(target);
+            const statusEntry = Array.isArray(statusResult)
+                ? statusResult[0]
+                : statusResult;
+            const statusData = statusEntry?.status;
+            const about =
+                typeof statusData === "string"
+                    ? statusData
+                    : statusData?.status;
+            if (typeof about === "string" && about.trim()) {
+                aboutText = about;
+            }
+
+            const setAt = statusData?.setAt || statusEntry?.setAt;
+            if (setAt) {
+                const date = new Date(setAt);
+                if (!Number.isNaN(date.getTime())) {
+                    formattedSetAt = date.toLocaleString();
+                }
+            }
+        } catch {
+            // Respect profile privacy and keep the unavailable fallback.
+        }
+    }
+
+    let business = null;
+    if (typeof sock.getBusinessProfile === "function") {
+        try {
+            business = await sock.getBusinessProfile(target);
+        } catch {
+            business = null;
+        }
+    }
+    const isBusiness = Boolean(business?.wid);
+
+    let caption =
+        `*Name:* ${name}\n` +
+        `*Number:* +${number}\n` +
+        `*About:* ${aboutText}\n` +
+        `*About Set Date:* ${formattedSetAt}\n` +
+        `*WhatsApp:* https://wa.me/${number}\n` +
+        `*Account Type:* ${isBusiness ? "Business" : "Personal"}`;
+
+    if (isBusiness) {
+        caption += "\n\n*── Business Info ──*";
+        if (business.category) caption += `\n*Category:* ${business.category}`;
+        if (business.description) caption += `\n*Description:* ${business.description}`;
+        if (business.address) caption += `\n*Address:* ${business.address}`;
+        if (business.email) caption += `\n*Email:* ${business.email}`;
+        if (Array.isArray(business.website) && business.website.length) {
+            caption += `\n*Website:* ${business.website.join("\\n")}\n`.trimEnd();
+        }
+
+        const timezone = business.business_hours?.timezone;
+        if (timezone) caption += `\n*Timezone:* ${timezone}`;
+
+        const toTime = minutes =>
+            `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+        const hours = (business.business_hours?.business_config || [])
+            .map(day => {
+                if (day.mode === "open_24h") return `${day.day_of_week}: 24 hours`;
+                if (day.mode === "appointment_only") return `${day.day_of_week}: by appointment`;
+                if (
+                    Number.isFinite(day.open_time) &&
+                    Number.isFinite(day.close_time)
+                ) {
+                    return `${day.day_of_week}: ${toTime(day.open_time)} - ${toTime(day.close_time)}`;
+                }
+                return null;
+            })
+            .filter(Boolean)
+            .join("\\n");
+        if (hours) caption += `\n*Hours:*\n${hours}`;
+    }
 
     if (picture) {
         return sock.sendMessage(
@@ -641,6 +728,7 @@ export const whatsappPlugins = [
 
         return reply(sock, message, "_Unpined.._");
     }),
+    makePlugin("whois", [], whoisCommand, false),
     makePlugin("block", ["blk"], blockCommand),
     makePlugin("unblock", ["unblk"], unblockCommand),
     makePlugin("setbio", [], setBioCommand),
