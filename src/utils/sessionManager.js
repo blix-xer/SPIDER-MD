@@ -265,6 +265,21 @@ export function deserializeStoredKey(value) {
                 : Buffer.from(item.data);
         }
 
+        // Some JSONB/JSON serializers turn a Buffer into an object with
+        // contiguous numeric keys ("0", "1", ...) instead of BufferJSON.
+        // Only accept byte-sized values and a key-like minimum length so
+        // ordinary small numeric-property objects are left untouched.
+        const numericKeys = Object.keys(item);
+        if (
+            numericKeys.length >= 16 &&
+            numericKeys.every((key, index) => key === String(index)) &&
+            numericKeys.every(key =>
+                Number.isInteger(item[key]) && item[key] >= 0 && item[key] <= 255
+            )
+        ) {
+            return Buffer.from(numericKeys.map(key => item[key]));
+        }
+
         const result = {};
         for (const [key, nested] of Object.entries(item)) {
             result[key] = revive(nested);
