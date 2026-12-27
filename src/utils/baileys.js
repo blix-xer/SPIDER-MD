@@ -15,6 +15,7 @@ export const BAILEYS_PACKAGE_VERSION = "7.3.0";
 
 export const {
     BufferJSON,
+    downloadMediaMessage,
     DisconnectReason,
     fetchLatestWaWebVersion,
     proto,
