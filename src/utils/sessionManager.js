@@ -244,6 +244,13 @@ export async function releaseSessionLease(sessionId) {
     }
 }
 
+// Values returned by SPIDER-API are already in BufferJSON's stored JSON form.
+// Revive them directly; passing them through serialize() first would encode
+// the base64 payload a second time and corrupt restored Signal sender keys.
+export function deserializeStoredKey(value) {
+    return deserialize(JSON.stringify(value));
+}
+
 export async function restoreSupabaseSession(sessionId) {
     if (!/^Blix-xer:[a-fA-F0-9]{10}$/.test(sessionId || "")) {
         throw new Error("Invalid Blix-xer SESSION_ID format.");
@@ -282,7 +289,7 @@ export async function restoreSupabaseSession(sessionId) {
             for (const id of ids) {
                 const value = keyStore.get(type + ":" + id);
                 if (value === undefined) continue;
-                const cloned = deserialize(serialize(value));
+                const cloned = deserializeStoredKey(value);
                 result[id] = type === "app-state-sync-key"
                     ? proto.Message.AppStateSyncKeyData.fromObject(cloned)
                     : cloned;
