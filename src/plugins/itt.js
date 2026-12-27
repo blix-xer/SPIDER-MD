@@ -1,4 +1,13 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const execFileAsync = promisify(execFile);
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const MAX_TEXT_LENGTH = 60000;
 
 function unwrap(content) {
     let current = content || {};
@@ -19,8 +28,7 @@ function findRepliedImage(message) {
     const current = unwrap(message?.message);
     const context =
         current.extendedTextMessage?.contextInfo ||
-        current.imageMessage?.contextInfo ||
-        current.videoMessage?.contextInfo;
+        current.imageMessage?.contextInfo;
 
     if (!context?.quotedMessage) return null;
 
@@ -35,6 +43,51 @@ function findRepliedImage(message) {
     };
 
     return unwrap(quoted.message).imageMessage ? quoted : null;
+}
+
+function getImageExtension(mimetype = "") {
+    const type = mimetype.toLowerCase().split(";")[0].trim();
+    const extensions = {
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "image/tiff": ".tiff",
+        "image/bmp": ".bmp",
+        "image/gif": ".gif"
+    };
+    return extensions[type] || ".img";
+}
+
+async function extractText(imageMessage) {
+    const image = await downloadMediaMessage(imageMessage, "buffer", {});
+    if (!image?.length) {
+        throw new Error("I couldn't download the replied image.");
+    }
+    if (image.length > MAX_IMAGE_SIZE) {
+        throw new Error("The image is larger than the 10 MB limit.");
+    }
+
+    const directory = await mkdtemp(path.join(tmpdir(), "spider-itt-"));
+    const imagePath = path.join(
+        directory,
+        `image${getImageExtension(imageMessage.message?.imageMessage?.mimetype)}`
+    );
+
+    try {
+        await writeFile(imagePath, image, { flag: "wx", mode: 0o600 });
+        const { stdout } = await execFileAsync(
+            "tesseract",
+            [imagePath, "stdout", "-l", "eng+hin+mal", "--psm", "3"],
+            {
+                timeout: 60000,
+                maxBuffer: 2 * 1024 * 1024,
+                windowsHide: true
+            }
+        );
+        return String(stdout || "").replace(/\r\n/g, "\n").trim();
+    } finally {
+        await rm(directory, { recursive: true, force: true });
+    }
 }
 
 export const itt = {
@@ -54,68 +107,21 @@ export const itt = {
                 return reply("Reply to an image with .itt to extract its text.");
             }
 
-            const image = await downloadMediaMessage(
-                imageMessage,
-                "buffer",
-                {}
-            );
-
-            if (!image?.length) {
-                throw new Error("I couldn't download the replied image.");
-            }
-            if (image.length > 10 * 1024 * 1024) {
-                throw new Error("The image is larger than the 10 MB OCR limit.");
-            }
-
-            const form = new FormData();
-            form.append(
-                "file",
-                new Blob([image], { type: "application/octet-stream" }),
-                "image"
-            );
-            form.append("language", "auto");
-            form.append("isOverlayRequired", "false");
-            form.append("OCREngine", "2");
-            form.append("scale", "true");
-
-            const response = await fetch(
-                "https://api.ocr.space/parse/image",
-                {
-                    method: "POST",
-                    headers: { apikey: process.env.OCR_SPACE_API_KEY || "helloworld" },
-                    body: form,
-                    signal: AbortSignal.timeout(90000)
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error(`OCR service returned HTTP ${response.status}.`);
-            }
-
-            const result = await response.json();
-            if (result.IsErroredOnProcessing) {
-                const detail = Array.isArray(result.ErrorMessage)
-                    ? result.ErrorMessage.join(" ")
-                    : result.ErrorMessage;
-                throw new Error(detail || "The image text could not be recognized.");
-            }
-
-            const extracted = (result.ParsedResults || [])
-                .map(item => item.ParsedText || "")
-                .filter(Boolean)
-                .join("\n")
-                .trim();
-
+            const extracted = await extractText(imageMessage);
             if (!extracted) {
                 return reply("No readable text was found in that image.");
             }
 
-            await reply(extracted);
+            await reply(
+                extracted.length > MAX_TEXT_LENGTH
+                    ? extracted.slice(0, MAX_TEXT_LENGTH) + "\n\n[Text truncated]"
+                    : extracted
+            );
         } catch (error) {
             console.error("[SPIDER-MD] ITT OCR error:", error?.message || error);
             await reply(
                 "Text extraction failed. Please try another clear image.\n" +
-                (error?.message || "OCR service unavailable.")
+                (error?.message || "Local OCR is unavailable.")
             );
         }
     }
