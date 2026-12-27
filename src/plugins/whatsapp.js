@@ -1,5 +1,6 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
+import { getStoredMessage } from "../utils/messageStore.js";
 
 function unwrap(message) {
     let content = message;
@@ -21,12 +22,7 @@ function unwrap(message) {
 
 function quotedMessage(message) {
     const content = unwrap(message?.message);
-
-    const info =
-        content?.extendedTextMessage?.contextInfo ||
-        content?.imageMessage?.contextInfo ||
-        content?.videoMessage?.contextInfo ||
-        content?.documentMessage?.contextInfo;
+    const info = getMessageContextInfo(content);
 
     if (!info?.quotedMessage || !info?.stanzaId) return null;
 
@@ -599,10 +595,30 @@ async function deleteCommand(sock, message) {
 
 function getMessageContextInfo(messageContent) {
     const content = unwrap(messageContent);
-    for (const value of Object.values(content || {})) {
-        if (value?.contextInfo) return value.contextInfo;
+    const visited = new WeakSet();
+
+    function find(node, depth = 0) {
+        if (!node || typeof node !== "object" || depth > 12) return null;
+        if (visited.has(node)) return null;
+        visited.add(node);
+
+        if (
+            node.contextInfo &&
+            typeof node.contextInfo === "object"
+        ) {
+            return node.contextInfo;
+        }
+
+        for (const [key, value] of Object.entries(node)) {
+            if (key === "contextInfo") continue;
+            const found = find(value, depth + 1);
+            if (found) return found;
+        }
+
+        return null;
     }
-    return null;
+
+    return find(content);
 }
 
 function extractMessageText(messageContent) {
@@ -624,12 +640,25 @@ async function quotedCommand(sock, message) {
         return reply(sock, message, "_Reply to a message that quotes another message._");
     }
 
-    // Prefer a stored copy when the runtime exposes a message store. The
-    // embedded quoted payload remains the fallback for normal Baileys sockets.
+    // Use SPIDER-MD's own bounded in-memory cache first. The embedded
+    // quoted payload can omit nested contextInfo fields on some message types.
     let sourceMessage = repliedMessage;
-    const store = sock.store || sock.messageStore;
+    const cachedMessage = getStoredMessage(repliedMessage.key?.id);
 
-    if (typeof store?.loadMessage === "function" && repliedMessage.key?.id) {
+    if (
+        cachedMessage?.message &&
+        (!cachedMessage.jid || cachedMessage.jid === message.key.remoteJid)
+    ) {
+        sourceMessage = cachedMessage;
+    }
+
+    // Keep compatibility with sockets that expose an external message store.
+    const store = sock.store || sock.messageStore;
+    if (
+        sourceMessage === repliedMessage &&
+        typeof store?.loadMessage === "function" &&
+        repliedMessage.key?.id
+    ) {
         try {
             const storedMessage = await store.loadMessage(
                 message.key.remoteJid,
