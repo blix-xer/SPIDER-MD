@@ -78,6 +78,7 @@ jobs:
           node --check src/plugins/group.js
           node --check src/plugins/groupExtras.js
           node --check src/plugins/whatsapp.js
+          node --check src/plugins/jarvisExtras.js
           node --check src/plugins/antigstatus.js
           node --check src/plugins/channelInfo.js
           node --check src/plugins/advancedUtilities.js
