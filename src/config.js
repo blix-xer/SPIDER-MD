@@ -153,7 +153,7 @@ function getSetting(key, fallback, maxLength = 40) {
 
 function detectPlatform() {
     if (process.env.RENDER) return "RENDER";
-    if (process.env.RAILWAY_ENVIRONMENT) return "RAILWAY";
+    if (process.env.RAILWAY_SERVICE_ID || process.env.RAILWAY_ENVIRONMENT_ID || process.env.RAILWAY_ENVIRONMENT_NAME) return "RAILWAY";
     if (process.env.HEROKU_APP_NAME) return "HEROKU";
     if (process.env.VERCEL) return "VERCEL";
 
