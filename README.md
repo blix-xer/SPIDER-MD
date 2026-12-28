@@ -104,7 +104,7 @@ The Blueprint asks only for `DATABASE_URL`, `RENDER_API_KEY`, `RENDER_NAME`, and
 
 ### Railway
 
-Railway is configured by `railway.json` and builds the included Dockerfile, which supplies Node 24, FFmpeg, Python, and yt-dlp. Connect the `blix-xer/SPIDER-MD` repository (or your maintained fork) to a persistent Railway service. Set your private `SESSION_ID` and a persistent `DATABASE_URL`; use a Railway volume mounted at `/app/data` if you intentionally use local file storage. The `/health` endpoint is configured as the Railway health check. For `.update now`, create a Railway project token scoped to this environment and add it as `RAILWAY_API_TOKEN`. Do not use an account-wide token when a project token is sufficient.
+Connect the `blix-xer/SPIDER-MD` repository (or your maintained fork) to a persistent Railway service. In the service's Build settings, select the Dockerfile builder and set the Dockerfile path to `Dockerfile`; the image supplies Node 24, FFmpeg, Python, and yt-dlp. In Deploy settings, set the health-check path to `/health`, the health-check timeout to 300 seconds, restart policy to `ON_FAILURE` with up to 10 retries, and the shutdown draining period to 30 seconds. Set your private `SESSION_ID` and a persistent `DATABASE_URL`; use a Railway volume mounted at `/app/data` if you intentionally use local file storage. For `.update now`, create a Railway project token scoped to this environment and add it as `RAILWAY_API_TOKEN`. Do not use an account-wide token when a project token is sufficient. Railway's project token is a separate secret from the automatically supplied `RAILWAY_SERVICE_ID` and `RAILWAY_ENVIRONMENT_ID` variables.
 
 ### Docker
 
