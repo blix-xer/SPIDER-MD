@@ -137,19 +137,30 @@ async function wame(sock, message, args) {
 }
 
 async function saveQuoted(sock, message) {
-    const quoted = getQuotedMessage(message);
-    if (!quoted) return;
+    const context = getContext(message);
+    const quoted = context.quotedMessage;
+    const stanzaId = context.stanzaId;
+    if (!quoted || !stanzaId) return;
 
     const selfJid = String(sock?.user?.id || sock?.user?.lid || "").replace(/:\\d+@/, "@");
     if (!selfJid) return;
 
     try {
-        const context = getContext(message);
+        const invokingChat = chatJid(message);
+        // A status reply is delivered in a private chat, but the quoted media
+        // still belongs to the status broadcast. Prefer the original remoteJid
+        // supplied by WhatsApp; infer status@broadcast for older status replies.
+        const sourceRemoteJid = String(
+            context.remoteJid ||
+            (context.participant && !invokingChat.endsWith("@g.us")
+                ? "status@broadcast"
+                : invokingChat)
+        );
         const forwardedMessage = {
             key: {
-                remoteJid: chatJid(message),
-                id: context.stanzaId,
-                participant: context.participant
+                remoteJid: sourceRemoteJid,
+                id: stanzaId,
+                ...(context.participant ? { participant: context.participant } : {})
             },
             message: quoted
         };
@@ -157,13 +168,14 @@ async function saveQuoted(sock, message) {
         const mediaTypes = [
             ["imageMessage", "image"],
             ["videoMessage", "video"],
+            ["ptvMessage", "video"],
             ["documentMessage", "document"],
             ["audioMessage", "audio"],
             ["stickerMessage", "sticker"]
         ];
         const mediaEntry = mediaTypes.find(([key]) => content[key]);
 
-        // Keep normal messages as forwards. Re-send media without its original caption.
+        // Forward text/other message types; re-send media without status captions.
         if (!mediaEntry) {
             await sock.sendMessage(selfJid, { forward: forwardedMessage });
             return;
@@ -171,13 +183,16 @@ async function saveQuoted(sock, message) {
 
         const [messageType, mediaType] = mediaEntry;
         const mediaInfo = content[messageType];
+        const updateMediaMessage = typeof sock.updateMediaMessage === "function"
+            ? sock.updateMediaMessage.bind(sock)
+            : undefined;
         const buffer = await downloadMediaMessage(
             forwardedMessage,
             "buffer",
             {},
-            { reuploadRequest: sock.updateMediaMessage }
+            updateMediaMessage ? { reuploadRequest: updateMediaMessage } : {}
         );
-        if (!buffer?.length) throw new Error("Downloaded media was empty.");
+        if (!buffer?.length) throw new Error("Downloaded quoted media was empty.");
 
         let payload;
         switch (mediaType) {
