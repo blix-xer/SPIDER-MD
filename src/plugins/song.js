@@ -16,7 +16,7 @@ function getInput(args, message) {
         content.conversation ||
         content.extendedTextMessage?.text ||
         ""
-    ).replace(/^\.spotify\s*/i, "").trim();
+    ).replace(/^\.(?:spotify|song)\s*/i, "").trim();
 }
 
 function isSpotifyUrl(value) {
@@ -24,7 +24,7 @@ function isSpotifyUrl(value) {
         const url = new URL(value);
 
         return (
-            ["open.spotify.com", "spotify.link"].includes(
+            ["open.spotify.com", "spotify.com", "spotify.link"].includes(
                 url.hostname.toLowerCase()
             ) &&
             ["https:", "http:"].includes(url.protocol)
@@ -226,6 +226,18 @@ function searchRenderers(data, results = []) {
     }
 
     return results;
+}
+
+function getYouTubeVideoId(value) {
+    try {
+        const url = new URL(String(value || "").trim());
+        const host = url.hostname.toLowerCase().replace(/^www\./, "");
+        if (!["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"].includes(host)) return null;
+        let id = host === "youtu.be" ? url.pathname.split("/").filter(Boolean)[0] :
+            url.pathname === "/watch" ? url.searchParams.get("v") :
+            url.pathname.match(/^\/(?:shorts|live|embed|v)\/([\w-]{11})/)?.[1];
+        return /^[\w-]{11}$/.test(id || "") ? id : null;
+    } catch { return null; }
 }
 
 async function searchYouTube(query) {
@@ -660,7 +672,7 @@ export const song = {
                 };
             }
 
-            const results = await searchYouTube(query);
+            const directVideoId = getYouTubeVideoId(query);\n            const results = directVideoId\n                ? [{ title: query, videoId: directVideoId, url: "https://www.youtube.com/watch?v=" + directVideoId }]\n                : await searchYouTube(query);
 
             if (!results.length) {
                 throw new Error("No matching YouTube results were found.");
