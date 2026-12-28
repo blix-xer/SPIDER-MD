@@ -7,7 +7,8 @@ import { spawn } from "node:child_process";
 import { generateWAMessageContent } from "@whiskeysockets/baileys";
 import {
     audioSticker,
-    buildVideoMessageArgs
+    buildAudioStickerArgs,
+    buildVideoStickerArgs
 } from "../src/plugins/audioSticker.js";
 
 function run(command, args) {
@@ -28,50 +29,38 @@ function run(command, args) {
     });
 }
 
-function probe(file, ...args) {
-    return new Promise((resolve, reject) => {
-        const child = spawn(process.env.FFPROBE_PATH || "ffprobe", [
-            "-v", "error",
-            ...args,
-            "-of", "json",
-            file
-        ], { stdio: ["ignore", "pipe", "pipe"] });
-
-        let stdout = "";
-        let stderr = "";
-        child.stdout.on("data", (chunk) => { stdout += chunk.toString(); });
-        child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
-        child.on("error", reject);
-        child.on("close", (code) => {
-            if (code === 0) return resolve(JSON.parse(stdout));
-            reject(new Error(stderr || `ffprobe exited with code ${code}`));
-        });
-    });
-}
-
-test("as command is registered with its existing short name and alias", () => {
+test("audio sticker command is registered with the requested short name", () => {
     assert.equal(audioSticker.name, "as");
     assert.ok(audioSticker.aliases.includes("asticker"));
 });
 
-test("video conversion keeps both streams and caps output at 30 seconds", () => {
-    const args = buildVideoMessageArgs("input.mp4", "output.mp4");
+test("video sticker conversion is bounded and produces animated WebP", () => {
+    const args = buildVideoStickerArgs("input.mp4", "sticker.webp");
 
-    assert.equal(args[args.indexOf("-t") + 1], "30");
-    assert.equal(args[args.indexOf("-map") + 1], "0:v:0");
-    assert.equal(args[args.indexOf("-map", args.indexOf("-map") + 1) + 1], "0:a:0");
-    assert.ok(args.includes("libx264"));
-    assert.ok(args.includes("aac"));
-    assert.ok(args.includes("+faststart"));
-    assert.equal(args.at(-1), "output.mp4");
+    assert.ok(args.includes("-t"));
+    assert.equal(args[args.indexOf("-t") + 1], "6");
+    assert.ok(args.includes("libwebp"));
+    assert.ok(args.includes("-an"));
+    assert.equal(args.at(-1), "sticker.webp");
 });
 
-test("FFmpeg creates a 30-second MP4 with both video and audio for WhatsApp", async (t) => {
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "spider-as-video-test-"));
+test("audio extraction produces bounded Ogg Opus sound", () => {
+    const args = buildAudioStickerArgs("input.mp4", "sound.ogg");
+
+    assert.equal(args[args.indexOf("-map") + 1], "0:a:0");
+    assert.equal(args[args.indexOf("-t") + 1], "30");
+    assert.equal(args[args.indexOf("-c:a") + 1], "libopus");
+    assert.equal(args[args.indexOf("-f") + 1], "ogg");
+    assert.equal(args.at(-1), "sound.ogg");
+});
+
+test("FFmpeg outputs can be sent by Baileys as a sound sticker", async (t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "spider-audio-sticker-test-"));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
 
     const input = path.join(directory, "input.mp4");
-    const output = path.join(directory, "output.mp4");
+    const stickerPath = path.join(directory, "sticker.webp");
+    const audioPath = path.join(directory, "sound.ogg");
 
     await run(process.env.FFMPEG_PATH || "ffmpeg", [
         "-y",
@@ -79,7 +68,7 @@ test("FFmpeg creates a 30-second MP4 with both video and audio for WhatsApp", as
         "-i", "testsrc=size=320x240:rate=12",
         "-f", "lavfi",
         "-i", "sine=frequency=440:sample_rate=48000",
-        "-t", "32",
+        "-t", "2",
         "-c:v", "mpeg4",
         "-q:v", "5",
         "-c:a", "aac",
@@ -87,31 +76,34 @@ test("FFmpeg creates a 30-second MP4 with both video and audio for WhatsApp", as
         input
     ]);
 
-    await run(process.env.FFMPEG_PATH || "ffmpeg", buildVideoMessageArgs(input, output));
+    await Promise.all([
+        run(process.env.FFMPEG_PATH || "ffmpeg", buildVideoStickerArgs(input, stickerPath)),
+        run(process.env.FFMPEG_PATH || "ffmpeg", buildAudioStickerArgs(input, audioPath))
+    ]);
 
-    const metadata = await probe(output, "-show_streams", "-show_format");
-    const streams = metadata.streams || [];
-    assert.ok(streams.some((stream) => stream.codec_type === "video"));
-    assert.ok(streams.some((stream) => stream.codec_type === "audio"));
-    assert.ok(Number(metadata.format.duration) <= 30.1);
-    assert.ok(Number(metadata.format.duration) >= 29.8);
+    const [sticker, sound] = await Promise.all([
+        fs.readFile(stickerPath),
+        fs.readFile(audioPath)
+    ]);
 
-    const video = await fs.readFile(output);
+    assert.equal(sticker.toString("ascii", 0, 4), "RIFF");
+    assert.equal(sticker.toString("ascii", 8, 12), "WEBP");
+    assert.equal(sound.toString("ascii", 0, 4), "OggS");
+    assert.ok(sound.subarray(0, 512).includes("OpusHead"));
+    assert.ok(sound.length <= 1_000_000);
+
+    const upload = async (_buffer, { mediaType }) => ({
+        mediaUrl: `https://example.invalid/${mediaType}`,
+        directPath: `/${mediaType}`
+    });
+
     const generated = await generateWAMessageContent(
-        { video, mimetype: "video/mp4" },
-        {
-            upload: async (_buffer, { mediaType }) => ({
-                mediaUrl: `https://example.invalid/${mediaType}`,
-                directPath: `/${mediaType}`
-            }),
-            jid: "123@g.us",
-            userJid: "1@s.whatsapp.net"
-        }
+        { sticker, sound },
+        { upload, jid: "123@g.us", userJid: "1@s.whatsapp.net" }
     );
 
-    assert.ok(
-        generated.videoMessage,
-        "Baileys should wrap the converted MP4 as a normal video message"
-    );
-    assert.equal(generated.videoMessage.mimetype, "video/mp4");
+    const wrappedSticker = generated.audioStickerMessage?.message?.stickerMessage;
+    assert.ok(wrappedSticker, "Baileys should wrap the sticker in audioStickerMessage");
+    assert.equal(wrappedSticker.mimetype, "image/webp");
+    assert.equal(wrappedSticker.audioMessage?.mimetype, "audio/ogg; codecs=opus");
 });
