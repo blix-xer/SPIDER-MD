@@ -7,6 +7,9 @@ on:
     paths:
       - "package.json"
       - "package-lock.json"
+      - "Dockerfile"
+      - ".node-version"
+      - "Procfile"
       - "src/**/*.js"
       - "test/**/*.js"
       - ".github/workflows/dependency-check.yml"
