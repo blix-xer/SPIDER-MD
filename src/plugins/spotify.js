@@ -75,6 +75,21 @@ function isSpotifyUrl(value) {
     }
 }
 
+async function getSpotifyFallbackQuery(value) {
+    if (!isSpotifyUrl(value)) return String(value || "").trim();
+    const response = await fetch(
+        "https://open.spotify.com/oembed?url=" + encodeURIComponent(value),
+        { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000) }
+    );
+    if (!response.ok) throw new Error("Spotify track details unavailable (HTTP " + response.status + ").");
+    const data = await response.json();
+    const title = String(data.title || "").trim();
+    const author = String(data.author_name || "").trim();
+    const query = [title, author].filter(Boolean).join(" ");
+    if (!query) throw new Error("Could not read Spotify track details for fallback search.");
+    return query;
+}
+
 function findVideoRenderers(data, results = []) {
     if (!data || typeof data !== "object") return results;
 
@@ -323,8 +338,28 @@ export const spotify = {
 
         try {
             if (!isYouTubeUrl(query)) {
-                const track = await downloadNoraSpotifyAudio(query, MAX_AUDIO_SIZE);
-                if (!track?.buffer?.length) throw new Error("Spotify provider returned empty audio.");
+                let track;
+                let providerError;
+
+                try {
+                    track = await downloadNoraSpotifyAudio(query, MAX_AUDIO_SIZE);
+                } catch (error) {
+                    providerError = error;
+                    console.warn("[SPIDER-MD] Spotify API unavailable; trying YouTube audio fallback:", error?.message || error);
+                }
+
+                if (!track?.buffer?.length) {
+                    const fallbackQuery = await getSpotifyFallbackQuery(query);
+                    const results = await searchYouTube(fallbackQuery);
+                    const selected = results[0];
+                    if (!selected?.url) throw new Error("No matching audio was found for this Spotify track.");
+
+                    const buffer = await downloadAudio(selected.url);
+                    track = { title: selected.title || fallbackQuery, buffer };
+                    console.log("[SPIDER-MD] Spotify fallback completed through YouTube audio search.");
+                }
+
+                if (!track?.buffer?.length) throw providerError || new Error("Spotify provider returned empty audio.");
 
                 const title = track.title || query;
                 await sendReply(sock, jid, message, `_*downloading ${title}*_`);
@@ -334,7 +369,7 @@ export const spotify = {
                     {
                         audio: track.buffer,
                         mimetype: "audio/mpeg",
-                        fileName: String(title).replace(/[^\w .-]/g, "").slice(0, 100) + ".mp3",
+                        fileName: String(title).replace(/[^\\w .-]/g, "").slice(0, 100) + ".mp3",
                         ptt: false
                     },
                     { quoted: message }
@@ -343,7 +378,6 @@ export const spotify = {
                 console.log("[SPIDER-MD] Spotify track sent:", title);
                 return;
             }
-
             await sendReply(sock, jid, message, `_*downloading YouTube audio*_`);
             const audioBuffer = await downloadAudio(query);
 
