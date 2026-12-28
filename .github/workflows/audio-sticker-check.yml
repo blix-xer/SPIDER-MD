@@ -1,0 +1,42 @@
+name: Audio sticker command checks
+
+on:
+  push:
+    branches:
+      - feature/audio-sticker-as
+    paths:
+      - "src/plugins/audioSticker.js"
+      - "src/commandHandler.js"
+      - "test/audioSticker.test.js"
+      - ".github/workflows/audio-sticker-check.yml"
+  pull_request:
+    paths:
+      - "src/plugins/audioSticker.js"
+      - "src/commandHandler.js"
+      - "test/audioSticker.test.js"
+      - ".github/workflows/audio-sticker-check.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check audio sticker syntax
+        run: |
+          node --check src/plugins/audioSticker.js
+          node --check src/commandHandler.js
+          node --check test/audioSticker.test.js
+
+      - name: Run automated tests
+        run: npm test
