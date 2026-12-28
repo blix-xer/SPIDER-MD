@@ -333,7 +333,7 @@ export const spotify = {
                     jid,
                     {
                         audio: track.buffer,
-                        mimetype: "audio/mpeg",
+                        fileName: String(title).replace(/[^\w .-]/g, "").slice(0, 100) + ".mp3",
                         fileName: String(title).replace(/[\\\\/:*?"<>|]+/g, "").slice(0, 100) + ".mp3",
                         ptt: false
                     },
