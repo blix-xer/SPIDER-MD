@@ -55,7 +55,7 @@ function getTargetJid(sock, message, args) {
     const quoted = getQuotedParticipant(message);
     const raw = mentioned || quoted || args.join("").trim();
     if (raw && String(raw).includes("@")) {
-        const normalized = String(raw).replace(/:\\d+@/, "@");
+        const normalized = String(raw).replace(/:\d+@/, "@");
         return normalized.endsWith("@s.whatsapp.net") || normalized.endsWith("@c.us")
             ? normalized
             : "";
