@@ -102,8 +102,8 @@ async function performDownload(sock, message, video, quality) {
 
         console.log("[SPIDER-MD] YTV completed via Nora/Kira provider: " + video.title + " | " + quality + "p | " + buffer.length + " bytes");
     } catch (error) {
+        console.error("[SPIDER-MD] YTV provider download error:", error);
         await reply("YTV failed:\n" + String(error?.message || error).slice(0, 700));
-        await reply("YTV failed:\\n" + String(error?.message || error).slice(0, 700));
     }
 }
 
