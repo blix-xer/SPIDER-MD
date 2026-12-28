@@ -16,10 +16,29 @@ function getContent(message) {
 
 function getContext(message) {
     const content = getContent(message);
-    return content.extendedTextMessage?.contextInfo ||
-        content.imageMessage?.contextInfo ||
-        content.videoMessage?.contextInfo ||
-        content.documentMessage?.contextInfo || {};
+    const visited = new WeakSet();
+
+    function find(node, depth = 0) {
+        if (!node || typeof node !== "object" || depth > 12 || visited.has(node)) {
+            return null;
+        }
+        visited.add(node);
+
+        const info = node.contextInfo;
+        if (info && typeof info === "object" &&
+            (info.quotedMessage || info.stanzaId)) {
+            return info;
+        }
+
+        for (const [key, value] of Object.entries(node)) {
+            if (key === "contextInfo") continue;
+            const found = find(value, depth + 1);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    return find(content) || {};
 }
 
 function getQuotedMessage(message) {
@@ -140,30 +159,39 @@ async function saveQuoted(sock, message) {
     const context = getContext(message);
     const quoted = context.quotedMessage;
     const stanzaId = context.stanzaId;
-    if (!quoted || !stanzaId) return;
 
-    const selfJid = String(sock?.user?.id || sock?.user?.lid || "").replace(/:\\d+@/, "@");
-    if (!selfJid) return;
+    if (!quoted || !stanzaId) {
+        return reply(sock, message, "_Reply to the message you want to save._");
+    }
+
+    const selfJid = String(
+        sock?.user?.id || sock?.user?.lid || sock?.user?.phoneNumber || ""
+    ).replace(/:\\d+@/, "@");
+
+    if (!selfJid) {
+        return reply(sock, message, "_I couldn't identify my own WhatsApp chat._");
+    }
 
     try {
         const invokingChat = chatJid(message);
-        // A status reply is delivered in a private chat, but the quoted media
-        // still belongs to the status broadcast. Prefer the original remoteJid
-        // supplied by WhatsApp; infer status@broadcast for older status replies.
         const sourceRemoteJid = String(
             context.remoteJid ||
             (context.participant && !invokingChat.endsWith("@g.us")
                 ? "status@broadcast"
                 : invokingChat)
         );
+
         const forwardedMessage = {
             key: {
                 remoteJid: sourceRemoteJid,
                 id: stanzaId,
-                ...(context.participant ? { participant: context.participant } : {})
+                fromMe: context.fromMe === true,
+                ...(context.participant ? { participant: context.participant } : {}),
+                ...(context.participantAlt ? { participantAlt: context.participantAlt } : {})
             },
             message: quoted
         };
+
         const content = getContent({ message: quoted });
         const mediaTypes = [
             ["imageMessage", "image"],
@@ -175,29 +203,37 @@ async function saveQuoted(sock, message) {
         ];
         const mediaEntry = mediaTypes.find(([key]) => content[key]);
 
-        // Forward text/other message types; re-send media without status captions.
+        // Text and non-media messages follow Jarvis's original forward behavior.
         if (!mediaEntry) {
             await sock.sendMessage(selfJid, { forward: forwardedMessage });
-            return;
+            return reply(sock, message, "_Saved to your WhatsApp chat._");
         }
 
         const [messageType, mediaType] = mediaEntry;
-        const mediaInfo = content[messageType];
+        const mediaInfo = content[messageType] || {};
         const updateMediaMessage = typeof sock.updateMediaMessage === "function"
             ? sock.updateMediaMessage.bind(sock)
             : undefined;
+
         const buffer = await downloadMediaMessage(
             forwardedMessage,
             "buffer",
             {},
             updateMediaMessage ? { reuploadRequest: updateMediaMessage } : {}
         );
-        if (!buffer?.length) throw new Error("Downloaded quoted media was empty.");
 
+        if (!buffer?.length) {
+            throw new Error("Downloaded quoted media was empty.");
+        }
+
+        // Re-send the media without the source caption, status text or attribution.
         let payload;
         switch (mediaType) {
             case "image":
-                payload = { image: buffer, mimetype: mediaInfo.mimetype || "image/jpeg" };
+                payload = {
+                    image: buffer,
+                    mimetype: mediaInfo.mimetype || "image/jpeg"
+                };
                 break;
             case "video":
                 payload = {
@@ -225,27 +261,15 @@ async function saveQuoted(sock, message) {
                 payload = { sticker: buffer };
                 break;
         }
+
         await sock.sendMessage(selfJid, payload);
+        return reply(sock, message, "_Saved to your WhatsApp chat._");
     } catch (error) {
         console.error("[SPIDER-MD] Save command failed:", error?.message || error);
+        return reply(
+            sock,
+            message,
+            "_Couldn't save that message. It may have expired or WhatsApp may have blocked media retrieval._"
+        );
     }
 }
-
-export const jarvisExtraPlugins = [
-    {
-        name: "wm",
-        category: "WHATSAPP",
-        description: "Generate a WhatsApp chat link for a replied-to, mentioned, or specified user.",
-        async execute(sock, message, args) {
-            return wame(sock, message, args);
-        }
-    },
-    {
-        name: "save",
-        category: "WHATSAPP",
-        description: "Forward a replied-to message to your own WhatsApp chat.",
-        async execute(sock, message) {
-            return saveQuoted(sock, message);
-        }
-    }
-];
