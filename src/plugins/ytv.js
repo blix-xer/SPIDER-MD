@@ -1,11 +1,5 @@
-import { downloadNoraVideo, downloadVideoUrl } from "../utils/musicProviderSupport.js";
+import { downloadNoraVideo } from "../utils/musicProviderSupport.js";
 
-const API = "https://cnv.cx/v2";
-const HEADERS = {
-    "user-agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36",
-    origin: "https://iframe.y2meta-uk.com",
-    referer: "https://iframe.y2meta-uk.com/"
-};
 const QUALITIES = ["1080", "720", "360", "240", "144"];
 const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
 const PENDING_TIME = 3 * 60 * 1000;
@@ -76,27 +70,6 @@ function getVideoId(input) {
     return id;
 }
 
-async function getJson(url, options = {}) {
-    const response = await fetch(url, {
-        ...options,
-        headers: { ...HEADERS, ...options.headers },
-        signal: AbortSignal.timeout(90000)
-    });
-    const body = await response.text();
-    let data;
-
-    try {
-        data = JSON.parse(body);
-    } catch {
-        throw new Error("HTTP " + response.status + ": non-JSON response from " + new URL(url).host);
-    }
-
-    if (!response.ok || data.error) {
-        throw new Error(data.errorMsg || data.message || ("HTTP " + response.status));
-    }
-    return data;
-}
-
 async function getTitle(id) {
     try {
         const videoUrl = "https://www.youtube.com/watch?v=" + id;
@@ -110,89 +83,15 @@ async function getTitle(id) {
     }
 }
 
-async function y2mate(input, quality = "360") {
-    const q = String(quality || "360");
-    if (!QUALITIES.includes(q)) {
-        throw new Error("MP4 quality must be one of: " + QUALITIES.join(", "));
-    }
-
-    const id = getVideoId(input);
-    const keyData = await getJson(API + "/sanity/key?id=" + encodeURIComponent(id));
-    const key = keyData.key;
-    if (!key) throw new Error("Y2meta did not return a conversion key.");
-
-    const results = await Promise.all([
-        getJson(API + "/converter", {
-            method: "POST",
-            headers: { key, "content-type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-                link: "https://youtu.be/" + id,
-                format: "mp4",
-                audioBitrate: "128",
-                videoQuality: q,
-                filenameStyle: "pretty",
-                vCodec: "h264"
-            }).toString()
-        }),
-        getTitle(id)
-    ]);
-
-    const data = results[0];
-    const title = results[1];
-    if (!data.url) throw new Error("Y2meta did not return a video download URL.");
-
-    return {
-        id,
-        title,
-        format: "mp4",
-        quality: q,
-        filename: data.filename || (cleanName(title || id) + ".mp4"),
-        url: data.url
-    };
-}
-
-async function download(url) {
-    return downloadVideoUrl(url, MAX_VIDEO_SIZE);
-}
-
 async function performDownload(sock, message, video, quality) {
     const jid = message.key.remoteJid;
     const reply = text => sock.sendMessage(jid, { text }, { quoted: message });
 
     try {
-        await reply("⬇️ Converting and downloading " + video.title + " (" + quality + "p) via Y2meta...");
-        let buffer;
-
-        let primaryError;
-        for (let attempt = 1; attempt <= 3; attempt++) {
-            try {
-                const converted = await y2mate(video.id, quality);
-                buffer = await download(converted.url);
-                break;
-            } catch (error) {
-                primaryError = error;
-                if (attempt < 3) {
-                    console.warn("[SPIDER-MD] YTV Y2meta attempt " + attempt + " failed:", error?.message || error);
-                    await new Promise(resolve => setTimeout(resolve, attempt * 1200));
-                }
-            }
-        }
-
-        if (!buffer) {
-            try {
-                const videoUrl = "https://www.youtube.com/watch?v=" + video.id;
-                buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
-                console.log("[SPIDER-MD] YTV completed via Nora provider fallback: " + video.title);
-            } catch (fallbackError) {
-                console.warn("[SPIDER-MD] YTV provider fallback failed:", fallbackError?.message || fallbackError);
-                throw new Error(
-                    "All video providers failed. Y2meta: " +
-                    String(primaryError?.message || primaryError) +
-                    "; Nora fallback: " +
-                    String(fallbackError?.message || fallbackError)
-                );
-            }
-        }
+        await reply("Downloading " + video.title + " (" + quality + "p) as MP4...");
+        const videoUrl = "https://www.youtube.com/watch?v=" + video.id;
+        const buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
+        if (!buffer?.length) throw new Error("Music provider returned an empty video.");
 
         await sock.sendMessage(jid, {
             video: buffer,
@@ -201,10 +100,10 @@ async function performDownload(sock, message, video, quality) {
             caption: "*_MADE BY SPIDER-MD_*"
         }, { quoted: message });
 
-        console.log("[SPIDER-MD] YTV completed via Y2meta: " + video.title + " | " + quality + "p | " + buffer.length + " bytes");
+        console.log("[SPIDER-MD] YTV completed via Nora/Kira provider: " + video.title + " | " + quality + "p | " + buffer.length + " bytes");
     } catch (error) {
-        console.error("[SPIDER-MD] YTV conversion/download error:", error);
-        await reply("❌ YTV failed:\n" + String(error?.message || error).slice(0, 700));
+        console.error("[SPIDER-MD] YTV provider download error:", error);
+        await reply("YTV failed:\\n" + String(error?.message || error).slice(0, 700));
     }
 }
 
@@ -212,7 +111,7 @@ export const ytv = {
     name: "ytv",
     aliases: ["ytvideo"],
     category: "DOWNLOAD",
-    description: "Download YouTube videos as MP4 using Y2meta",
+    description: "Download YouTube videos as MP4",
 
     hasPendingReply(message) {
         const key = getPendingKey(message);
@@ -299,7 +198,7 @@ export const ytv = {
                 processing: false
             });
 
-            console.log("[SPIDER-MD] YTV Y2meta selection created: " + title);
+            console.log("[SPIDER-MD] YTV quality selection created: " + title);
         } catch (error) {
             console.error("[SPIDER-MD] YTV error:", error);
             await sendText("❌ YTV failed:\n" + String(error?.message || error).slice(0, 700));
