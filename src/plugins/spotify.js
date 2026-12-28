@@ -317,7 +317,7 @@ export const spotify = {
                 sock,
                 jid,
                 message,
-                "_Give a YouTube video *Url* or *Query*_"
+                "_Give a Spotify track URL, song name, or YouTube URL._"
             );
         }
 
