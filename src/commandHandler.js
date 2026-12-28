@@ -27,6 +27,7 @@ import { insta } from "./plugins/insta.js";
 import { fb } from "./plugins/fb.js";
 import { song } from "./plugins/song.js";
 import { sticker } from "./plugins/sticker.js";
+import { audioSticker } from "./plugins/audioSticker.js";
 import {
     exif,
     take,
@@ -94,6 +95,7 @@ const pluginList = [
     trim,
     tts,
     sticker,
+    audioSticker,
     exif,
     take,
     photo,
