@@ -34,4 +34,4 @@ RUN mkdir -p /app/data \
 # Start as root only to prepare the mounted data directory and install secret files.
 # The bot itself runs as the unprivileged "node" user.
 USER root
-CMD ["sh", "-c", "set -eu; mkdir -p /app/data; chown node:node /app/data; for name in acrcloud.json lrclib.json acoustid.json spider-api.json secrets.json; do if [ -f \"/etc/secrets/$name\" ]; then install -m 600 -o node -g node \"/etc/secrets/$name\" \"/app/data/$name\"; fi; done; exec gosu node npm start"]
+CMD ["sh", "-c", "set -eu; mkdir -p /app/data; chown node:node /app/data; for name in acrcloud.json lrclib.json acoustid.json spider-api.json secrets.json; do if [ -f \"/etc/secrets/$name\" ]; then install -m 600 -o node -g node \"/etc/secrets/$name\" \"/app/data/$name\"; fi; done; exec gosu node node src/index.js"]
