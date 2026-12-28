@@ -277,118 +277,70 @@ async function searchWithWebpage(query) {
 }
 
 async function searchYouTube(query) {
-    const errors = [];
-
     try {
-        const results = await searchWithYtDlp(query);
+        const results = await searchNoraYouTube(query);
         if (results.length) {
-            console.log("[SPIDER-MD] YouTube search: yt-dlp");
+            console.log("[SPIDER-MD] YouTube search: Nora provider");
             return results;
         }
+    } catch (error) {
+        console.warn("[SPIDER-MD] Nora search provider failed:", error?.message || error);
+    }
+
+    const errors = [];
+    try {
+        const results = await searchWithYtDlp(query);
+        if (results.length) return results;
         errors.push("yt-dlp returned no results.");
     } catch (error) {
-        errors.push(`yt-dlp: ${error.message}`);
+        errors.push("yt-dlp: " + (error?.message || error));
     }
 
     try {
         const results = await searchWithWebpage(query);
-        if (results.length) {
-            console.log("[SPIDER-MD] YouTube search: webpage fallback");
-            return results;
-        }
-        errors.push("YouTube webpage returned no video results.");
+        if (results.length) return results;
+        errors.push("YouTube webpage returned no results.");
     } catch (error) {
-        errors.push(`Webpage: ${error.message}`);
+        errors.push("webpage: " + (error?.message || error));
     }
 
-    try {
-        const results = await searchNoraYouTube(query);
-        if (results.length) {
-            console.log("[SPIDER-MD] YouTube search: Nora provider fallback");
-            return results;
-        }
-    } catch (error) {
-        console.warn(
-            "[SPIDER-MD] Play search provider fallback failed:",
-            error?.message || error
-        );
-    }
-
-    throw new Error(`YouTube search failed. ${errors.join(" | ")}`);
+    throw new Error("YouTube search failed. " + errors.join(" | "));
 }
 
 async function downloadAudio(videoUrl) {
-    const tempDir = await mkdtemp(
-        join(tmpdir(), "spider-md-play-")
-    );
-
     try {
-        const outputTemplate = join(tempDir, "audio.%(ext)s");
-
+        const buffer = await downloadNoraAudio(videoUrl, 100 * 1024 * 1024);
+        if (!buffer?.length) throw new Error("Music provider returned empty audio.");
+        console.log("[SPIDER-MD] Play audio: Nora/Kira provider");
+        return buffer;
+    } catch (providerError) {
+        const tempDir = await mkdtemp(join(tmpdir(), "spider-md-play-"));
         try {
-            await execFileAsync(
-                "yt-dlp",
-                [
-                    "--no-warnings",
-                    "--no-progress",
-                    "--no-playlist",
-                    "--js-runtimes",
-                    "node",
-                    "--extract-audio",
-                    "--audio-format",
-                    "mp3",
-                    "--audio-quality",
-                    "5",
-                    "--output",
-                    outputTemplate,
-                    videoUrl
-                ],
-                {
-                    timeout: 180000,
-                    maxBuffer: 8 * 1024 * 1024
-                }
-            );
+            const outputTemplate = join(tempDir, "audio.%(ext)s");
+            await execFileAsync("yt-dlp", [
+                "--no-warnings", "--no-progress", "--no-playlist",
+                "--js-runtimes", "node", "--extract-audio",
+                "--audio-format", "mp3", "--audio-quality", "5",
+                "--output", outputTemplate, videoUrl
+            ], { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
 
             const files = await readdir(tempDir);
-            const audioFile = files.find(file =>
-                file.toLowerCase().endsWith(".mp3")
+            const audioFile = files.find(file => file.toLowerCase().endsWith(".mp3"));
+            if (!audioFile) throw new Error("yt-dlp did not produce an MP3 file.");
+
+            const buffer = await readFile(join(tempDir, audioFile));
+            if (!buffer.length) throw new Error("Downloaded audio is empty.");
+            if (buffer.length > 100 * 1024 * 1024) throw new Error("Downloaded audio exceeds the 100 MB limit.");
+            return buffer;
+        } catch (fallbackError) {
+            throw new Error(
+                "Music providers and yt-dlp both failed. Provider: " +
+                String(providerError?.message || providerError) +
+                "; yt-dlp: " + String(fallbackError?.stderr || fallbackError?.message || fallbackError).slice(0, 500)
             );
-
-            if (!audioFile) {
-                throw new Error("yt-dlp finished but did not produce an MP3 file.");
-            }
-
-            const audioBuffer = await readFile(join(tempDir, audioFile));
-            if (!audioBuffer.length) {
-                throw new Error("Downloaded audio file is empty.");
-            }
-            if (audioBuffer.length > 100 * 1024 * 1024) {
-                throw new Error("Downloaded audio exceeds the 100 MB safety limit.");
-            }
-
-            return audioBuffer;
-        } catch (error) {
-            const detail = String(
-                error.stderr || error.message || "Unknown yt-dlp error"
-            ).trim().split("\n").slice(-5).join(" ");
-
-            try {
-                const buffer = await downloadNoraAudio(videoUrl, 100 * 1024 * 1024);
-                console.log("[SPIDER-MD] Play audio: Nora provider fallback");
-                return buffer;
-            } catch (fallbackError) {
-                console.warn(
-                    "[SPIDER-MD] Play provider fallback failed:",
-                    fallbackError?.message || fallbackError
-                );
-                throw new Error(`yt-dlp audio download failed: ${detail}`);
-            }
+        } finally {
+            await rm(tempDir, { recursive: true, force: true }).catch(() => {});
         }
-    } finally {
-        await rm(tempDir, {
-            recursive: true,
-            force: true
-        }).catch(() => {});
     }
 }
 
