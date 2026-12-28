@@ -8,7 +8,8 @@ import { generateWAMessageContent } from "@whiskeysockets/baileys";
 import {
     audioSticker,
     buildAudioStickerArgs,
-    buildVideoStickerArgs
+    buildVideoStickerArgs,
+    VIDEO_STICKER_PROFILES
 } from "../src/plugins/audioSticker.js";
 
 function run(command, args) {
@@ -43,6 +44,23 @@ test("video sticker conversion is bounded and produces animated WebP", () => {
     assert.ok(args.includes("libwebp"));
     assert.ok(args.includes("-an"));
     assert.equal(args.at(-1), "sticker.webp");
+});
+
+
+test("video sticker has progressively smaller profiles to stay below WhatsApp's 1 MB limit", () => {
+    assert.deepEqual(VIDEO_STICKER_PROFILES.map(({ fps, size, quality }) => [fps, size, quality]), [
+        [8, 512, 35],
+        [6, 384, 30],
+        [4, 320, 25],
+        [3, 256, 20],
+        [2, 256, 15],
+        [1, 256, 10]
+    ]);
+
+    const lowest = buildVideoStickerArgs("input.mp4", "small.webp", VIDEO_STICKER_PROFILES.at(-1));
+    assert.ok(lowest.includes("fps=1,scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=0x00000000"));
+    assert.equal(lowest[lowest.indexOf("-q:v") + 1], "10");
+    assert.equal(lowest[lowest.indexOf("-t") + 1], "30");
 });
 
 test("audio extraction produces bounded Ogg Opus sound", () => {
