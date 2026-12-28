@@ -1,3 +1,4 @@
+import { downloadMediaMessage } from "@whiskeysockets/baileys";
 function getContent(message) {
     let content = message?.message || {};
     for (let i = 0; i < 10; i++) {
@@ -140,10 +141,12 @@ async function saveQuoted(sock, message) {
     if (!quoted) {
         return reply(sock, message, "_Reply to the message you want to save._");
     }
+
     const selfJid = String(sock?.user?.id || sock?.user?.lid || "").replace(/:\\d+@/, "@");
     if (!selfJid) {
         return reply(sock, message, "_Your WhatsApp identity is not ready yet. Try again shortly._");
     }
+
     try {
         const context = getContext(message);
         const forwardedMessage = {
@@ -154,11 +157,68 @@ async function saveQuoted(sock, message) {
             },
             message: quoted
         };
-        await sock.sendMessage(selfJid, { forward: forwardedMessage });
-        return reply(sock, message, "_Message forwarded to your own chat._");
+        const content = getContent({ message: quoted });
+        const mediaTypes = [
+            ["imageMessage", "image"],
+            ["videoMessage", "video"],
+            ["documentMessage", "document"],
+            ["audioMessage", "audio"],
+            ["stickerMessage", "sticker"]
+        ];
+        const mediaEntry = mediaTypes.find(([key]) => content[key]);
+
+        // Keep normal messages as forwards. Re-send media without its original caption.
+        if (!mediaEntry) {
+            await sock.sendMessage(selfJid, { forward: forwardedMessage });
+        } else {
+            const [messageType, mediaType] = mediaEntry;
+            const mediaInfo = content[messageType];
+            const buffer = await downloadMediaMessage(
+                forwardedMessage,
+                "buffer",
+                {},
+                { reuploadRequest: sock.updateMediaMessage }
+            );
+            if (!buffer?.length) throw new Error("Downloaded media was empty.");
+
+            let payload;
+            switch (mediaType) {
+                case "image":
+                    payload = { image: buffer, mimetype: mediaInfo.mimetype || "image/jpeg" };
+                    break;
+                case "video":
+                    payload = {
+                        video: buffer,
+                        mimetype: mediaInfo.mimetype || "video/mp4",
+                        ...(mediaInfo.gifPlayback ? { gifPlayback: true } : {}),
+                        ...(mediaInfo.ptv ? { ptv: true } : {})
+                    };
+                    break;
+                case "document":
+                    payload = {
+                        document: buffer,
+                        mimetype: mediaInfo.mimetype || "application/octet-stream",
+                        fileName: mediaInfo.fileName || "saved-file"
+                    };
+                    break;
+                case "audio":
+                    payload = {
+                        audio: buffer,
+                        mimetype: mediaInfo.mimetype || "audio/ogg; codecs=opus",
+                        ptt: Boolean(mediaInfo.ptt)
+                    };
+                    break;
+                default:
+                    payload = { sticker: buffer };
+                    break;
+            }
+            await sock.sendMessage(selfJid, payload);
+        }
+
+        return reply(sock, message, "_Message saved to your own chat._");
     } catch (error) {
         console.error("[SPIDER-MD] Save command failed:", error?.message || error);
-        return reply(sock, message, "_Couldn't forward that message. Try replying to a regular message._");
+        return reply(sock, message, "_Couldn't save that message. Try replying to a regular message._");
     }
 }
 
