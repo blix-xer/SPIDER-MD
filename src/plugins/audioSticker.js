@@ -6,8 +6,7 @@ import webpmux from "node-webpmux";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 
-const MAX_VIDEO_STICKER_SECONDS = 6;
-const MAX_AUDIO_SECONDS = 30;
+const AUDIO_STICKER_DURATION_SECONDS = 30;
 const MAX_STICKER_BYTES = 1024 * 1024;
 const MAX_AUDIO_BYTES = 1_000_000;
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
@@ -43,11 +42,12 @@ function runFFmpeg(args) {
 export function buildVideoStickerArgs(inputPath, outputPath) {
     return [
         "-y",
+        "-stream_loop", "-1",
         "-i", inputPath,
         "-map", "0:v:0",
-        "-t", String(MAX_VIDEO_STICKER_SECONDS),
+        "-t", String(AUDIO_STICKER_DURATION_SECONDS),
         "-vf",
-        "fps=12," +
+        "fps=8," +
         "scale=512:512:force_original_aspect_ratio=decrease," +
         "pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
         "-an",
@@ -55,8 +55,8 @@ export function buildVideoStickerArgs(inputPath, outputPath) {
         "-loop", "0",
         "-c:v", "libwebp",
         "-lossless", "0",
-        "-q:v", "45",
-        "-compression_level", "4",
+        "-q:v", "35",
+        "-compression_level", "6",
         "-preset", "picture",
         outputPath
     ];
@@ -65,10 +65,11 @@ export function buildVideoStickerArgs(inputPath, outputPath) {
 export function buildAudioStickerArgs(inputPath, outputPath) {
     return [
         "-y",
+        "-stream_loop", "-1",
         "-i", inputPath,
         "-map", "0:a:0",
         "-vn",
-        "-t", String(MAX_AUDIO_SECONDS),
+        "-t", String(AUDIO_STICKER_DURATION_SECONDS),
         "-ac", "1",
         "-ar", "48000",
         "-c:a", "libopus",
@@ -291,7 +292,7 @@ export const audioSticker = {
             await react(sock, message, "✅");
 
             console.log(
-                `[SPIDER-MD] Audio sticker created | video animation: ${MAX_VIDEO_STICKER_SECONDS}s | audio: up to ${MAX_AUDIO_SECONDS}s`
+                `[SPIDER-MD] Audio sticker created | animation and audio: ${AUDIO_STICKER_DURATION_SECONDS}s`
             );
         } catch (error) {
             console.error("[SPIDER-MD] Audio sticker error:", error);
