@@ -4,9 +4,16 @@ import {
 } from "@whiskeysockets/baileys";
 import { randomUUID } from "node:crypto";
 
-const SESSION_API_BASE = (
-    process.env.SPIDER_API_URL || "https://spider-api-0ytw.onrender.com"
+const configuredSessionApiBase = (
+    process.env.SPIDER_API_URL || "https://spider-api-6414.onrender.com"
 ).replace(/\/+$/, "");
+
+// The previous Render SPIDER-API service URL was retired when the service was
+// recreated. Keep existing deployments with that exact legacy value working.
+const SESSION_API_BASE = configuredSessionApiBase.replace(
+    /^https:\/\/spider-api-0ytw\.onrender\.com(?=\/|$)/i,
+    "https://spider-api-6414.onrender.com"
+);
 let activeLeaseOwner = null;
 let leaseHeartbeatTimer = null;
 
@@ -25,7 +32,7 @@ async function sessionApiRequest(path, sessionId, body, timeoutMs = 90000, extra
     const retryableStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
     let lastError;
 
-    console.log("[SPIDER-MD] Central session API request started:", path);
+    console.log("[SPIDER-MD] Central session API request started:", path, "| API host:", new URL(SESSION_API_BASE).host);
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const remainingMs = deadline - Date.now();
