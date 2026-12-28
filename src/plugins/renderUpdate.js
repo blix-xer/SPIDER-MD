@@ -14,6 +14,48 @@ const UPDATING_MESSAGE = "𝘜𝘗𝘋𝘈𝘛𝘐𝘕𝘎....";
 const UPDATED_MESSAGE =
     "𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗𝘋𝘈𝘛𝘌𝘋. 𝘠𝘖𝘜 𝘊𝘈𝘕 𝘊𝘖𝘕𝘛𝘐𝘕𝘜𝘌 𝘜𝘚𝘐𝘕𝘎 𝘛𝘏𝘌 𝘉𝘖𝘛";
 
+export function getUpdateProvider(env = process.env) {
+    if (env.RENDER || env.RENDER_SERVICE_ID || env.RENDER_EXTERNAL_URL) return "render";
+    if (env.RAILWAY_SERVICE_ID && env.RAILWAY_ENVIRONMENT_ID) return "railway";
+    if (env.SPIDER_UPDATE_HOOK_URL) return "webhook";
+    return "unsupported";
+}
+
+export function getDeploymentSource(env = process.env) {
+    const railwayRepo = [env.RAILWAY_GIT_REPO_OWNER, env.RAILWAY_GIT_REPO_NAME]
+        .filter(Boolean).join("/");
+    const repo = String(env.RENDER_GIT_REPO_SLUG || railwayRepo || env.SPIDER_GIT_REPO || "").trim();
+    const branch = String(env.RENDER_GIT_BRANCH || env.RAILWAY_GIT_BRANCH || env.SPIDER_GIT_BRANCH || "main").trim();
+    const deployedCommit = String(env.RENDER_GIT_COMMIT || env.RAILWAY_GIT_COMMIT_SHA || env.SPIDER_GIT_COMMIT || "").trim();
+
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+        throw new Error("The hosting platform did not provide a valid repository. Set SPIDER_GIT_REPO as owner/repository.");
+    }
+    if (!branch || !/^[A-Za-z0-9._/-]+$/.test(branch) || !deployedCommit) {
+        throw new Error("The deployed Git branch or commit is unavailable. Set SPIDER_GIT_BRANCH and SPIDER_GIT_COMMIT if your host does not expose them.");
+    }
+    return { repo, branch, deployedCommit };
+}
+
+async function railwayGraphql(token, query, variables) {
+    const response = await fetch("https://backboard.railway.com/graphql/v2", {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(20000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload?.errors?.length || !payload?.data) {
+        const detail = payload?.errors?.[0]?.message || `HTTP ${response.status}`;
+        throw new Error(`Railway API request failed: ${String(detail).slice(0, 220)}`);
+    }
+    return payload.data;
+}
+
 async function sendReply(sock, message, text) {
     const jid = message?.key?.remoteJid;
 
@@ -29,18 +71,7 @@ async function sendReply(sock, message, text) {
 }
 
 async function getAvailableUpdates() {
-    const repo = String(process.env.RENDER_GIT_REPO_SLUG || "").trim();
-    const branch = String(process.env.RENDER_GIT_BRANCH || "main").trim();
-    const deployedCommit = String(process.env.RENDER_GIT_COMMIT || "").trim();
-
-    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
-        throw new Error("Render did not provide a valid RENDER_GIT_REPO_SLUG.");
-    }
-
-    if (!branch || !deployedCommit) {
-        throw new Error("Render's deployed Git branch or commit information is unavailable.");
-    }
-
+    const { repo, branch, deployedCommit } = getDeploymentSource();
     const endpoint = new URL(`${SPIDER_API_URL}/api/public/github/compare`);
     endpoint.searchParams.set("repo", repo);
     endpoint.searchParams.set("base", deployedCommit);
@@ -60,7 +91,9 @@ async function getAvailableUpdates() {
 
     const aheadBy = Number(data.aheadBy || 0);
     const commits = Array.isArray(data.commits) ? data.commits : [];
-
+    if (!Number.isInteger(aheadBy) || aheadBy < 0) {
+        throw new Error("GitHub updater returned an invalid commit count.");
+    }
     if (aheadBy > 0 && commits.length === 0) {
         throw new Error("GitHub found newer commits but did not return their update details.");
     }
@@ -144,101 +177,116 @@ async function resolveRenderServiceId(apiKey) {
 }
 
 async function triggerUpdate(sock, message, updateInfo) {
-    const apiKey = String(process.env.RENDER_API_KEY || "").trim();
-
-    if (!apiKey) {
-        return sendReply(
-            sock,
-            message,
-            "Render update is not configured. Add RENDER_API_KEY in Render Environment."
-        );
-    }
-
+    const provider = getUpdateProvider();
     const databaseStatus = getDatabaseStatus();
     if (!databaseStatus.enabled || !["postgres", "mongodb"].includes(databaseStatus.type)) {
         return sendReply(
             sock,
             message,
-            "Update was not started because a persistent PostgreSQL or MongoDB DATABASE_URL is required to preserve the completion message across the Render restart."
+            "Update was not started because a persistent PostgreSQL or MongoDB DATABASE_URL is required to preserve the completion message across the restart."
         );
     }
 
     const jid = message?.key?.remoteJid;
-    if (!jid) {
-        throw new Error("Message chat JID is missing.");
-    }
+    if (!jid) throw new Error("Message chat JID is missing.");
 
     const existingPending = await getDocument(PENDING_UPDATE_KEY);
     if (existingPending?.targetCommit) {
-        return sendReply(
-            sock,
-            message,
-            "An update is already in progress. Wait for the bot to reconnect before trying again."
-        );
+        return sendReply(sock, message, "An update is already in progress. Wait for the bot to reconnect before trying again.");
     }
 
     const pending = {
         chatJid: jid,
         targetCommit: updateInfo.latestCommit,
+        provider,
         requestedAt: Date.now()
     };
-
     await setDocument(PENDING_UPDATE_KEY, pending);
 
     try {
-        const serviceId = await resolveRenderServiceId(apiKey);
         await sendReply(sock, message, UPDATING_MESSAGE);
 
-        const response = await fetch(
-            `${RENDER_API_BASE}/services/${encodeURIComponent(serviceId)}/deploys`,
-            {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${apiKey}`,
-                    "Accept": "application/json",
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    commitId: updateInfo.latestCommit,
-                    clearCache: "do_not_clear"
-                }),
-                signal: AbortSignal.timeout(20000)
+        if (provider === "render") {
+            const apiKey = String(process.env.RENDER_API_KEY || "").trim();
+            if (!apiKey) throw new Error("Add RENDER_API_KEY to the Render service environment.");
+            const serviceId = await resolveRenderServiceId(apiKey);
+            const response = await fetch(
+                `${RENDER_API_BASE}/services/${encodeURIComponent(serviceId)}/deploys`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${apiKey}`,
+                        "Accept": "application/json",
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        commitId: updateInfo.latestCommit,
+                        clearCache: "do_not_clear"
+                    }),
+                    signal: AbortSignal.timeout(20000)
+                }
+            );
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const detail = result?.message || result?.error || `HTTP ${response.status}`;
+                throw new Error(`Render deploy request failed: ${String(detail).slice(0, 220)}`);
             }
-        );
-
-        const result = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-            const detail = result?.message || result?.error || `HTTP ${response.status}`;
-            throw new Error(String(detail).slice(0, 300));
+        } else if (provider === "railway") {
+            const token = String(process.env.RAILWAY_API_TOKEN || process.env.RAILWAY_TOKEN || "").trim();
+            const serviceId = String(process.env.RAILWAY_SERVICE_ID || "").trim();
+            const environmentId = String(process.env.RAILWAY_ENVIRONMENT_ID || "").trim();
+            if (!token) throw new Error("Add a Railway project token as RAILWAY_API_TOKEN.");
+            if (!serviceId || !environmentId) throw new Error("Railway service and environment identifiers are unavailable.");
+            const query = "mutation DeploySpider($serviceId: String!, $environmentId: String!, $commitSha: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId, commitSha: $commitSha) }";
+            const result = await railwayGraphql(token, query, {
+                serviceId,
+                environmentId,
+                commitSha: updateInfo.latestCommit
+            });
+            if (!result?.serviceInstanceDeployV2) {
+                throw new Error("Railway did not return a deployment ID.");
+            }
+        } else if (provider === "webhook") {
+            const hook = new URL(String(process.env.SPIDER_UPDATE_HOOK_URL || ""));
+            if (hook.protocol !== "https:") throw new Error("SPIDER_UPDATE_HOOK_URL must use HTTPS.");
+            const method = String(process.env.SPIDER_UPDATE_HOOK_METHOD || "POST").toUpperCase();
+            if (!["GET", "POST"].includes(method)) throw new Error("SPIDER_UPDATE_HOOK_METHOD must be GET or POST.");
+            const response = await fetch(hook, {
+                method,
+                headers: method === "POST" ? { "Content-Type": "application/json" } : undefined,
+                body: method === "POST" ? JSON.stringify({ commitSha: updateInfo.latestCommit }) : undefined,
+                signal: AbortSignal.timeout(20000)
+            });
+            if (!response.ok) throw new Error(`Deployment webhook failed (HTTP ${response.status}).`);
+        } else {
+            throw new Error("This host has no configured deployment adapter.");
         }
+
+        console.log(`[SPIDER-MD] ${provider} update deployment requested:`, updateInfo.latestCommit);
     } catch (error) {
         await deleteDocument(PENDING_UPDATE_KEY).catch(() => {});
-        console.error("[SPIDER-MD] Render update request failed:", error?.message || error);
-
+        console.error("[SPIDER-MD] Update request failed:", error?.message || error);
         return sendReply(
             sock,
             message,
-            `The update could not be started: ${String(error?.message || "Render API error").slice(0, 250)}`
+            `The update could not be started: ${String(error?.message || "Deployment API error").slice(0, 250)}`
         );
     }
 }
 
 export async function notifyRenderUpdateCompleted(sock) {
-    if (!process.env.RENDER) return;
-
     const pending = await getDocument(PENDING_UPDATE_KEY);
     if (!pending?.chatJid || !pending?.targetCommit) return;
 
-    const runningCommit = String(process.env.RENDER_GIT_COMMIT || "").trim();
-    if (!runningCommit || runningCommit !== pending.targetCommit) {
-        return;
-    }
+    const runningCommit = String(
+        process.env.RENDER_GIT_COMMIT ||
+        process.env.RAILWAY_GIT_COMMIT_SHA ||
+        process.env.SPIDER_GIT_COMMIT ||
+        ""
+    ).trim();
+    if (!runningCommit || runningCommit !== pending.targetCommit) return;
 
-    await sock.sendMessage(pending.chatJid, {
-        text: UPDATED_MESSAGE
-    });
-
+    await sock.sendMessage(pending.chatJid, { text: UPDATED_MESSAGE });
     await deleteDocument(PENDING_UPDATE_KEY);
     console.log("[SPIDER-MD] Update completion message delivered.");
 }
@@ -250,11 +298,11 @@ export const renderUpdatePlugin = {
     description: "Check for SPIDER-MD updates or install available updates",
 
     async execute(sock, message, args = []) {
-        if (!process.env.RENDER) {
+        if (getUpdateProvider() === "unsupported") {
             return sendReply(
                 sock,
                 message,
-                "This command is available only when SPIDER-MD is hosted on Render."
+                "Automatic deployment is not configured for this host. Use Render, Railway, or configure SPIDER_UPDATE_HOOK_URL with SPIDER_GIT_REPO, SPIDER_GIT_BRANCH, and SPIDER_GIT_COMMIT."
             );
         }
 
