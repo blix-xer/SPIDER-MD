@@ -10,6 +10,14 @@ const AUDIO_STICKER_DURATION_SECONDS = 30;
 const MAX_STICKER_BYTES = 1024 * 1024;
 const MAX_AUDIO_BYTES = 1_000_000;
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
+export const VIDEO_STICKER_PROFILES = [
+    { fps: 8, size: 512, quality: 35 },
+    { fps: 6, size: 384, quality: 30 },
+    { fps: 4, size: 320, quality: 25 },
+    { fps: 3, size: 256, quality: 20 },
+    { fps: 2, size: 256, quality: 15 },
+    { fps: 1, size: 256, quality: 10 }
+];
 
 function runFFmpeg(args) {
     return new Promise((resolve, reject) => {
@@ -39,7 +47,7 @@ function runFFmpeg(args) {
     });
 }
 
-export function buildVideoStickerArgs(inputPath, outputPath) {
+export function buildVideoStickerArgs(inputPath, outputPath, profile = VIDEO_STICKER_PROFILES[0]) {
     return [
         "-y",
         "-stream_loop", "-1",
@@ -47,19 +55,31 @@ export function buildVideoStickerArgs(inputPath, outputPath) {
         "-map", "0:v:0",
         "-t", String(AUDIO_STICKER_DURATION_SECONDS),
         "-vf",
-        "fps=8," +
-        "scale=512:512:force_original_aspect_ratio=decrease," +
-        "pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
+        `fps=${profile.fps},` +
+        `scale=${profile.size}:${profile.size}:force_original_aspect_ratio=decrease,` +
+        `pad=${profile.size}:${profile.size}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`,
         "-an",
         "-fps_mode", "passthrough",
         "-loop", "0",
         "-c:v", "libwebp",
         "-lossless", "0",
-        "-q:v", "35",
+        "-q:v", String(profile.quality),
         "-compression_level", "6",
         "-preset", "picture",
         outputPath
     ];
+}
+
+async function createVideoStickerWithinLimit(inputPath, outputPath) {
+    for (const profile of VIDEO_STICKER_PROFILES) {
+        await runFFmpeg(buildVideoStickerArgs(inputPath, outputPath, profile));
+        const { size } = await fs.stat(outputPath);
+        if (size <= MAX_STICKER_BYTES) return profile;
+    }
+
+    throw new Error(
+        "The 30-second animation cannot fit WhatsApp's 1 MB sticker limit, even at minimum quality."
+    );
 }
 
 export function buildAudioStickerArgs(inputPath, outputPath) {
@@ -259,7 +279,7 @@ export const audioSticker = {
             await fs.writeFile(inputPath, sourceBuffer);
 
             const conversions = await Promise.allSettled([
-                runFFmpeg(buildVideoStickerArgs(inputPath, stickerPath)),
+                createVideoStickerWithinLimit(inputPath, stickerPath),
                 runFFmpeg(buildAudioStickerArgs(inputPath, audioPath))
             ]);
             const failedConversion = conversions.find((result) => result.status === "rejected");
