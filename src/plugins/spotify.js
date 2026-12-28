@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { searchNoraYouTube, downloadNoraAudio } from "../utils/musicProviderSupport.js";
+import { searchNoraYouTube, downloadNoraAudio, downloadNoraSpotifyAudio } from "../utils/musicProviderSupport.js";
 
 const execFileAsync = promisify(execFile);
 const SEARCH_URL = "https://www.youtube.com/results?search_query=";
@@ -60,6 +60,16 @@ function isYouTubeUrl(value) {
             "youtu.be",
             "www.youtu.be"
         ].includes(url.hostname);
+    } catch {
+        return false;
+    }
+}
+
+function isSpotifyUrl(value) {
+    try {
+        const url = new URL(String(value || "").trim());
+        return ["open.spotify.com", "spotify.com", "spotify.link"].includes(url.hostname.toLowerCase()) &&
+            ["https:", "http:"].includes(url.protocol);
     } catch {
         return false;
     }
@@ -294,7 +304,7 @@ export const spotify = {
     name: "spotify",
     aliases: ["sp"],
     category: "DOWNLOAD",
-    description: "YouTube audio downloader",
+    description: "Download Spotify tracks or YouTube audio",
 
     async execute(sock, message, args) {
         const jid = message?.key?.remoteJid;
@@ -312,30 +322,30 @@ export const spotify = {
         }
 
         try {
-            let selected;
+            if (!isYouTubeUrl(query)) {
+                const track = await downloadNoraSpotifyAudio(query, MAX_AUDIO_SIZE);
+                if (!track?.buffer?.length) throw new Error("Spotify provider returned empty audio.");
 
-            if (isYouTubeUrl(query)) {
-                selected = {
-                    url: query,
-                    title: query
-                };
-            } else {
-                const results = await searchYouTube(query);
-                selected = results[0];
+                const title = track.title || query;
+                await sendReply(sock, jid, message, `_*downloading ${title}*_`);
+
+                await sock.sendMessage(
+                    jid,
+                    {
+                        audio: track.buffer,
+                        mimetype: "audio/mpeg",
+                        fileName: String(title).replace(/[\\\\/:*?"<>|]+/g, "").slice(0, 100) + ".mp3",
+                        ptt: false
+                    },
+                    { quoted: message }
+                );
+
+                console.log("[SPIDER-MD] Spotify track sent:", title);
+                return;
             }
 
-            if (!selected?.url) {
-                throw new Error("No matching YouTube song was found.");
-            }
-
-            await sendReply(
-                sock,
-                jid,
-                message,
-                `_*downloading ${selected.title}*_`
-            );
-
-            const audioBuffer = await downloadAudio(selected.url);
+            await sendReply(sock, jid, message, `_*downloading YouTube audio*_`);
+            const audioBuffer = await downloadAudio(query);
 
             await sock.sendMessage(
                 jid,
@@ -347,10 +357,7 @@ export const spotify = {
                 { quoted: message }
             );
 
-            console.log(
-                `[SPIDER-MD] Song sent: ${selected.title}`
-            );
-
+            console.log("[SPIDER-MD] Spotify command sent YouTube audio:", query);
         } catch (error) {
             console.error("[SPIDER-MD] Song error:", error);
 
