@@ -166,7 +166,7 @@ async function saveQuoted(sock, message) {
 
     const selfJid = String(
         sock?.user?.id || sock?.user?.lid || sock?.user?.phoneNumber || ""
-    ).replace(/:\\d+@/, "@");
+    ).replace(/:\d+@/, "@");
 
     if (!selfJid) {
         return reply(sock, message, "_I couldn't identify my own WhatsApp chat._");
