@@ -138,14 +138,10 @@ async function wame(sock, message, args) {
 
 async function saveQuoted(sock, message) {
     const quoted = getQuotedMessage(message);
-    if (!quoted) {
-        return reply(sock, message, "_Reply to the message you want to save._");
-    }
+    if (!quoted) return;
 
     const selfJid = String(sock?.user?.id || sock?.user?.lid || "").replace(/:\\d+@/, "@");
-    if (!selfJid) {
-        return reply(sock, message, "_Your WhatsApp identity is not ready yet. Try again shortly._");
-    }
+    if (!selfJid) return;
 
     try {
         const context = getContext(message);
@@ -170,55 +166,53 @@ async function saveQuoted(sock, message) {
         // Keep normal messages as forwards. Re-send media without its original caption.
         if (!mediaEntry) {
             await sock.sendMessage(selfJid, { forward: forwardedMessage });
-        } else {
-            const [messageType, mediaType] = mediaEntry;
-            const mediaInfo = content[messageType];
-            const buffer = await downloadMediaMessage(
-                forwardedMessage,
-                "buffer",
-                {},
-                { reuploadRequest: sock.updateMediaMessage }
-            );
-            if (!buffer?.length) throw new Error("Downloaded media was empty.");
-
-            let payload;
-            switch (mediaType) {
-                case "image":
-                    payload = { image: buffer, mimetype: mediaInfo.mimetype || "image/jpeg" };
-                    break;
-                case "video":
-                    payload = {
-                        video: buffer,
-                        mimetype: mediaInfo.mimetype || "video/mp4",
-                        ...(mediaInfo.gifPlayback ? { gifPlayback: true } : {}),
-                        ...(mediaInfo.ptv ? { ptv: true } : {})
-                    };
-                    break;
-                case "document":
-                    payload = {
-                        document: buffer,
-                        mimetype: mediaInfo.mimetype || "application/octet-stream",
-                        fileName: mediaInfo.fileName || "saved-file"
-                    };
-                    break;
-                case "audio":
-                    payload = {
-                        audio: buffer,
-                        mimetype: mediaInfo.mimetype || "audio/ogg; codecs=opus",
-                        ptt: Boolean(mediaInfo.ptt)
-                    };
-                    break;
-                default:
-                    payload = { sticker: buffer };
-                    break;
-            }
-            await sock.sendMessage(selfJid, payload);
+            return;
         }
 
-        return reply(sock, message, "_Message saved to your own chat._");
+        const [messageType, mediaType] = mediaEntry;
+        const mediaInfo = content[messageType];
+        const buffer = await downloadMediaMessage(
+            forwardedMessage,
+            "buffer",
+            {},
+            { reuploadRequest: sock.updateMediaMessage }
+        );
+        if (!buffer?.length) throw new Error("Downloaded media was empty.");
+
+        let payload;
+        switch (mediaType) {
+            case "image":
+                payload = { image: buffer, mimetype: mediaInfo.mimetype || "image/jpeg" };
+                break;
+            case "video":
+                payload = {
+                    video: buffer,
+                    mimetype: mediaInfo.mimetype || "video/mp4",
+                    ...(mediaInfo.gifPlayback ? { gifPlayback: true } : {}),
+                    ...(mediaInfo.ptv ? { ptv: true } : {})
+                };
+                break;
+            case "document":
+                payload = {
+                    document: buffer,
+                    mimetype: mediaInfo.mimetype || "application/octet-stream",
+                    fileName: mediaInfo.fileName || "saved-file"
+                };
+                break;
+            case "audio":
+                payload = {
+                    audio: buffer,
+                    mimetype: mediaInfo.mimetype || "audio/ogg; codecs=opus",
+                    ptt: Boolean(mediaInfo.ptt)
+                };
+                break;
+            default:
+                payload = { sticker: buffer };
+                break;
+        }
+        await sock.sendMessage(selfJid, payload);
     } catch (error) {
         console.error("[SPIDER-MD] Save command failed:", error?.message || error);
-        return reply(sock, message, "_Couldn't save that message. Try replying to a regular message._");
     }
 }
 
