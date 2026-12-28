@@ -672,7 +672,10 @@ export const song = {
                 };
             }
 
-            const directVideoId = getYouTubeVideoId(query);\n            const results = directVideoId\n                ? [{ title: query, videoId: directVideoId, url: "https://www.youtube.com/watch?v=" + directVideoId }]\n                : await searchYouTube(query);
+            const directVideoId = getYouTubeVideoId(query);
+            const results = directVideoId
+                ? [{ title: query, videoId: directVideoId, url: "https://www.youtube.com/watch?v=" + directVideoId }]
+                : await searchYouTube(query);
 
             if (!results.length) {
                 throw new Error("No matching YouTube results were found.");
