@@ -2,10 +2,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import webpmux from "node-webpmux";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 
-const MAX_VIDEO_SECONDS = 30;
+const MAX_VIDEO_STICKER_SECONDS = 6;
+const MAX_AUDIO_SECONDS = 30;
+const MAX_STICKER_BYTES = 1024 * 1024;
+const MAX_AUDIO_BYTES = 1_000_000;
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
 
 function runFFmpeg(args) {
@@ -36,22 +40,44 @@ function runFFmpeg(args) {
     });
 }
 
-export function buildVideoMessageArgs(inputPath, outputPath) {
+export function buildVideoStickerArgs(inputPath, outputPath) {
     return [
         "-y",
         "-i", inputPath,
         "-map", "0:v:0",
+        "-t", String(MAX_VIDEO_STICKER_SECONDS),
+        "-vf",
+        "fps=12," +
+        "scale=512:512:force_original_aspect_ratio=decrease," +
+        "pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
+        "-an",
+        "-fps_mode", "passthrough",
+        "-loop", "0",
+        "-c:v", "libwebp",
+        "-lossless", "0",
+        "-q:v", "45",
+        "-compression_level", "4",
+        "-preset", "picture",
+        outputPath
+    ];
+}
+
+export function buildAudioStickerArgs(inputPath, outputPath) {
+    return [
+        "-y",
+        "-i", inputPath,
         "-map", "0:a:0",
-        "-t", String(MAX_VIDEO_SECONDS),
-        "-c:v", "libx264",
-        "-preset", "veryfast",
-        "-crf", "23",
-        "-pix_fmt", "yuv420p",
-        "-c:a", "aac",
-        "-b:a", "128k",
+        "-vn",
+        "-t", String(MAX_AUDIO_SECONDS),
+        "-ac", "1",
         "-ar", "48000",
-        "-movflags", "+faststart",
-        "-max_muxing_queue_size", "1024",
+        "-c:a", "libopus",
+        "-b:a", "48k",
+        "-vbr", "on",
+        "-compression_level", "10",
+        "-application", "audio",
+        "-frame_duration", "20",
+        "-f", "ogg",
         outputPath
     ];
 }
@@ -91,6 +117,43 @@ function getVideoDetails(content) {
     return null;
 }
 
+function buildStickerExif() {
+    const metadata = Buffer.from(
+        JSON.stringify({
+            "sticker-pack-id": "spider-md-blix-xer",
+            "sticker-pack-name": config.stickerPackName,
+            "sticker-pack-publisher": config.stickerPackPublisher,
+            emojis: ["🕷️"]
+        }),
+        "utf8"
+    );
+
+    const header = Buffer.from([
+        0x49, 0x49, 0x2A, 0x00,
+        0x08, 0x00, 0x00, 0x00,
+        0x01, 0x00,
+        0x41, 0x57,
+        0x07, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x16, 0x00,
+        0x00, 0x00
+    ]);
+
+    header.writeUInt32LE(metadata.length, 14);
+    return Buffer.concat([header, metadata]);
+}
+
+async function addStickerMetadata(inputPath, outputPath) {
+    const sticker = new webpmux.Image();
+    await sticker.load(inputPath);
+    sticker.exif = buildStickerExif();
+    await sticker.save(outputPath);
+
+    const verification = new webpmux.Image();
+    await verification.load(outputPath);
+}
+
 async function downloadVideo(sock, message, content, key) {
     const { content: unwrapped } = unwrapMedia(content);
 
@@ -108,7 +171,7 @@ async function react(sock, message, text) {
             react: { text, key: message.key }
         });
     } catch (error) {
-        console.error("[SPIDER-MD] Video clip reaction error:", error.message);
+        console.error("[SPIDER-MD] Audio sticker reaction error:", error.message);
     }
 }
 
@@ -120,7 +183,7 @@ export const audioSticker = {
     name: "as",
     aliases: ["asticker"],
     category: "CONVERTER",
-    description: "Create a video clip with audio (up to 30 seconds)",
+    description: "Create a WhatsApp audio sticker from a video",
 
     async execute(sock, message) {
         const jid = message?.key?.remoteJid;
@@ -184,25 +247,43 @@ export const audioSticker = {
             }
 
             tempDirectory = await fs.mkdtemp(
-                path.join(os.tmpdir(), "spider-video-clip-")
+                path.join(os.tmpdir(), "spider-audio-sticker-")
             );
 
             const inputPath = path.join(tempDirectory, "input-video");
-            const outputPath = path.join(tempDirectory, "video-with-audio.mp4");
+            const stickerPath = path.join(tempDirectory, "sticker.webp");
+            const finalStickerPath = path.join(tempDirectory, "sticker-with-metadata.webp");
+            const audioPath = path.join(tempDirectory, "sound.ogg");
 
             await fs.writeFile(inputPath, sourceBuffer);
-            await runFFmpeg(buildVideoMessageArgs(inputPath, outputPath));
 
-            const videoBuffer = await fs.readFile(outputPath);
-            if (!videoBuffer.length) {
-                throw new Error("The converted video is empty.");
+            const conversions = await Promise.allSettled([
+                runFFmpeg(buildVideoStickerArgs(inputPath, stickerPath)),
+                runFFmpeg(buildAudioStickerArgs(inputPath, audioPath))
+            ]);
+            const failedConversion = conversions.find((result) => result.status === "rejected");
+            if (failedConversion) throw failedConversion.reason;
+
+            await addStickerMetadata(stickerPath, finalStickerPath);
+
+            const [stickerBuffer, audioBuffer] = await Promise.all([
+                fs.readFile(finalStickerPath),
+                fs.readFile(audioPath)
+            ]);
+
+            if (!stickerBuffer.length || stickerBuffer.length > MAX_STICKER_BYTES) {
+                throw new Error("The generated sticker exceeds WhatsApp's 1 MB sticker limit.");
+            }
+
+            if (!audioBuffer.length || audioBuffer.length > MAX_AUDIO_BYTES) {
+                throw new Error("The generated audio exceeds WhatsApp's 1 MB sound limit.");
             }
 
             await sock.sendMessage(
                 jid,
                 {
-                    video: videoBuffer,
-                    mimetype: "video/mp4"
+                    sticker: stickerBuffer,
+                    sound: audioBuffer
                 },
                 { quoted: message }
             );
@@ -210,16 +291,16 @@ export const audioSticker = {
             await react(sock, message, "✅");
 
             console.log(
-                `[SPIDER-MD] Video clip created | video and audio: up to ${MAX_VIDEO_SECONDS}s`
+                `[SPIDER-MD] Audio sticker created | video animation: ${MAX_VIDEO_STICKER_SECONDS}s | audio: up to ${MAX_AUDIO_SECONDS}s`
             );
         } catch (error) {
-            console.error("[SPIDER-MD] Video clip error:", error);
+            console.error("[SPIDER-MD] Audio sticker error:", error);
             await react(sock, message, "❌");
             await sendText(
                 sock,
                 jid,
                 message,
-                "_Could not create the video clip. Make sure the video contains an audio track and try again._"
+                "_Could not create the audio sticker. Make sure the video contains an audio track and try a shorter video._"
             );
         } finally {
             if (tempDirectory) {
