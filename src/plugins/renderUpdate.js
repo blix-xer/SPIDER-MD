@@ -296,6 +296,7 @@ export const renderUpdatePlugin = {
     aliases: ["redeploy"],
     category: "GENERAL",
     description: "Check for SPIDER-MD updates or install available updates",
+    ownerOnly: true,
 
     async execute(sock, message, args = []) {
         if (getUpdateProvider() === "unsupported") {
@@ -310,7 +311,7 @@ export const renderUpdatePlugin = {
             const updateInfo = await getAvailableUpdates();
 
             if (!updateInfo.latestCommit) {
-                return sendReply(sock, message, "Could not identify the latest commit on this Render branch.");
+                return sendReply(sock, message, "Could not identify the latest commit on this deployment branch.");
             }
 
             if (args[0]?.toLowerCase() === "now") {
