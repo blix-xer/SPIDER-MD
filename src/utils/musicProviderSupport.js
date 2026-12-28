@@ -1,8 +1,8 @@
 const API_BASES = [
     process.env.NORA_API || "https://nora-api-3u2w.onrender.com",
     process.env.KIRAXMD_API || "https://kiraxmd-api.onrender.com"
-].map(value => String(value || "").replace(/\\/+$/, ""))
- .filter((value, index, values) => /^https?:\\/\\//i.test(value) && values.indexOf(value) === index);
+].map(value => String(value || "").replace(/\/+$/, ""))
+ .filter((value, index, values) => /^https?:\/\//i.test(value) && values.indexOf(value) === index);
 
 const USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36";
@@ -17,15 +17,15 @@ function isRetryable(error) {
 function extractVideoId(value) {
     try {
         const url = new URL(value);
-        const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+        const host = url.hostname.toLowerCase().replace(/^www\./, "");
         if (!["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"].includes(host)) return null;
 
         let id = null;
         if (host === "youtu.be") id = url.pathname.split("/").filter(Boolean)[0];
         else if (url.pathname === "/watch") id = url.searchParams.get("v");
-        else id = url.pathname.match(/^\\/(?:shorts|live|embed|v)\\/([\\w-]{11})/)?.[1];
+        else id = url.pathname.match(/^\/(?:shorts|live|embed|v)\/([\w-]{11})/)?.[1];
 
-        return /^[\\w-]{11}$/.test(id || "") ? id : null;
+        return /^[\w-]{11}$/.test(id || "") ? id : null;
     } catch {
         return null;
     }
@@ -58,13 +58,13 @@ function getMediaUrl(data, kind) {
     }
 
     if (!candidate && typeof data?.url === "string") candidate = data.url;
-    if (typeof candidate !== "string" || !/^https?:\\/\\//i.test(candidate)) {
+    if (typeof candidate !== "string" || !/^https?:\/\//i.test(candidate)) {
         throw new Error("Music provider did not return a valid " + kind + " media URL.");
     }
     return candidate;
 }
 
-const IP_LOCKED_HOSTS = /(?:^|\\.)(?:yt-dl\\.click|cnv\\.cx|googlevideo\\.com)$/i;
+const IP_LOCKED_HOSTS = /(?:^|\.)(?:yt-dl\.click|cnv\.cx|googlevideo\.com)$/i;
 
 function getStreamUrl(rawUrl, kind = "video", base = API_BASES[0]) {
     const parsed = new URL(rawUrl);
@@ -171,7 +171,7 @@ export async function searchNoraYouTube(query) {
     return entries.map(item => {
         const rawUrl = item?.url || item?.webpage_url || "";
         const id = item?.videoId || item?.id || extractVideoId(rawUrl);
-        if (!id || !/^[\\w-]{11}$/.test(id)) return null;
+        if (!id || !/^[\w-]{11}$/.test(id)) return null;
 
         return {
             title: item?.title || item?.fulltitle || "YouTube Video",
