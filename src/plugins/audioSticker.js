@@ -257,10 +257,12 @@ export const audioSticker = {
 
             await fs.writeFile(inputPath, sourceBuffer);
 
-            await Promise.all([
+            const conversions = await Promise.allSettled([
                 runFFmpeg(buildVideoStickerArgs(inputPath, stickerPath)),
                 runFFmpeg(buildAudioStickerArgs(inputPath, audioPath))
             ]);
+            const failedConversion = conversions.find((result) => result.status === "rejected");
+            if (failedConversion) throw failedConversion.reason;
 
             await addStickerMetadata(stickerPath, finalStickerPath);
 
