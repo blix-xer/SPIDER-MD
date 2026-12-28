@@ -334,7 +334,6 @@ export const spotify = {
                     {
                         audio: track.buffer,
                         fileName: String(title).replace(/[^\w .-]/g, "").slice(0, 100) + ".mp3",
-                        fileName: String(title).replace(/[\\\\/:*?"<>|]+/g, "").slice(0, 100) + ".mp3",
                         ptt: false
                     },
                     { quoted: message }
