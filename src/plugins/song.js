@@ -474,7 +474,7 @@ async function performDownload(sock, message, pending, choice) {
                 jid,
                 {
                     audio: result.buffer,
-                    mimetype: "audio/mpeg",
+                    fileName: String(track.title || result.title || "song").replace(/[^\w .-]/g, "").slice(0, 100) + ".mp3",
                     fileName: String(track.title || result.title || "song").replace(/[\\\\/:*?"<>|]+/g, "").slice(0, 100) + ".mp3",
                     ptt: false
                 },
