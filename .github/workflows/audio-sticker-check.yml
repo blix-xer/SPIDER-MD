@@ -1,9 +1,9 @@
-name: Audio sticker command checks
+name: 30-second video command checks
 
 on:
   push:
     branches:
-      - feature/audio-sticker-as
+      - fix/as-30-second-video
     paths:
       - "src/plugins/audioSticker.js"
       - "src/commandHandler.js"
@@ -37,7 +37,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
-      - name: Check audio sticker syntax
+      - name: Check video command syntax
         run: |
           node --check src/plugins/audioSticker.js
           node --check src/commandHandler.js
