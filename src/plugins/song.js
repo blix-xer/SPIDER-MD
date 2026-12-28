@@ -1,4 +1,4 @@
-import { searchNoraYouTube, downloadNoraVideo, downloadNoraSpotifyAudio } from "../utils/musicProviderSupport.js";
+import { searchNoraYouTube, downloadNoraAudio, downloadNoraVideo, downloadNoraSpotifyAudio } from "../utils/musicProviderSupport.js";
 
 
 const pendingSelections = new Map();
@@ -465,18 +465,19 @@ async function performDownload(sock, message, pending, choice) {
         );
 
         if (choice === "1") {
-            const audioQuery = (track.title + " " + (track.description || "")).trim();
-            const source = track.sourceUrl || audioQuery;
-            const result = await downloadNoraSpotifyAudio(source, 50 * 1024 * 1024);
-            if (!result?.buffer?.length) throw new Error("Music provider returned empty audio.");
+            let audioBuffer;
+            if (isSpotifyUrl(track.sourceUrl)) {
+                const result = await downloadNoraSpotifyAudio(track.sourceUrl, 50 * 1024 * 1024);
+                audioBuffer = result?.buffer;
+            } else {
+                const videoUrl = pending.video?.url || ("https://www.youtube.com/watch?v=" + pending.video?.videoId);
+                audioBuffer = await downloadNoraAudio(videoUrl, 50 * 1024 * 1024);
+            }
+            if (!audioBuffer?.length) throw new Error("Music provider returned empty audio.");
 
             await sock.sendMessage(
                 jid,
-                {
-                    audio: result.buffer,
-                    fileName: String(track.title || result.title || "song").replace(/[^\w .-]/g, "").slice(0, 100) + ".mp3",
-                    ptt: false
-                },
+                { audio: audioBuffer, mimetype: "audio/mpeg", fileName: "song.mp3", ptt: false },
                 { quoted: status }
             );
             console.log("[SPIDER-MD] Song audio delivered through Nora/Kira provider");        } else {
