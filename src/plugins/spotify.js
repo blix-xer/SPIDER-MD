@@ -333,6 +333,7 @@ export const spotify = {
                     jid,
                     {
                         audio: track.buffer,
+                        mimetype: "audio/mpeg",
                         fileName: String(title).replace(/[^\w .-]/g, "").slice(0, 100) + ".mp3",
                         ptt: false
                     },
@@ -364,7 +365,7 @@ export const spotify = {
                 sock,
                 jid,
                 message,
-                `❌ *SONG DOWNLOAD FAILED*\n\n${getFriendlyError(error)}`
+                `❌ *SPOTIFY DOWNLOAD FAILED*\n\n${getFriendlyError(error)}`
             );
         }
     }
