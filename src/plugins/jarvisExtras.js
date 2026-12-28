@@ -273,3 +273,22 @@ async function saveQuoted(sock, message) {
         );
     }
 }
+
+export const jarvisExtraPlugins = [
+    {
+        name: "wm",
+        category: "WHATSAPP",
+        description: "Generate a WhatsApp chat link for a replied-to, mentioned, or specified user.",
+        async execute(sock, message, args) {
+            return wame(sock, message, args);
+        }
+    },
+    {
+        name: "save",
+        category: "WHATSAPP",
+        description: "Save a replied-to message to the bot owner's WhatsApp chat without carrying over media captions.",
+        async execute(sock, message) {
+            return saveQuoted(sock, message);
+        }
+    }
+];
