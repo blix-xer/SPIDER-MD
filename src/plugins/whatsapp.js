@@ -375,99 +375,6 @@ async function setNameCommand(sock, message, args) {
     return reply(sock, message, "_Profile name updated_");
 }
 
-async function saveCommand(sock, message) {
-    const quoted = quotedMessage(message);
-
-    if (!quoted) {
-        return reply(sock, message, "Reply to a message to save it.");
-    }
-
-    const ownId = sock.user?.id || sock.user?.jid;
-    if (!ownId || !String(ownId).includes("@")) {
-        return reply(sock, message, "Could not identify the bot's own WhatsApp chat.");
-    }
-
-    const [userPart, serverPart] = String(ownId).split("@");
-    const selfJid = `${userPart.split(":")[0]}@${serverPart}`;
-    const content = unwrap(quoted.message) || {};
-
-    const mediaTypes = [
-        ["imageMessage", "image"],
-        ["videoMessage", "video"],
-        ["documentMessage", "document"],
-        ["audioMessage", "audio"],
-        ["stickerMessage", "sticker"]
-    ];
-
-    const mediaEntry = mediaTypes.find(([key]) => content[key]);
-
-    // Keep Jarvis's forward behavior for text and other non-media messages.
-    if (!mediaEntry) {
-        return sock.sendMessage(selfJid, { forward: quoted });
-    }
-
-    const [messageType, mediaType] = mediaEntry;
-    const mediaInfo = content[messageType];
-
-    try {
-        const buffer = await downloadMediaMessage(
-            quoted,
-            "buffer",
-            {},
-            { reuploadRequest: sock.updateMediaMessage }
-        );
-
-        if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
-            throw new Error("Downloaded media was empty.");
-        }
-
-        let payload;
-
-        switch (mediaType) {
-            case "image":
-                payload = {
-                    image: buffer,
-                    mimetype: mediaInfo.mimetype || "image/jpeg"
-                };
-                break;
-            case "video":
-                payload = {
-                    video: buffer,
-                    mimetype: mediaInfo.mimetype || "video/mp4",
-                    ...(mediaInfo.gifPlayback ? { gifPlayback: true } : {}),
-                    ...(mediaInfo.ptv ? { ptv: true } : {})
-                };
-                break;
-            case "document":
-                payload = {
-                    document: buffer,
-                    mimetype: mediaInfo.mimetype || "application/octet-stream",
-                    fileName: mediaInfo.fileName || "saved-file"
-                };
-                break;
-            case "audio":
-                payload = {
-                    audio: buffer,
-                    mimetype: mediaInfo.mimetype || "audio/ogg; codecs=opus",
-                    ptt: Boolean(mediaInfo.ptt)
-                };
-                break;
-            default:
-                payload = { sticker: buffer };
-                break;
-        }
-
-        // Re-send media without the original WhatsApp caption or promotional text.
-        return await sock.sendMessage(selfJid, payload);
-    } catch (error) {
-        console.error(
-            "[SPIDER-MD] Save command failed:",
-            error?.message || error
-        );
-        return reply(sock, message, "Could not save this media. Please try again.");
-    }
-}
-
 async function forwardCommand(sock, message, args) {
     const quoted = quotedMessage(message);
 
@@ -854,7 +761,6 @@ export const whatsappPlugins = [
     makePlugin("unblock", ["unblk"], unblockCommand),
     makePlugin("setbio", [], setBioCommand),
     makePlugin("setname", [], setNameCommand),
-    makePlugin("save", [], saveCommand),
     makePlugin("forward", [], forwardCommand),
     makePlugin("caption", [], captionCommand),
     makePlugin("msgpin", [], msgPinCommand)
