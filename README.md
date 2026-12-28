@@ -27,11 +27,11 @@ The project is designed to run on cloud hosting platforms, Linux servers, Docker
 - Group management and moderation
 - Greetings, AFK, and messaging automation
 - Runtime configuration and recovery utilities
-- Docker and Render deployment support
+- Docker-based deployment support for long-running container hosts
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22.13 or newer (Node.js 24 recommended)
 - Git
 - FFmpeg
 - Python 3 (required by the yt-dlp script used in the Docker image)
@@ -96,11 +96,15 @@ The Blueprint asks only for `DATABASE_URL`, `RENDER_API_KEY`, `RENDER_NAME`, and
 
 **Shared media and storage:** SPIDER-MD uses the central SPIDER-API service for Spotify video downloads and `.url` uploads. The central API keeps its own `SUPABASE_URL` and `SUPABASE_SECRET_KEY` on the API service and uses the existing Supabase Storage configuration. Those credentials are not copied into bot forks. Other download commands continue using their existing public providers or the bot's installed media tools. The public API routes have request and concurrency limits.
 
-**Render update command:** the owner-only `.update` command checks the connected repository branch and lists available commits. Use `.update now` to deploy the latest available commit. The command uses Render's automatically supplied `RENDER_SERVICE_ID` when available and can resolve the service by `RENDER_NAME` using the Render API as a fallback. The `RENDER_API_KEY` must allow service read access and deployments. GitHub comparisons go through the shared SPIDER-API service, so deployers do not need their own GitHub token. The API maintainer can optionally configure one `GITHUB_TOKEN` on the central SPIDER-API Render service to increase GitHub API rate limits; never add it to the public repository. A persistent `DATABASE_URL` is required for the completion notification after a restart. The updater checks the repository and branch connected to the Render service; it does not sync upstream commits into a separate fork.
+**Cross-platform update command:** `.update` is owner-only on each bot instance. It checks the repository and branch connected to that deployment; `.update now` requests a deployment of the latest commit available on that same branch. Render uses `RENDER_API_KEY` (and `RENDER_NAME` only if `RENDER_SERVICE_ID` is not supplied). Railway uses a Railway project token scoped to the target environment, stored as `RAILWAY_API_TOKEN`; Railway's built-in service, environment, branch, repository, and commit variables are detected automatically. Both providers use the central SPIDER-API GitHub comparison endpoint, so deployers do not need their own GitHub token. A persistent PostgreSQL or MongoDB `DATABASE_URL` is required for the completion notification after the restart. For another host with a secure deploy-hook URL, configure `SPIDER_UPDATE_HOOK_URL`, `SPIDER_GIT_REPO`, `SPIDER_GIT_BRANCH`, and `SPIDER_GIT_COMMIT`; set `SPIDER_UPDATE_HOOK_METHOD` to `GET` only when the provider requires it (default `POST`). Generic hooks trigger the host's configured deployment and must be configured to deploy the connected branch. The updater does not silently rewrite a user's fork: if a deployment is connected to a fork, that fork must first contain the upstream commits. The optional `GITHUB_TOKEN` belongs only on the central SPIDER-API service, never in this public repository.
 
 **Monitoring with Better Stack:** after deployment, create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. SPIDER-MD already exposes this health endpoint, so no Better Stack API key or extra bot plugin is required. This endpoint confirms that the web process is responding; it does not prove that the WhatsApp session is connected. Better Stack alerts are for monitoring, not a guarantee that a free Render service will stay continuously awake.
 
 **Audio configuration:** SPIDER-MD currently reads `BOT_INFO` for bot identity and optional media URL. JARVIS's `AUDIO_DATA` format is not currently consumed, so it is not requested as an unused variable.
+
+### Railway
+
+Railway is configured by `railway.json` and builds the included Dockerfile, which supplies Node 24, FFmpeg, Python, and yt-dlp. Connect the `blix-xer/SPIDER-MD` repository (or your maintained fork) to a persistent Railway service. Set your private `SESSION_ID` and a persistent `DATABASE_URL`; use a Railway volume mounted at `/app/data` if you intentionally use local file storage. The `/health` endpoint is configured as the Railway health check. For `.update now`, create a Railway project token scoped to this environment and add it as `RAILWAY_API_TOKEN`. Do not use an account-wide token when a project token is sufficient.
 
 ### Docker
 
@@ -127,6 +131,10 @@ A process manager or service supervisor can be used to restart the process when 
 Install Node.js, Git, FFmpeg, and yt-dlp in Termux. Clone the repository, install dependencies, configure the bot, and run `npm start`.
 
 Android background restrictions, battery management, storage, and network conditions can affect long-running operation.
+
+### Supported hosting model
+
+SPIDER-MD is a persistent Baileys client, not a serverless request handler. It needs a continuously running Node.js process and outbound network access for its WhatsApp connection. The included Dockerfile is the preferred deployment on long-running container hosts such as Railway, Render, Fly.io, Koyeb, Northflank, and Docker-capable VPS/container services. Buildpack-based Node hosts can use `.node-version` and `Procfile`, but must separately provide FFmpeg and yt-dlp if media commands are required. Serverless-only runtimes such as Vercel Functions, Netlify Functions, and Cloudflare Workers are not supported for the live WhatsApp socket; an HTTP health endpoint alone does not make a serverless runtime suitable. Free-tier sleep, restart, CPU, memory, disk, and network policies remain host-dependent and cannot be overridden by SPIDER-MD.
 
 ## Configuration
 
