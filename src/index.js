@@ -436,9 +436,11 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
     if (!jid) return false;
 
     if (jid.endsWith("@g.us") && !key?.fromMe) {
-        void handleSlowmodeMessage(sock, rawMessage).catch(error => {
+        try {
+            if (await handleSlowmodeMessage(sock, rawMessage)) return true;
+        } catch (error) {
             console.error("[SPIDER-MD] Slowmode handler failed:", error?.message || error);
-        });
+        }
     }
 
     if (jid === "status@broadcast") {
