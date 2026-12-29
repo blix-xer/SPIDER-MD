@@ -73,6 +73,7 @@ import { jarvisExtraPlugins } from "./plugins/jarvisExtras.js";
 import { ai } from "./plugins/ai.js";
 import { tiktok } from "./plugins/tiktokDownloader.js";
 import { itt } from "./plugins/itt.js";
+import { advancedCommandPlugins } from "./plugins/advancedCommands.js";
 
 const pluginList = [
     ping,
@@ -130,7 +131,8 @@ const pluginList = [
     ...jarvisExtraPlugins,
     ai,
     tiktok,
-    itt
+    itt,
+    ...advancedCommandPlugins
 ];
 
 const commandMap = new Map();
