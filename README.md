@@ -198,3 +198,13 @@ SPIDER-MD is distributed under the MIT License. See the [LICENSE](LICENSE) file 
 - Owner-only `.filter add "trigger" "reply"`, `.filter list`, and `.filter del "trigger"` manage chat-specific automatic replies. Filters only run for incoming non-command messages and are disabled for non-owner automation while the bot is in private mode.
 - Owner-only `.pdf Your text here` creates a simple text PDF and sends it as a document. This first version supports text, not image-to-PDF conversion.
 - Filter and schedule stores are local runtime data and are excluded from Git. The existing `.whois` command was already present, so it was retained rather than duplicated.
+
+
+### Advanced commands
+
+- `.translate <language-code> <text>` translates up to 450 characters using the free MyMemory translation service. You can also reply to a text message. The command expects a two-letter language code, optionally followed by a region (for example `hi`, `es`, or `pt-br`). Translation requests are sent to the external provider.
+- `.define <word>` looks up an English word using the free Dictionary API.
+- `.thumbnail [seconds]` creates a JPEG thumbnail from a replied video using the host's FFmpeg installation. The default timestamp is one second; video downloads are limited to 64 MB.
+- `.slowmode <3-3600>` enables a per-member message interval in a group; `.slowmode status` checks it and `.slowmode off` disables it. Group admins are exempt. The bot must be a group admin so it can remove messages that violate the interval. Settings are stored in `data/slowmode.json`.
+
+These commands depend on third-party services or host capabilities as documented. Provider availability, rate limits, and network access can affect results.
