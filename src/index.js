@@ -21,7 +21,7 @@ import { reportRecoveryResult } from "./utils/autoRecovery.js";
 import { notifyRenderUpdateCompleted } from "./plugins/renderUpdate.js";
 import { handleVoicemailCall, trackEditedMessages } from "./plugins/utilityExtras.js";
 
-import { handleMessage } from "./commandHandler.js";
+import { handleMessage, invalidateGroupMetadataCache } from "./commandHandler.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
 import { storeIncomingMessage } from "./utils/messageStore.js";
 import { reviveBuffers } from "./utils/viewOnce.js";
@@ -731,6 +731,8 @@ function registerParticipantListener(sock) {
         "group-participants.update",
         async update => {
             if (activeSocket !== sock) return;
+
+            invalidateGroupMetadataCache(update?.id);
 
             console.log(
                 "[SPIDER-MD] Participant event:",
