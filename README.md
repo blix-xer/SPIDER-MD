@@ -259,3 +259,11 @@ These commands depend on third-party services or host capabilities as documented
 - `.voicemail set` — reply to an audio/voice message to save it; `.voicemail on|off|reset` manages it. An enabled voicemail rejects the incoming call and then sends the saved audio in WhatsApp chat; it does not play audio inside the call.
 - `.apk app name` — opens an official Google Play search. SPIDER-MD does not download or sideload APK files.
 
+
+
+### SPIDER Bridge and Receipt
+
+- `.bridge create` generates a one-use connection code in a group. A group admin in the other group runs `.bridge connect CODE` to activate the link. Both setup actions require admin permission.
+- `.bridge status`, `.bridge post message`, and `.bridge disconnect` manage the link. Only explicit announcements posted by a group admin are sent to the partner group; ordinary chat messages are never relayed. Posts are limited to one every 20 seconds and 1500 characters.
+- `.receipt start` is used as a reply to the message that needs acknowledgement. Members use `.ack RECEIPT_ID` (optionally followed by a short note). `.receipt status [ID]` reports acknowledgements; admins can use `.receipt remind ID` and `.receipt close ID`.
+- Bridge and Receipt data use the configured persistent database. Receipt records are isolated per group. Acknowledgements are explicit responses, not WhatsApp read receipts.

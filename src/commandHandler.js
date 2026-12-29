@@ -79,6 +79,7 @@ import { vaultPlugin } from "./plugins/vault.js";
 import { shieldPlugin, handleShieldMessage } from "./plugins/shield.js";
 import { flowPlugin, handleFlowMessage } from "./plugins/flow.js";
 import { utilityExtraPlugins } from "./plugins/utilityExtras.js";
+import { bridgePlugin, receiptPlugin, acknowledgePlugin } from "./plugins/coordination.js";
 
 const pluginList = [
     ping,
@@ -142,6 +143,9 @@ const pluginList = [
     vaultPlugin,
     shieldPlugin,
     flowPlugin,
+    bridgePlugin,
+    receiptPlugin,
+    acknowledgePlugin,
     ...utilityExtraPlugins
 ];
 
