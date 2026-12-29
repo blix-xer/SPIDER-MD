@@ -1,0 +1,239 @@
+import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { getKnownContactJids } from "../utils/contacts.js";
+
+const STATUS_JID = "status@broadcast";
+
+function unwrapMessage(content) {
+    let current = content || {};
+
+    for (let i = 0; i < 12; i++) {
+        const wrapped =
+            current.ephemeralMessage?.message ||
+            current.viewOnceMessage?.message ||
+            current.viewOnceMessageV2?.message ||
+            current.viewOnceMessageV2Extension?.message ||
+            current.documentWithCaptionMessage?.message ||
+            current.groupStatusMessageV2?.message ||
+            current.groupStatusMessage?.message;
+
+        if (!wrapped) break;
+        current = wrapped;
+    }
+
+    return current;
+}
+
+function getQuotedContext(message) {
+    const current = unwrapMessage(message?.message);
+
+    return (
+        current.extendedTextMessage?.contextInfo ||
+        current.imageMessage?.contextInfo ||
+        current.videoMessage?.contextInfo ||
+        current.documentMessage?.contextInfo ||
+        current.audioMessage?.contextInfo ||
+        current.stickerMessage?.contextInfo ||
+        null
+    );
+}
+
+function getMediaDetails(quotedMessage) {
+    const content = unwrapMessage(quotedMessage);
+
+    if (content.imageMessage) {
+        return {
+            type: "image",
+            caption: content.imageMessage.caption || ""
+        };
+    }
+
+    if (content.videoMessage) {
+        return {
+            type: "video",
+            caption: content.videoMessage.caption || ""
+        };
+    }
+
+    const document = content.documentMessage;
+    const mime = String(document?.mimetype || "").toLowerCase();
+
+    if (document && mime.startsWith("image/")) {
+        return {
+            type: "image",
+            caption: document.caption || ""
+        };
+    }
+
+    if (document && mime.startsWith("video/")) {
+        return {
+            type: "video",
+            caption: document.caption || ""
+        };
+    }
+
+    return null;
+}
+
+function normalizeJid(value) {
+    return String(value || "")
+        .replace(/:\\d+@/, "@")
+        .trim()
+        .toLowerCase();
+}
+
+async function getStatusRecipients(sock, chatJid) {
+    const recipients = new Set(getKnownContactJids());
+
+    if (chatJid?.endsWith("@s.whatsapp.net")) {
+        recipients.add(normalizeJid(chatJid));
+    } else if (chatJid?.endsWith("@g.us")) {
+        try {
+            const metadata = await sock.groupMetadata(chatJid);
+
+            for (const participant of metadata.participants || []) {
+                const jid = normalizeJid(
+                    participant.id ||
+                    participant.jid ||
+                    participant.phoneNumber
+                );
+
+                if (jid.endsWith("@s.whatsapp.net")) {
+                    recipients.add(jid);
+                }
+            }
+        } catch (error) {
+            console.warn(
+                "[SPIDER-MD] Could not load group contacts for .sts:",
+                error?.message || error
+            );
+        }
+    }
+
+    for (const ownJid of [
+        sock?.user?.id,
+        sock?.user?.phoneNumber
+    ]) {
+        if (ownJid) recipients.delete(normalizeJid(ownJid));
+    }
+
+    return [...recipients];
+}
+
+async function sendReply(sock, jid, message, text) {
+    return sock.sendMessage(
+        jid,
+        { text },
+        { quoted: message }
+    );
+}
+
+export const sts = {
+    name: "sts",
+    category: "WHATSAPP",
+    description: "Post a replied image or video to WhatsApp status",
+
+    async execute(sock, message) {
+        const jid = message?.key?.remoteJid;
+
+        if (!jid) return;
+
+        const context = getQuotedContext(message);
+        const quotedMessage = context?.quotedMessage;
+
+        if (!quotedMessage || !context?.stanzaId) {
+            return sendReply(
+                sock,
+                jid,
+                message,
+                "_Reply to a photo or video with .sts._"
+            );
+        }
+
+        const media = getMediaDetails(quotedMessage);
+
+        if (!media) {
+            return sendReply(
+                sock,
+                jid,
+                message,
+                "_Supported media: photos and videos. Audio, voice notes, stickers and other documents cannot be posted directly as WhatsApp status._"
+            );
+        }
+
+        const quotedKey = {
+            remoteJid: context.remoteJid || jid,
+            id: context.stanzaId,
+            fromMe: !context.participant
+        };
+
+        if (context.participant) {
+            quotedKey.participant = context.participant;
+        }
+
+        if (context.participantAlt) {
+            quotedKey.participantAlt = context.participantAlt;
+        }
+
+        try {
+            const recipients = await getStatusRecipients(sock, jid);
+
+            if (!recipients.length) {
+                throw new Error(
+                    "No WhatsApp contacts are available for status delivery yet. Let the bot receive messages from contacts first."
+                );
+            }
+
+            const buffer = await downloadMediaMessage(
+                {
+                    key: quotedKey,
+                    message: quotedMessage
+                },
+                "buffer",
+                {},
+                {
+                    reuploadRequest: sock.updateMediaMessage
+                }
+            );
+
+            if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+                throw new Error("The replied media could not be downloaded.");
+            }
+
+            const payload = media.type === "image"
+                ? {
+                    image: buffer,
+                    ...(media.caption ? { caption: media.caption } : {})
+                }
+                : {
+                    video: buffer,
+                    ...(media.caption ? { caption: media.caption } : {})
+                };
+
+            await sock.sendMessage(
+                STATUS_JID,
+                payload,
+                { statusJidList: recipients }
+            );
+
+            console.log(
+                `[SPIDER-MD] WhatsApp status published: ${media.type} | recipients=${recipients.length}`
+            );
+
+            return sendReply(
+                sock,
+                jid,
+                message,
+                "_Your photo/video has been posted to WhatsApp status._"
+            );
+        } catch (error) {
+            console.error("[SPIDER-MD] .sts command failed:", error);
+
+            return sendReply(
+                sock,
+                jid,
+                message,
+                `_Could not post the status: ${String(error?.message || error).slice(0, 220)}_`
+            );
+        }
+    }
+};
