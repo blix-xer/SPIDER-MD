@@ -81,25 +81,41 @@ function normalizeJid(value) {
         .toLowerCase();
 }
 
-async function getStatusRecipients(sock, chatJid) {
-    const recipients = new Set(getKnownContactJids());
+function isUserJid(value) {
+    return /@(?:s\\.whatsapp\\.net|lid)$/i.test(normalizeJid(value));
+}
 
-    if (chatJid?.endsWith("@s.whatsapp.net")) {
-        recipients.add(normalizeJid(chatJid));
-    } else if (chatJid?.endsWith("@g.us")) {
+async function getStatusRecipients(sock, message) {
+    const key = message?.key || {};
+    const chatJid = normalizeJid(key.remoteJid);
+    const recipients = new Set();
+
+    const addRecipient = value => {
+        const normalized = normalizeJid(value);
+        if (isUserJid(normalized)) recipients.add(normalized);
+    };
+
+    for (const contactJid of getKnownContactJids()) {
+        addRecipient(contactJid);
+    }
+
+    // In Baileys 7, private chats may use @lid instead of @s.whatsapp.net.
+    // The primary remoteJid is the preferred addressing form; do not add
+    // remoteJidAlt as well, which could create mixed PN/LID recipients.
+    if (chatJid.endsWith("@s.whatsapp.net") || chatJid.endsWith("@lid")) {
+        addRecipient(chatJid);
+    } else if (chatJid.endsWith("@g.us")) {
         try {
             const metadata = await sock.groupMetadata(chatJid);
 
             for (const participant of metadata.participants || []) {
-                const jid = normalizeJid(
+                // Baileys 7's participant.id is the preferred JID and may
+                // be a LID. phoneNumber is an alternate, not an extra target.
+                addRecipient(
                     participant.id ||
                     participant.jid ||
                     participant.phoneNumber
                 );
-
-                if (jid.endsWith("@s.whatsapp.net")) {
-                    recipients.add(jid);
-                }
             }
         } catch (error) {
             console.warn(
@@ -111,6 +127,7 @@ async function getStatusRecipients(sock, chatJid) {
 
     for (const ownJid of [
         sock?.user?.id,
+        sock?.user?.lid,
         sock?.user?.phoneNumber
     ]) {
         if (ownJid) recipients.delete(normalizeJid(ownJid));
@@ -175,11 +192,11 @@ export const sts = {
         }
 
         try {
-            const recipients = await getStatusRecipients(sock, jid);
+            const recipients = await getStatusRecipients(sock, message);
 
             if (!recipients.length) {
                 throw new Error(
-                    "No WhatsApp contacts are available for status delivery yet. Let the bot receive messages from contacts first."
+                    "No eligible WhatsApp recipients were found. Send .sts from a private chat or a group with available participants."
                 );
             }
 
