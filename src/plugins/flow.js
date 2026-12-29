@@ -29,7 +29,15 @@ export function findFlowMatch(rules, text) {
 }
 
 async function readRules(chat) {
-    return await getChatSetting(chat, KEY) || { enabled: false, rules: [] };
+    const stored = await getChatSetting(chat, KEY);
+    return {
+        enabled: stored?.enabled === true,
+        rules: Array.isArray(stored?.rules) ? stored.rules.filter(rule =>
+            rule && typeof rule.id === "string" &&
+            typeof rule.trigger === "string" &&
+            typeof rule.response === "string"
+        ).slice(0, MAX_RULES) : []
+    };
 }
 
 async function writeRules(chat, store) {
