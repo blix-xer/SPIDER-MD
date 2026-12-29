@@ -202,7 +202,7 @@ async function sendStatusAndWaitForAck(sock, payload, recipients) {
         return sent;
     } finally {
         if (timeout) clearTimeout(timeout);
-        sock.ev.removeListener("messages.update", onMessagesUpdate);
+        sock.ev.off("messages.update", onMessagesUpdate);
     }
 }
 
