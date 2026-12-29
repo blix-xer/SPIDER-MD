@@ -76,6 +76,8 @@ import { itt } from "./plugins/itt.js";
 import { advancedCommandPlugins } from "./plugins/advancedCommands.js";
 import { calendarPlugin } from "./plugins/calendar.js";
 import { vaultPlugin } from "./plugins/vault.js";
+import { shieldPlugin, handleShieldMessage } from "./plugins/shield.js";
+import { flowPlugin, handleFlowMessage } from "./plugins/flow.js";
 
 const pluginList = [
     ping,
@@ -136,7 +138,9 @@ const pluginList = [
     itt,
     ...advancedCommandPlugins,
     calendarPlugin,
-    vaultPlugin
+    vaultPlugin,
+    shieldPlugin,
+    flowPlugin
 ];
 
 const commandMap = new Map();
@@ -339,6 +343,10 @@ export async function handleMessage(sock, message, eventType = "notify") {
         if (!effectiveText) return;
 
         if (eventType === "notify" && text && !text.startsWith(prefix) && !text.startsWith(">")) {
+            const shielded = await handleShieldMessage(sock, message);
+            if (shielded) return;
+            const flowed = await handleFlowMessage(sock, message);
+            if (flowed) return;
             const filtered = await handleMessageFilters(sock, message);
             if (filtered) return;
         }
