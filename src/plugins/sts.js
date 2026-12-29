@@ -76,7 +76,7 @@ function getMediaDetails(quotedMessage) {
 
 function normalizeJid(value) {
     return String(value || "")
-        .replace(/:\\d+@/, "@")
+        .replace(/:\d+@/, "@")
         .trim()
         .toLowerCase();
 }
