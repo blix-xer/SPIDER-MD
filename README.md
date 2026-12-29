@@ -235,14 +235,16 @@ These commands depend on third-party services or host capabilities as documented
 - `.shield status` shows the protection settings for the current group.
 - `.shield on` enables duplicate-message and mass-mention protection. Link blocking stays off until an admin explicitly enables it.
 - `.shield off` disables automatic moderation.
-- `.shield config links on|off`, `.shield config duplicates on|off`, and `.shield config mentions on|off` configure individual protections.
-- Shield settings are stored per group in the configured database. Group admins are exempt. Automatic message deletion only runs when the bot is a group admin; Shield does not automatically kick members.
+- `.shield config links on|off`, `.shield config duplicates on|off`, and `.shield config mentions on|off` configure individual protections. Link blocking is opt-in to reduce accidental removals.
+- `.shield log` shows the latest moderation events. Up to 50 events are retained per group.
+- Shield settings and audit events are stored per group in the configured database. Group admins are exempt. Automatic message deletion only runs when the bot is a group admin; Shield does not automatically kick members.
 
 ### SPIDER Flow
 
-- `.flow add trigger | response` creates a keyword-triggered reply for the current group.
+- `.flow add contains:trigger | reply:message` creates a case-insensitive contains trigger. Use `.flow add exact:phrase | reply:message` for exact matching.
+- `.flow add contains:trigger | react:👍` reacts to matching messages instead of replying.
 - `.flow list` lists rules; `.flow delete RULE_ID` removes one.
 - `.flow pause RULE_ID` and `.flow resume RULE_ID` pause or resume an individual rule.
 - `.flow on` and `.flow off` enable or pause all rules in the group.
-- Rules are stored per group in the configured database, have a 30-second cooldown, and are limited to 20 rules per group. Triggers are limited to 80 characters and responses to 800 characters.
+- Rules are stored per group in the configured database, have a 30-second cooldown, and are limited to 20 rules per group. Triggers are limited to 80 characters and responses or reactions to 800 characters (reactions are limited to 8 characters).
 - Both features require a configured persistent database for saved settings and are controlled by group admins.
