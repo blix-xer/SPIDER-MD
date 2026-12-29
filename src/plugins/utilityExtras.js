@@ -108,11 +108,15 @@ async function edit(sock, message, args) {
     const target = quoted(message);
     const text = args.join(" ").trim();
     if (!target || !text) return reply(sock, message, "Reply to one of the bot's messages: .edit new text");
-    if (target.key.fromMe !== true && target.key.participant !== sock.user?.id) {
-        return reply(sock, message, "I can only edit a message sent by this bot.");
-    }
+    const participant = String(target.key.participant || "").split("@")[0].split(":")[0];
+    const self = String(sock.user?.id || "").split("@")[0].split(":")[0];
+    const isPrivate = !String(message.key.remoteJid).endsWith("@g.us");
+    const isBotMessage = target.key.fromMe === true ||
+        (participant && self && participant === self) ||
+        (!participant && isPrivate);
+    if (!isBotMessage) return reply(sock, message, "I can only edit a message sent by this bot.");
     try {
-        await sock.sendMessage(message.key.remoteJid, { text, edit: target.key });
+        await sock.sendMessage(message.key.remoteJid, { text, edit: { ...target.key, fromMe: true } });
         return;
     } catch (error) {
         console.error("[SPIDER-MD] Edit failed:", error?.message || error);
