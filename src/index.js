@@ -29,7 +29,11 @@ import {
     updateStatusPrivacySetting,
     updateStatusContacts,
     updateStatusLidMapping,
-    resetStatusAudienceState
+    resetStatusAudienceState,
+    markStatusContactsComplete,
+    restoreStatusAudienceSnapshot,
+    getStatusAudienceSnapshot,
+    areStatusContactsComplete
 } from "./utils/contacts.js";
 import { createMessageScheduler } from "./utils/messageScheduler.js";
 import {
@@ -1212,6 +1216,11 @@ async function startSpider() {
             ["current"]
         );
 
+        const savedStatusContacts = await state.keys.get(
+            "spider-md-status-contacts",
+            ["current"]
+        );
+
         const hadRegisteredSession =
             state.creds.registered;
 
@@ -1248,6 +1257,10 @@ async function startSpider() {
 
         if (savedStatusPrivacy?.current) {
             updateStatusPrivacySetting(savedStatusPrivacy.current);
+        }
+
+        if (restoreStatusAudienceSnapshot(savedStatusContacts?.current)) {
+            console.log("[SPIDER-MD] Restored complete WhatsApp Status contact snapshot.");
         }
 
         // Save updated credentials.
@@ -1289,32 +1302,93 @@ async function startSpider() {
                     );
                 });
             }
+
+            if (areStatusContactsComplete()) {
+                void persistStatusContacts().catch(error => {
+                    console.error("[SPIDER-MD] Failed to persist updated Status contacts:", error?.message || error);
+                });
+            }
         });
 
         sock.ev.on("contacts.update", contacts => {
             if (activeSocket !== sock || !Array.isArray(contacts)) return;
             updateStatusContacts(contacts);
+
+            if (areStatusContactsComplete()) {
+                void persistStatusContacts().catch(error => {
+                    console.error("[SPIDER-MD] Failed to persist updated Status contacts:", error?.message || error);
+                });
+            }
         });
+
+        const persistStatusContacts = async () => {
+            if (!areStatusContactsComplete()) return;
+
+            await state.keys.set({
+                "spider-md-status-contacts": {
+                    current: getStatusAudienceSnapshot()
+                }
+            });
+        };
 
         sock.ev.on("messaging-history.set", ({
             contacts = [],
-            lidPnMappings = [],
-            isLatest = false
+            lidPnMappings = []
         } = {}) => {
             if (activeSocket !== sock) return;
 
-            updateStatusContacts(contacts, {
-                complete: isLatest === true
-            });
+            updateStatusContacts(contacts);
 
             for (const mapping of lidPnMappings) {
                 updateStatusLidMapping(mapping);
             }
+
+            if (areStatusContactsComplete()) {
+                void persistStatusContacts().catch(error => {
+                    console.error(
+                        "[SPIDER-MD] Failed to persist WhatsApp Status contacts:",
+                        error?.message || error
+                    );
+                });
+            }
+        });
+
+        sock.ev.on("messaging-history.status", event => {
+            if (
+                activeSocket !== sock ||
+                event?.status !== "complete"
+            ) return;
+
+            // Baileys 7 reports completion separately from history chunks.
+            // isLatest only describes a chunk and is not a completion signal.
+            markStatusContactsComplete();
+
+            void persistStatusContacts().then(() => {
+                const snapshot = getStatusAudienceSnapshot();
+                console.log(
+                    "[SPIDER-MD] WhatsApp contact history sync completed and saved:",
+                    snapshot.contacts.length,
+                    "contacts and",
+                    snapshot.mappings.length,
+                    "LID mappings."
+                );
+            }).catch(error => {
+                console.error(
+                    "[SPIDER-MD] Failed to save completed WhatsApp contact snapshot:",
+                    error?.message || error
+                );
+            });
         });
 
         sock.ev.on("lid-mapping.update", mapping => {
             if (activeSocket !== sock) return;
             updateStatusLidMapping(mapping);
+
+            if (areStatusContactsComplete()) {
+                void persistStatusContacts().catch(error => {
+                    console.error("[SPIDER-MD] Failed to persist updated Status LID mapping:", error?.message || error);
+                });
+            }
         });
 
         sock.ev.on("settings.update", event => {
