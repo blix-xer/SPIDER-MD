@@ -7,6 +7,9 @@ import { isOwnerMessage } from "../utils/identity.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const MENU_IMAGE_PATH = path.join(DATA_DIR, "menu-image");
+let savedMenuImageCache = null;
+let savedMenuImageLoaded = false;
+let menuCategoriesCache = null;
 
 const CATEGORY_ORDER = [
     "AI",
@@ -163,6 +166,8 @@ async function saveMenuImage(sock, message) {
 
     await fs.writeFile(temporaryPath, buffer);
     await fs.rename(temporaryPath, MENU_IMAGE_PATH);
+    savedMenuImageCache = buffer;
+    savedMenuImageLoaded = true;
 
     await sock.sendMessage(
         message.key.remoteJid,
@@ -172,19 +177,28 @@ async function saveMenuImage(sock, message) {
 }
 
 async function getSavedMenuImage() {
+    if (savedMenuImageLoaded) return savedMenuImageCache;
     try {
-        return await fs.readFile(MENU_IMAGE_PATH);
+        savedMenuImageCache = await fs.readFile(MENU_IMAGE_PATH);
     } catch {
-        return null;
+        savedMenuImageCache = null;
     }
+    savedMenuImageLoaded = true;
+    return savedMenuImageCache;
 }
 
 async function removeMenuImage() {
     try {
         await fs.unlink(MENU_IMAGE_PATH);
+        savedMenuImageCache = null;
+        savedMenuImageLoaded = true;
         return true;
     } catch (error) {
-        if (error.code === "ENOENT") return false;
+        if (error.code === "ENOENT") {
+            savedMenuImageCache = null;
+            savedMenuImageLoaded = true;
+            return false;
+        }
         throw error;
     }
 }
@@ -208,47 +222,34 @@ function getCurrentMode() {
 }
 
 function buildMenu(message, context, mode) {
-    const plugins = context?.plugins || [];
-    const categories = new Map();
+    // Plugin registrations do not change while the process is running. Build
+    // the category index once instead of rebuilding and sorting it per request.
+    if (!menuCategoriesCache) {
+        const plugins = context?.plugins || [];
+        const categories = new Map();
 
-    for (const category of CATEGORY_ORDER) {
-        categories.set(category, new Set());
-    }
-
-    for (const plugin of plugins) {
-        if (!plugin?.name) continue;
-
-        const category = String(plugin.category || "MISC").toUpperCase();
-
-        if (!categories.has(category)) {
+        for (const category of CATEGORY_ORDER) {
             categories.set(category, new Set());
         }
 
-        categories.get(category).add(plugin.name.toLowerCase());
+        for (const plugin of plugins) {
+            if (!plugin?.name) continue;
+            const category = String(plugin.category || "MISC").toUpperCase();
+            if (!categories.has(category)) categories.set(category, new Set());
+            categories.get(category).add(plugin.name.toLowerCase());
 
-        if (
-            category === "DOWNLOAD" &&
-            Array.isArray(plugin.aliases) &&
-            plugin.aliases.includes("yta")
-        ) {
-            categories.get("DOWNLOAD").add("yta");
+            if (category === "DOWNLOAD" && Array.isArray(plugin.aliases) && plugin.aliases.includes("yta")) {
+                categories.get("DOWNLOAD").add("yta");
+            }
         }
+
+        for (const command of WHATSAPP_COMMANDS) categories.get("WHATSAPP").add(command);
+        categories.get("MANAGE").add("dlt");
+        for (const command of ["setimage", "getimage", "resetmenu"]) categories.get("TOOLS").add(command);
+        menuCategoriesCache = categories;
     }
 
-    // Add WhatsApp commands without changing the existing menu design.
-    for (const command of WHATSAPP_COMMANDS) {
-        categories.get("WHATSAPP").add(command);
-    }
-
-    categories.get("MANAGE").add("dlt");
-
-    for (const command of [
-        "setimage",
-        "getimage",
-        "resetmenu"
-    ]) {
-        categories.get("TOOLS").add(command);
-    }
+    const categories = menuCategoriesCache;
 
     const dateTime = new Date().toLocaleString("en-IN", {
         timeZone: config.timezone,
