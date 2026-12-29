@@ -78,6 +78,7 @@ import { calendarPlugin } from "./plugins/calendar.js";
 import { vaultPlugin } from "./plugins/vault.js";
 import { shieldPlugin, handleShieldMessage } from "./plugins/shield.js";
 import { flowPlugin, handleFlowMessage } from "./plugins/flow.js";
+import { utilityExtraPlugins } from "./plugins/utilityExtras.js";
 
 const pluginList = [
     ping,
@@ -140,7 +141,8 @@ const pluginList = [
     calendarPlugin,
     vaultPlugin,
     shieldPlugin,
-    flowPlugin
+    flowPlugin,
+    ...utilityExtraPlugins
 ];
 
 const commandMap = new Map();
