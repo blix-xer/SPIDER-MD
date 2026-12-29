@@ -115,7 +115,7 @@ export const aliasPlugin = {
                 message,
                 rows.length
                     ? `SPIDER-MD COMMAND ALIASES ( ${rows.length}/${MAX_ALIASES} )\\n\\n${rows.join("\\n")}`
-                    : "No custom aliases have been created yet.\\nUsage: .alias add SHORTCUT COMMAND [default arguments]"
+                    : `No custom aliases have been created yet.\\nUsage: ${prefix()}alias add SHORTCUT COMMAND [default arguments]`
             );
         }
 
