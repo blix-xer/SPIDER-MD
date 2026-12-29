@@ -74,6 +74,7 @@ import { ai } from "./plugins/ai.js";
 import { tiktok } from "./plugins/tiktokDownloader.js";
 import { itt } from "./plugins/itt.js";
 import { advancedCommandPlugins } from "./plugins/advancedCommands.js";
+import { calendarPlugin } from "./plugins/calendar.js";
 
 const pluginList = [
     ping,
@@ -132,7 +133,8 @@ const pluginList = [
     ai,
     tiktok,
     itt,
-    ...advancedCommandPlugins
+    ...advancedCommandPlugins,
+    calendarPlugin
 ];
 
 const commandMap = new Map();
