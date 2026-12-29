@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { getDatabaseStatus } from "../database/index.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const SLOWMODE_FILE = path.join(DATA_DIR, "slowmode.json");
@@ -259,7 +260,55 @@ export async function handleSlowmodeMessage(sock, message) {
     }
 }
 
+async function checkExecutable(command, args) {
+    return new Promise(resolve => {
+        let settled = false;
+        const finish = value => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(value);
+        };
+        const child = spawn(command, args, { stdio: ["ignore", "ignore", "ignore"] });
+        const timer = setTimeout(() => {
+            child.kill("SIGKILL");
+            finish(false);
+        }, 5000);
+        child.once("error", () => finish(false));
+        child.once("close", code => finish(code === 0));
+    });
+}
+
 export const advancedCommandPlugins = [
+    {
+        name: "doctor",
+        aliases: ["diagnostics"],
+        category: "SERVER",
+        description: "Check the bot runtime, database and media dependencies.",
+        async execute(sock, message) {
+            const database = getDatabaseStatus();
+            const [ffmpeg, ytDlp] = await Promise.all([
+                checkExecutable(process.env.FFMPEG_PATH || "ffmpeg", ["-version"]),
+                checkExecutable("yt-dlp", ["--version"])
+            ]);
+            const memory = process.memoryUsage();
+            const formatMb = value => (value / 1024 / 1024).toFixed(1) + " MB";
+            const checks = [
+                ["WhatsApp session", sock.user ? "READY" : "NOT CONNECTED"],
+                ["Database", database.enabled ? database.type.toUpperCase() + " READY" : "JSON FALLBACK"],
+                ["FFmpeg", ffmpeg ? "AVAILABLE" : "MISSING"],
+                ["yt-dlp", ytDlp ? "AVAILABLE" : "MISSING"],
+                ["Memory", formatMb(memory.rss) + " RSS / " + formatMb(memory.heapUsed) + " heap"],
+                ["Runtime", Math.floor(process.uptime()) + " seconds"]
+            ];
+            const lines = checks.map(([name, status]) => name + ": " + status);
+            if (!database.enabled && database.reason) {
+                lines.push("Database detail: " + String(database.reason).slice(0, 180));
+            }
+            lines.push("", "This is a local runtime check; it does not test external API availability or guarantee WhatsApp delivery.");
+            return reply(sock, message, "*SPIDER-MD DIAGNOSTICS*\n\n" + lines.join("\n"));
+        }
+    },
     {
         name: "translate",
         category: "TOOLS",
