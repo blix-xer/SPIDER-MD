@@ -11,7 +11,7 @@ const MAX_LABEL_LENGTH = 60;
 let writeQueue = Promise.resolve();
 
 function normalizeJid(value) {
-    return String(value || "").trim().toLowerCase().replace(/:\\d+@/, "@");
+    return String(value || "").trim().toLowerCase().replace(/:\d+@/, "@");
 }
 
 function getUserJid(message) {
@@ -139,7 +139,7 @@ async function readUserItems(userJid) {
 }
 
 async function sendPrivate(sock, userJid, message, text) {
-    return sock.sendMessage(userJid, { text }, { quoted: message });
+    return sock.sendMessage(userJid, { text });
 }
 
 async function vaultCommand(sock, message, args) {
@@ -185,7 +185,7 @@ Maximum saved text: ${MAX_TEXT_LENGTH} characters.`);
         const items = await readUserItems(userJid);
         if (!items.length) return sendPrivate(sock, userJid, message, "Your SPIDER Vault is empty.");
         const lines = items.slice(-25).reverse().map(item =>
-            `${item.id} | ${String(item.label || "Saved message").slice(0, 60)}\n  ${String(item.text || "").replace(/\\s+/g, " ").slice(0, 90)}`
+            `${item.id} | ${String(item.label || "Saved message").slice(0, 60)}\n  ${String(item.text || "").replace(/\s+/g, " ").slice(0, 90)}`
         );
         return sendPrivate(sock, userJid, message, `SPIDER Vault — ${items.length}/${MAX_ITEMS}\n\n${lines.join("\n\n")}\n\nUse .vault get ID to open an item.`);
     }
