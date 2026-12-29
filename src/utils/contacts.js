@@ -30,6 +30,17 @@ function rememberStatusMapping(lid, pn) {
 
     if (!isLidJid(cleanLid) || !isPhoneJid(cleanPn)) return;
 
+    // Keep the mapping snapshot unambiguous when a contact changes numbers
+    // or WhatsApp assigns a replacement LID.
+    for (const [key, pair] of statusMappings) {
+        if (
+            (pair.pn === cleanPn && pair.lid !== cleanLid) ||
+            (pair.lid === cleanLid && pair.pn !== cleanPn)
+        ) {
+            statusMappings.delete(key);
+        }
+    }
+
     statusMappings.set(cleanLid + "|" + cleanPn, {
         lid: cleanLid,
         pn: cleanPn
@@ -179,17 +190,7 @@ export async function getStatusAudience(sock) {
         );
     }
 
-    const selectedList = (statusPrivacySetting.customLists || [])
-        .find(list => list.isSelected === true);
-
-    const statusAudience = selectedList
-        ? {
-            name: selectedList.name || "",
-            emoji: selectedList.emoji || ""
-        }
-        : undefined;
-
-    return { recipients, statusAudience };
+    return { recipients };
 }
 
 function pruneContacts() {
