@@ -82,7 +82,7 @@ function normalizeJid(value) {
 }
 
 function isUserJid(value) {
-    return /@(?:s\.whatsapp\\.net|lid)$/i.test(normalizeJid(value));
+    return /@(?:s\.whatsapp\.net|lid)$/i.test(normalizeJid(value));
 }
 
 async function getStatusRecipients(sock, message) {
