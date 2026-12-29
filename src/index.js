@@ -28,7 +28,8 @@ import {
     saveContact,
     updateStatusPrivacySetting,
     updateStatusContacts,
-    updateStatusLidMapping
+    updateStatusLidMapping,
+    resetStatusAudienceState
 } from "./utils/contacts.js";
 import { createMessageScheduler } from "./utils/messageScheduler.js";
 import {
@@ -1180,6 +1181,7 @@ async function startSpider() {
         });
 
         activeSocket = sock;
+        resetStatusAudienceState();
 
         // Save updated credentials.
         sock.ev.on(
