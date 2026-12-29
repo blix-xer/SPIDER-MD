@@ -3,17 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import { getDatabaseStatus } from "../database/index.js";
+import { getDatabaseStatus, getChatSetting, setChatSetting } from "../database/index.js";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const SLOWMODE_FILE = path.join(DATA_DIR, "slowmode.json");
 const slowmodeSettings = new Map();
 const lastMessageAt = new Map();
 const lastWarningAt = new Map();
 const metadataCache = new Map();
 const metadataPending = new Map();
-let settingsLoaded = false;
-let saveChain = Promise.resolve();
 
 function unwrap(content) {
     let current = content || {};
@@ -89,34 +85,20 @@ async function getMetadata(sock, groupJid) {
     return pending;
 }
 
-async function loadSlowmode() {
-    if (settingsLoaded) return;
-    settingsLoaded = true;
-    try {
-        const value = JSON.parse(await fs.readFile(SLOWMODE_FILE, "utf8"));
-        if (value && typeof value === "object" && !Array.isArray(value)) {
-            for (const [jid, seconds] of Object.entries(value)) {
-                if (Number.isInteger(seconds) && seconds >= 3 && seconds <= 3600) {
-                    slowmodeSettings.set(jid, seconds);
-                }
-            }
-        }
-    } catch (error) {
-        if (error.code !== "ENOENT") {
-            console.error("[SPIDER-MD] Slowmode settings could not be loaded:", error.message);
-        }
-    }
+async function loadSlowmode(groupJid) {
+    if (slowmodeSettings.has(groupJid)) return slowmodeSettings.get(groupJid);
+    const saved = await getChatSetting(groupJid, "slowmode_seconds");
+    const seconds = Number.isInteger(saved) && saved >= 3 && saved <= 3600
+        ? saved
+        : 0;
+    slowmodeSettings.set(groupJid, seconds);
+    return seconds;
 }
 
-function persistSlowmode() {
-    const operation = saveChain.catch(() => {}).then(async () => {
-        await fs.mkdir(DATA_DIR, { recursive: true });
-        const temp = SLOWMODE_FILE + ".tmp";
-        await fs.writeFile(temp, JSON.stringify(Object.fromEntries(slowmodeSettings), null, 2), { mode: 0o600 });
-        await fs.rename(temp, SLOWMODE_FILE);
-    });
-    saveChain = operation;
-    return operation;
+async function saveSlowmode(groupJid, seconds) {
+    const saved = await setChatSetting(groupJid, "slowmode_seconds", seconds);
+    if (!saved) throw new Error("Persistent database storage is unavailable; slowmode was not changed.");
+    slowmodeSettings.set(groupJid, seconds);
 }
 
 export function parseSlowmodeSeconds(value) {
@@ -237,8 +219,7 @@ async function createThumbnail(sock, message, requestedTime = "1") {
 export async function handleSlowmodeMessage(sock, message) {
     const groupJid = message?.key?.remoteJid || "";
     if (!groupJid.endsWith("@g.us") || message?.key?.fromMe || !message?.message) return false;
-    await loadSlowmode();
-    const seconds = slowmodeSettings.get(groupJid);
+    const seconds = await loadSlowmode(groupJid);
     if (!seconds) return false;
     const senderIds = [
         message.key.participant, message.key.participantAlt, message.participant
@@ -406,16 +387,15 @@ export const advancedCommandPlugins = [
             const groupJid = message?.key?.remoteJid || "";
             if (!groupJid.endsWith("@g.us")) return reply(sock, message, "This command only works in groups.");
             const action = String(args[0] || "").toLowerCase();
-            await loadSlowmode();
+            const currentSeconds = await loadSlowmode(groupJid);
             if (action === "status" || !action) {
-                const seconds = slowmodeSettings.get(groupJid);
+                const seconds = currentSeconds;
                 return reply(sock, message, seconds
                     ? "Slowmode is enabled: one message every " + seconds + " seconds. Admins are exempt."
                     : "Slowmode is currently disabled. Use .slowmode <3-3600> or .slowmode off.");
             }
             if (action === "off" || action === "disable") {
-                slowmodeSettings.delete(groupJid);
-                await persistSlowmode();
+                await saveSlowmode(groupJid, 0);
                 lastMessageAt.forEach((_, key) => { if (key.startsWith(groupJid + ":")) lastMessageAt.delete(key); });
                 return reply(sock, message, "Slowmode disabled for this group.");
             }
@@ -430,8 +410,7 @@ export const advancedCommandPlugins = [
                 return reply(sock, message, "Only a group admin can enable slowmode, and the bot must also be a group admin.");
             }
             if (!isAdmin(bot)) return reply(sock, message, "Make the bot a group admin before enabling slowmode.");
-            slowmodeSettings.set(groupJid, seconds);
-            await persistSlowmode();
+            await saveSlowmode(groupJid, seconds);
             metadataCache.delete(groupJid);
             return reply(sock, message, "Slowmode enabled: one message every " + seconds + " seconds. Group admins are exempt.");
         }
