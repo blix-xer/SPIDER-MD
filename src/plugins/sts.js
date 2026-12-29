@@ -125,6 +125,9 @@ async function getStatusRecipients(sock, message) {
         }
     }
 
+    // Keep only the account's primary JID, then include it in the Status
+    // audience so the sender's own linked WhatsApp device receives the post.
+    // Remove aliases first to avoid adding the same account twice.
     for (const ownJid of [
         sock?.user?.id,
         sock?.user?.lid,
@@ -132,6 +135,11 @@ async function getStatusRecipients(sock, message) {
     ]) {
         if (ownJid) recipients.delete(normalizeJid(ownJid));
     }
+
+    const ownJid = normalizeJid(
+        sock?.user?.id || sock?.user?.lid || sock?.user?.phoneNumber
+    );
+    if (isUserJid(ownJid)) recipients.add(ownJid);
 
     return [...recipients];
 }
