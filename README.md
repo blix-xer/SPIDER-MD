@@ -202,6 +202,8 @@ SPIDER-MD is distributed under the MIT License. See the [LICENSE](LICENSE) file 
 
 ### Advanced commands
 
+- `.doctor` or `.diagnostics` checks the active WhatsApp session, database mode, FFmpeg, yt-dlp, process memory and runtime. It does not send test messages or expose credentials.
+
 - `.translate <language-code> <text>` translates up to 450 characters using the free MyMemory translation service. You can also reply to a text message. The command expects a two-letter language code, optionally followed by a region (for example `hi`, `es`, or `pt-br`). Translation requests are sent to the external provider.
 - `.define <word>` looks up an English word using the free Dictionary API.
 - `.thumbnail [seconds]` creates a JPEG thumbnail from a replied video using the host's FFmpeg installation. The default timestamp is one second; video downloads are limited to 64 MB.
