@@ -129,9 +129,12 @@ async function sessionApiRequest(path, sessionId, body, timeoutMs = 90000, extra
                 throw lastError;
             }
 
+            // Respect the API's Retry-After window. Retrying a shared or
+            // session-scoped 429 after only five seconds causes another burst
+            // before the limiter resets and can interrupt credential persistence.
             const delayMs = Math.min(
                 retryAfterMs || attempt * 750,
-                5000,
+                60000,
                 Math.max(0, timeRemaining)
             );
 
