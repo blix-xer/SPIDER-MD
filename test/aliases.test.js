@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
     validateAliasName,
     resolveAliasFromStore,
+    resolveCommandAlias,
     aliasPlugin
 } from "../src/plugins/aliases.js";
 import {
@@ -44,6 +45,10 @@ test("alias command persists shortcuts in the configured database", async () => 
     assert.match(sent[0], /Shortcut created/);
     assert.deepEqual(await getDocument("command-aliases.json"), {
         hello: { target: "alive", args: ["welcome"] }
+    });
+    assert.deepEqual(await resolveCommandAlias("hello", ["today"]), {
+        command: "alive",
+        args: ["welcome", "today"]
     });
     await closeDatabase();
 });
