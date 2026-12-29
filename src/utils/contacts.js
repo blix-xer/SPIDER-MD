@@ -72,14 +72,64 @@ export function updateStatusPrivacySetting(setting) {
     statusPrivacySetting = setting;
 }
 
-export function updateStatusContacts(entries, { complete = false } = {}) {
+export function updateStatusContacts(entries) {
     if (!Array.isArray(entries)) return;
 
     for (const contact of entries) {
         rememberStatusContact(contact);
     }
+}
 
-    if (complete) statusContactsComplete = true;
+export function markStatusContactsComplete() {
+    statusContactsComplete = true;
+}
+
+export function restoreStatusAudienceSnapshot(snapshot) {
+    if (
+        !snapshot ||
+        snapshot.complete !== true ||
+        !Array.isArray(snapshot.contacts) ||
+        !Array.isArray(snapshot.mappings)
+    ) {
+        return false;
+    }
+
+    statusContacts.clear();
+    statusMappings.clear();
+
+    for (const jid of snapshot.contacts) {
+        const clean = cleanJid(jid);
+        if (isLidJid(clean) || isPhoneJid(clean)) {
+            statusContacts.set(clean, clean);
+        }
+    }
+
+    for (const pair of snapshot.mappings) {
+        rememberStatusMapping(pair?.lid, pair?.pn);
+    }
+
+    if (statusContacts.size === 0) {
+        statusMappings.clear();
+        return false;
+    }
+
+    statusContactsComplete = true;
+    return true;
+}
+
+export function getStatusAudienceSnapshot() {
+    return {
+        complete: statusContactsComplete,
+        contacts: [...statusContacts.values()],
+        mappings: [...statusMappings.values()].map(pair => ({
+            lid: pair.lid,
+            pn: pair.pn
+        }))
+    };
+}
+
+export function areStatusContactsComplete() {
+    return statusContactsComplete;
 }
 
 export function updateStatusLidMapping(mapping) {
