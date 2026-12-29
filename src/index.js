@@ -869,6 +869,32 @@ function registerConnectionListener(
 
                 logStartup();
 
+                // Existing SESSION_ID deployments may skip Baileys' first-history
+                // app-state sync on reconnect. Explicitly refresh the regular_high
+                // collection so the initial statusPrivacy setting is emitted too.
+                if (typeof sock.resyncAppState === "function") {
+                    console.log(
+                        "[SPIDER-MD] Requesting WhatsApp Status privacy settings sync..."
+                    );
+
+                    void sock.resyncAppState(["regular_high"], false)
+                        .then(() => {
+                            console.log(
+                                "[SPIDER-MD] WhatsApp Status privacy sync request completed."
+                            );
+                        })
+                        .catch(error => {
+                            console.error(
+                                "[SPIDER-MD] WhatsApp Status privacy sync failed:",
+                                error?.message || error
+                            );
+                        });
+                } else {
+                    console.error(
+                        "[SPIDER-MD] This Baileys socket does not support app-state resync; Status publishing is unavailable."
+                    );
+                }
+
                 startAlwaysOnline(sock);
 
                 console.log(
