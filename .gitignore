@@ -27,9 +27,8 @@ data/processed-messages.json
 data/intro-photos/
 data/temp/
 
-# Per-chat AutoDL and slowmode settings (contain WhatsApp chat identifiers)
+# Per-chat AutoDL settings (contains WhatsApp chat identifiers)
 data/autodl.json
-data/slowmode.json
 
 # Private scheduled messages and per-chat automatic reply filters
 data/scheduled-messages.json
