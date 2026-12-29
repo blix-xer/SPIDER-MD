@@ -1,3 +1,4 @@
+
 export const ping = {
     name: "ping",
     aliases: ["p"],
@@ -6,23 +7,26 @@ export const ping = {
 
     async execute(sock, message) {
         const jid = message.key.remoteJid;
+        const start = Date.now();
 
         try {
-            // Match Jarvis: measure only the initial WhatsApp send acknowledgement.
-            const start = new Date().getTime();
-            const sent = await sock.sendMessage(jid, {
-                text: "*𝆺𝅥 running 𝆺𝅥*"
-            });
-            const end = new Date().getTime();
+            const sent = await sock.sendMessage(
+                jid,
+                { text: "Checking latency..." },
+                { quoted: message }
+            );
 
-            return await sock.sendMessage(jid, {
-                text: "*☇ ꜱᴩᷨᴇͦᴇͭᴅ ☁ :* " + (end - start) + " *ᴍꜱ* ",
+            const latency = Date.now() - start;
+
+            await sock.sendMessage(jid, {
+                text: `𝘚𝘗𝘌𝘌𝘋 ${latency} ms`,
                 edit: sent.key
             });
+
         } catch (error) {
             console.error("[SPIDER-MD] Ping error:", error);
 
-            return await sock.sendMessage(jid, {
+            await sock.sendMessage(jid, {
                 text: "PING FAILED"
             });
         }
