@@ -63,16 +63,23 @@ export function getKnownContactJids() {
     const uniqueContacts = new Map();
 
     for (const entry of contacts.values()) {
-        const jid = cleanJid(entry?.jid).toLowerCase();
+        const primary = cleanJid(entry?.jid).toLowerCase();
         const alternate = cleanJid(entry?.lid).toLowerCase();
 
-        if (!/@(?:s\.whatsapp\.net|lid)$/.test(jid)) continue;
+        // Use phone-number JIDs for Status delivery. Baileys 7 may expose
+        // the preferred contact ID as @lid, so use its phone-number alternate.
+        // Skip unresolved LIDs rather than sending an invalid audience entry.
+        const phoneJid = primary.endsWith("@s.whatsapp.net")
+            ? primary
+            : alternate.endsWith("@s.whatsapp.net")
+                ? alternate
+                : "";
 
-        // Baileys 7 may identify the same contact by either a phone-number
-        // JID or a Linked Identity JID. Keep one preferred JID per pair.
-        const identityKey = [jid, alternate].filter(Boolean).sort().join("|");
+        if (!phoneJid) continue;
+
+        const identityKey = [primary, alternate].filter(Boolean).sort().join("|");
         if (!uniqueContacts.has(identityKey)) {
-            uniqueContacts.set(identityKey, jid);
+            uniqueContacts.set(identityKey, phoneJid);
         }
     }
 
