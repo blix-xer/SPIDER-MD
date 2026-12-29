@@ -21,6 +21,11 @@ on:
       - "src/commandHandler.js"
       - "test/advancedCommands.test.js"
       - ".github/workflows/advanced-commands-check.yml"
+      - "src/plugins/vault.js"
+      - "src/plugins/shield.js"
+      - "src/plugins/flow.js"
+      - "test/vault.test.js"
+      - "test/shield-flow.test.js"
 
 jobs:
   test:
