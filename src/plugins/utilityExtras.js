@@ -34,7 +34,7 @@ function quoted(message) {
     const c = contextOf(message);
     if (!c?.quotedMessage || !c.stanzaId) return null;
     return { key: { remoteJid: message.key.remoteJid, id: c.stanzaId,
-        participant: c.participant || c.participantAlt, fromMe: false },
+        participant: c.participant || c.participantAlt, fromMe: Boolean(c.participant && String(c.participant).split("@")[0].split(":")[0] === String(message.key.remoteJid).split("@")[0].split(":")[0]) || (!String(message.key.remoteJid).endsWith("@g.us") && !c.participant) },
         message: c.quotedMessage };
 }
 function reply(sock, message, text) {
