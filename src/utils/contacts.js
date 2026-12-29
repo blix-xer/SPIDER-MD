@@ -12,12 +12,12 @@ let statusContactsComplete = false;
 
 function cleanJid(jid) {
     return typeof jid === "string"
-        ? jid.replace(/:\\d+@/, "@").trim().toLowerCase()
+        ? jid.replace(/:\d+@/, "@").trim().toLowerCase()
         : "";
 }
 
 function isPhoneJid(jid) {
-    return /@s\\.whatsapp\\.net$/.test(cleanJid(jid));
+    return /@s\.whatsapp\.net$/.test(cleanJid(jid));
 }
 
 function isLidJid(jid) {
@@ -210,7 +210,7 @@ export async function saveContact(lidOrJid, jid, senderName) {
     const clean = cleanJid(jid);
     const alternate = cleanJid(lidOrJid);
 
-    if (!/@(?:s\\.whatsapp\\.net|lid)$/.test(clean)) return null;
+    if (!/@(?:s\.whatsapp\.net|lid)$/.test(clean)) return null;
 
     if (isLidJid(clean) && isPhoneJid(alternate)) {
         rememberStatusMapping(clean, alternate);
