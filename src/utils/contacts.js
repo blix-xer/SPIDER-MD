@@ -57,10 +57,16 @@ export function findContactByLid(lid) {
     return contacts.get(`lid:${cleanJid(lid)}`) || null;
 }
 
-export function getContactCount() {
+export function getKnownContactJids() {
     pruneContacts();
 
-    return new Set(
-        [...contacts.values()].map(entry => entry.jid)
-    ).size;
+    return [...new Set(
+        [...contacts.values()]
+            .map(entry => entry.jid)
+            .filter(jid => jid.endsWith("@s.whatsapp.net"))
+    )];
+}
+
+export function getContactCount() {
+    return getKnownContactJids().length;
 }
