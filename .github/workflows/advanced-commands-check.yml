@@ -5,10 +5,13 @@ on:
     paths:
       - "src/plugins/advancedCommands.js"
       - "src/plugins/vault.js"
+      - "src/plugins/shield.js"
+      - "src/plugins/flow.js"
       - "src/index.js"
       - "src/commandHandler.js"
       - "test/advancedCommands.test.js"
       - "test/vault.test.js"
+      - "test/shield-flow.test.js"
       - ".github/workflows/advanced-commands-check.yml"
   push:
     branches: [main]
@@ -31,6 +34,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node --check src/plugins/advancedCommands.js
       - run: node --check src/plugins/vault.js
+      - run: node --check src/plugins/shield.js
+      - run: node --check src/plugins/flow.js
       - run: node --check src/index.js
       - run: node --check src/commandHandler.js
-      - run: node --test test/advancedCommands.test.js test/vault.test.js
+      - run: node --test test/advancedCommands.test.js test/vault.test.js test/shield-flow.test.js
