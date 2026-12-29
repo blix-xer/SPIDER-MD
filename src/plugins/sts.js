@@ -125,9 +125,9 @@ async function getStatusRecipients(sock, message) {
         }
     }
 
-    // Keep only the account's primary JID, then include it in the Status
-    // audience so the sender's own linked WhatsApp device receives the post.
-    // Remove aliases first to avoid adding the same account twice.
+    // The sender is not a Status viewer. WhatsApp displays the published
+    // Status on the sender's own account automatically; statusJidList must
+    // contain only eligible contacts, never the bot's own JID or LID alias.
     for (const ownJid of [
         sock?.user?.id,
         sock?.user?.lid,
@@ -135,11 +135,6 @@ async function getStatusRecipients(sock, message) {
     ]) {
         if (ownJid) recipients.delete(normalizeJid(ownJid));
     }
-
-    const ownJid = normalizeJid(
-        sock?.user?.id || sock?.user?.lid || sock?.user?.phoneNumber
-    );
-    if (isUserJid(ownJid)) recipients.add(ownJid);
 
     return [...recipients];
 }
@@ -200,9 +195,19 @@ async function sendStatusAndWaitForAck(sock, payload, recipients) {
 
         const status = Number(ack.update?.status);
         if (!Number.isFinite(status) || status < 2) {
+            const ackDetails = {
+                messageId,
+                status: ack.update?.status ?? null,
+                update: ack.update ?? null,
+                error: ack.error ?? null
+            };
+            console.error(
+                "[SPIDER-MD] WhatsApp Status upload was not accepted:",
+                JSON.stringify(ackDetails)
+            );
             throw new Error(
                 status === 0
-                    ? "WhatsApp rejected the Status upload."
+                    ? "WhatsApp rejected the Status upload. The server rejection details were recorded in the Railway logs."
                     : "WhatsApp has not confirmed the Status upload."
             );
         }
