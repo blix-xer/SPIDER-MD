@@ -210,3 +210,12 @@ SPIDER-MD is distributed under the MIT License. See the [LICENSE](LICENSE) file 
 - `.slowmode <3-3600>` enables a per-member message interval in a group; `.slowmode status` checks it and `.slowmode off` disables it. Group admins are exempt. The bot must be a group admin so it can remove messages that violate the interval. Settings are stored per group in the configured database, so they survive restarts.
 
 These commands depend on third-party services or host capabilities as documented. Provider availability, rate limits, and network access can affect results.
+
+
+### Calendar
+
+- `.calendar` displays the current date, weekday, Malayalam solar month/day, Nakshatram and Tithi.
+- `.calendar ml` displays the response in Malayalam; the default response is English.
+- Uses the configured `TIMEZONE` (defaults to `Asia/Kolkata`) and central Kerala coordinates. Optional `CALENDAR_LATITUDE` and `CALENDAR_LONGITUDE` values can override the calculation location.
+- Public holidays are looked up from the free Nager.Date India public-holiday endpoint and cached for 12 hours. If the provider is unavailable, the calendar still displays its locally calculated date and Panchangam fields.
+- Panchangam astronomy uses a compact low-precision solar/lunar calculation for informational display. It is not a sunrise-adjusted ritual calendar and should not be used to determine muhurta or religious observance times.
