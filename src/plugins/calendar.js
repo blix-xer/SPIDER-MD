@@ -194,7 +194,7 @@ export function buildCalendarResponse(now = new Date(), options = {}) {
     const date = localDate(parts);
     const weekday = WEEKDAYS[date.getUTCDay()];
     const greeting = getGreeting(parts.hour);
-    const panchang = getPanchangam(date, validCoordinates());
+    const panchang = getPanchangam(now, validCoordinates());
     const isMalayalam = language === "ml";
     const lines = [];
 
