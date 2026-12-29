@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { config } from "../config.js";
 import path from "node:path";
 import { getDatabaseStatus, getDocument, setDocument } from "../database/index.js";
 
@@ -70,6 +71,8 @@ function withAliasLock(work) {
     return next;
 }
 
+function prefix() { return String(config.prefix || "."); }
+
 function reply(sock, message, text) {
     return sock.sendMessage(message.key.remoteJid, { text }, { quoted: message });
 }
@@ -106,7 +109,7 @@ export const aliasPlugin = {
             const aliases = await loadAliases(true);
             const rows = Object.entries(aliases)
                 .sort(([a], [b]) => a.localeCompare(b))
-                .map(([name, entry]) => `.${name} → .${entry.target}${entry.args.length ? ` ${entry.args.join(" ")}` : ""}`);
+                .map(([name, entry]) => `${prefix()}${name} → ${prefix()}${entry.target}${entry.args.length ? ` ${entry.args.join(" ")}` : ""}`);
             return reply(
                 sock,
                 message,
@@ -121,7 +124,7 @@ export const aliasPlugin = {
             const target = String(args.shift() || "").toLowerCase();
             const targetArgs = args;
             if (!validateAliasName(name) || !/^[a-z][a-z0-9_-]{0,39}$/i.test(target)) {
-                return reply(sock, message, "Usage: .alias add SHORTCUT COMMAND [default arguments]\\nShortcut: letters, numbers, _ or -; 24 characters maximum.");
+                return reply(sock, message, `Usage: ${prefix()}alias add SHORTCUT COMMAND [default arguments]\\nShortcut: letters, numbers, _ or -; 24 characters maximum.`);
             }
             const plugins = Array.isArray(context.plugins) ? context.plugins : [];
             const registered = new Set();
@@ -152,23 +155,23 @@ export const aliasPlugin = {
                 }
                 aliases[name] = { target, args: targetArgs };
                 await saveAliases(aliases);
-                return reply(sock, message, `Shortcut created: .${name} → .${target}${targetArgs.length ? ` ${targetArgs.join(" ")}` : ""}`);
+                return reply(sock, message, `Shortcut created: ${prefix()}${name} → ${prefix()}${target}${targetArgs.length ? ` ${targetArgs.join(" ")}` : ""}`);
             });
         }
 
         if (["remove", "delete", "del"].includes(action)) {
             const name = String(args.shift() || "").toLowerCase();
             if (!validateAliasName(name)) {
-                return reply(sock, message, "Usage: .alias remove SHORTCUT");
+                return reply(sock, message, `Usage: ${prefix()}alias remove SHORTCUT`);
             }
             return withAliasLock(async () => {
                 const aliases = await loadAliases(true);
                 if (!Object.hasOwn(aliases, name)) {
-                    return reply(sock, message, `Shortcut .${name} was not found.`);
+                    return reply(sock, message, `Shortcut ${prefix()}${name} was not found.`);
                 }
                 delete aliases[name];
                 await saveAliases(aliases);
-                return reply(sock, message, `Shortcut .${name} removed.`);
+                return reply(sock, message, `Shortcut ${prefix()}${name} removed.`);
             });
         }
 
@@ -182,7 +185,7 @@ export const aliasPlugin = {
         return reply(
             sock,
             message,
-            "SPIDER-MD ALIAS MANAGER\\n\\n.alias add SHORTCUT COMMAND [default arguments]\\n.alias list\\n.alias remove SHORTCUT\\n.alias clear"
+            `SPIDER-MD ALIAS MANAGER\\n\\n${prefix()}alias add SHORTCUT COMMAND [default arguments]\\n${prefix()}alias list\\n${prefix()}alias remove SHORTCUT\\n${prefix()}alias clear`
         );
     }
 };
