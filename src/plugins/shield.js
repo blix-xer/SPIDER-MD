@@ -133,7 +133,7 @@ async function shieldCommand(sock, message, args) {
             const when = new Date(entry.at).toLocaleString("en-IN", { timeZone: config.timezone || "Asia/Kolkata" });
             return `${when} | ${entry.violation} | ${entry.sender || "unknown"}`;
         });
-        return sock.sendMessage(chat, { text: `SPIDER Shield audit log (latest ${entries.length})\\n\\n${lines.join("\\n")}` }, { quoted: message });
+        return sock.sendMessage(chat, { text: `SPIDER Shield audit log (latest ${entries.length})\n\n${lines.join("\n")}` }, { quoted: message });
     }
     if (action === "config") {
         const aliases = { link: "links", links: "links", duplicate: "duplicates", duplicates: "duplicates", mentions: "mentionSpam", mention: "mentionSpam" };
