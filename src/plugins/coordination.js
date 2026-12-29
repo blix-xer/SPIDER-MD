@@ -71,7 +71,7 @@ async function bridgeCommand(sock, message, args) {
             if (action === "create") {
                 if (own) return sock.sendMessage(chat, { text: `This group is already linked. Code: ${own.code}\nUse ${config.prefix}bridge status.` }, { quoted: message });
                 let code;
-                do { code = randomBytes(4).toString("hex").toUpperCase(); }
+                do { code = randomBytes(6).toString("hex").toUpperCase(); }
                 while (store.bridges.some(item => item.code === code));
                 store.bridges.push({ code, groups: [chat], names: { [chat]: subject }, active: false, createdAt: Date.now(), lastPostAt: 0 });
                 await saveBridges(store);
