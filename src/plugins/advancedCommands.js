@@ -10,6 +10,7 @@ const slowmodeSettings = new Map();
 const lastMessageAt = new Map();
 const lastWarningAt = new Map();
 const metadataCache = new Map();
+const metadataPending = new Map();
 let settingsLoaded = false;
 let saveChain = Promise.resolve();
 
@@ -78,9 +79,13 @@ function participantMatches(participant, ids) {
 async function getMetadata(sock, groupJid) {
     const cached = metadataCache.get(groupJid);
     if (cached && Date.now() - cached.at < 30000) return cached.value;
-    const value = await sock.groupMetadata(groupJid);
-    metadataCache.set(groupJid, { value, at: Date.now() });
-    return value;
+    if (metadataPending.has(groupJid)) return metadataPending.get(groupJid);
+    const pending = sock.groupMetadata(groupJid).then(value => {
+        metadataCache.set(groupJid, { value, at: Date.now() });
+        return value;
+    }).finally(() => metadataPending.delete(groupJid));
+    metadataPending.set(groupJid, pending);
+    return pending;
 }
 
 async function loadSlowmode() {
@@ -297,7 +302,7 @@ export const advancedCommandPlugins = [
             try {
                 const result = await defineWord(word);
                 if (!result) return reply(sock, message, "No dictionary entry found for: " + word);
-                const lines = ["* " + result.word + (result.phonetic ? " " + result.phonetic : "")];
+                const lines = ["*" + result.word + "*" + (result.phonetic ? " " + result.phonetic : "")];
                 lines.push(...result.meanings);
                 return reply(sock, message, lines.join("\n\n") || "No definition available.");
             } catch (error) {
