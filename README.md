@@ -98,7 +98,7 @@ The Blueprint asks only for `DATABASE_URL`, `RENDER_API_KEY`, `RENDER_NAME`, and
 
 **Cross-platform update command:** `.update` is owner-only on each bot instance. It checks the repository and branch connected to that deployment; `.update now` requests a deployment of the latest commit available on that same branch. Render uses `RENDER_API_KEY` (and `RENDER_NAME` only if `RENDER_SERVICE_ID` is not supplied). Railway uses a Railway project token scoped to the target environment, stored as `RAILWAY_API_TOKEN`; Railway's built-in service, environment, branch, repository, and commit variables are detected automatically. Both providers use the central SPIDER-API GitHub comparison endpoint, so deployers do not need their own GitHub token. A persistent PostgreSQL or MongoDB `DATABASE_URL` is required for the completion notification after the restart. For another host with a secure deploy-hook URL, configure `SPIDER_UPDATE_HOOK_URL`, `SPIDER_GIT_REPO`, `SPIDER_GIT_BRANCH`, and `SPIDER_GIT_COMMIT`; the host must refresh `SPIDER_GIT_COMMIT` to the actual running commit on every deployment. Set `SPIDER_UPDATE_HOOK_METHOD` to `GET` only when the provider requires it (default `POST`). Generic hooks trigger the host's configured deployment and must be configured to deploy the connected branch. The updater does not silently rewrite a user's fork: if a deployment is connected to a fork, that fork must first contain the upstream commits. The optional `GITHUB_TOKEN` belongs only on the central SPIDER-API service, never in this public repository.
 
-**Monitoring with Better Stack:** after deployment, create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. SPIDER-MD already exposes this health endpoint, so no Better Stack API key or extra bot plugin is required. This endpoint confirms that the web process is responding; it does not prove that the WhatsApp session is connected. Better Stack alerts are for monitoring, not a guarantee that a free Render service will stay continuously awake.
+**Monitoring with Better Stack:** create an HTTP uptime monitor for `https://YOUR-SERVICE.onrender.com/health`, using GET and expecting HTTP 200. `/health` is a lightweight liveness check for the web process. The separate `https://YOUR-SERVICE.onrender.com/status` endpoint returns sanitized operational details: WhatsApp connection state, uptime, Node version, memory usage, database readiness/type, and message-scheduler activity/queue counters. `/status` never returns session IDs, phone numbers, chat identifiers, database URLs, or environment secrets. Both endpoints are read-only and require no extra API keys. A successful `/health` response does not prove that WhatsApp is connected; use `/status` for that distinction. Free-host sleep and availability policies still apply.
 
 **Audio configuration:** SPIDER-MD currently reads `BOT_INFO` for bot identity and optional media URL. JARVIS's `AUDIO_DATA` format is not currently consumed, so it is not requested as an unused variable.
 
@@ -168,6 +168,17 @@ The always-online option refreshes presence periodically; it cannot guarantee un
 - `.glist` lists pending group join requests for group admins.
 
 These search and profile commands use public pages and existing public APIs. Provider availability, rate limits, privacy settings, and page changes can affect results. No additional per-deployer API keys or environment variables are required.
+
+## Command shortcuts
+
+The bot owner can create personal shortcuts for existing commands:
+
+- `.alias add SHORTCUT COMMAND [default arguments]` — create a shortcut.
+- `.alias list` — list saved shortcuts.
+- `.alias remove SHORTCUT` — remove one shortcut.
+- `.alias clear` — remove all shortcuts.
+
+Example: `.alias add hi alive` lets the owner use `.hi` as a shortcut for `.alive`. A shortcut can include default arguments, which are followed by any arguments supplied when it is used. Shortcuts cannot replace registered commands or point to other shortcuts. Existing command permissions still apply when a shortcut is invoked. Up to 50 shortcuts are supported. They are stored in the configured database, with a private JSON-file fallback when the database is unavailable.
 
 ## Note
 
