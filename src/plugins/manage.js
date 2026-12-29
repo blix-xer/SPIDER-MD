@@ -11,6 +11,7 @@ let schedulerTimer = null;
 let schedulerSocket = null;
 let schedulerRunning = false;
 const pendingRoleChanges = new Set();
+let cachedChatSettings = null;
 
 async function readStore() {
     try {
@@ -40,6 +41,7 @@ async function writeStore(data) {
     const temporary = `${DATA_FILE}.tmp`;
     await fs.writeFile(temporary, JSON.stringify(data, null, 2));
     await fs.rename(temporary, DATA_FILE);
+    cachedChatSettings = null;
 }
 
 function groupConfig(store, jid) {
@@ -131,14 +133,19 @@ function normalizedChatJid(value) {
 }
 
 export async function isChatBlocked(jid, isGroup = false, isPrivate = false) {
-    const store = await readStore();
-    const settings = store.chatSettings || {};
+    // Chat restrictions are checked on every inbound message. Cache this small
+    // settings object in memory and invalidate it whenever manage.json is written.
+    if (!cachedChatSettings) {
+        const store = await readStore();
+        cachedChatSettings = store.chatSettings || {};
+    }
+    const settings = cachedChatSettings;
     const banned = Array.isArray(settings.bannedChats)
-        ? settings.bannedChats.map(normalizedChatJid)
+        ? settings.bannedChats
         : [];
 
     const target = normalizedChatJid(jid);
-    return banned.includes(target) ||
+    return banned.some(value => normalizedChatJid(value) === target) ||
         (isGroup && settings.disableGroups === true) ||
         (isPrivate && settings.disablePrivate === true);
 }
