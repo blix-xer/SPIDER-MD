@@ -1246,6 +1246,10 @@ async function startSpider() {
         activeSocket = sock;
         resetStatusAudienceState();
 
+        if (savedStatusPrivacy?.current) {
+            updateStatusPrivacySetting(savedStatusPrivacy.current);
+        }
+
         // Save updated credentials.
         sock.ev.on(
             "creds.update",
