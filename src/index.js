@@ -818,8 +818,11 @@ async function startWithRetry(label, initialDelay = 15000) {
 
 function registerConnectionListener(
     sock,
-    hadRegisteredSession
+    hadRegisteredSession,
+    state
 ) {
+    let statusPrivacySyncStarted = false;
+
     sock.ev.on(
         "connection.update",
         async update => {
@@ -869,30 +872,57 @@ function registerConnectionListener(
 
                 logStartup();
 
-                // Existing SESSION_ID deployments may skip Baileys' first-history
-                // app-state sync on reconnect. Explicitly refresh the regular_high
-                // collection so the initial statusPrivacy setting is emitted too.
-                if (typeof sock.resyncAppState === "function") {
-                    console.log(
-                        "[SPIDER-MD] Requesting WhatsApp Status privacy settings sync..."
-                    );
+                // Existing sessions can already have a saved regular_high version,
+                // so an incremental resync may not emit the historical statusPrivacy
+                // action. Cache the decoded setting separately; on first use only,
+                // clear this collection's version to request a fresh WhatsApp snapshot.
+                if (!statusPrivacySyncStarted) {
+                    statusPrivacySyncStarted = true;
 
-                    void sock.resyncAppState(["regular_high"], false)
-                        .then(() => {
+                    void (async () => {
+                        try {
+                            if (typeof sock.resyncAppState !== "function") {
+                                throw new Error(
+                                    "This Baileys socket does not support app-state resync."
+                                );
+                            }
+
+                            const stored = await state.keys.get(
+                                "spider-md-status-privacy",
+                                ["current"]
+                            );
+
+                            if (!stored?.current) {
+                                await state.keys.set({
+                                    "app-state-sync-version": {
+                                        regular_high: null
+                                    }
+                                });
+                                console.log(
+                                    "[SPIDER-MD] Requested a fresh WhatsApp Status privacy snapshot."
+                                );
+                            } else {
+                                updateStatusPrivacySetting(stored.current);
+                                console.log(
+                                    "[SPIDER-MD] Restored saved WhatsApp Status privacy settings."
+                                );
+                            }
+
+                            await sock.resyncAppState(
+                                ["regular_high"],
+                                false
+                            );
+
                             console.log(
                                 "[SPIDER-MD] WhatsApp Status privacy sync request completed."
                             );
-                        })
-                        .catch(error => {
+                        } catch (error) {
                             console.error(
                                 "[SPIDER-MD] WhatsApp Status privacy sync failed:",
                                 error?.message || error
                             );
-                        });
-                } else {
-                    console.error(
-                        "[SPIDER-MD] This Baileys socket does not support app-state resync; Status publishing is unavailable."
-                    );
+                        }
+                    })();
                 }
 
                 startAlwaysOnline(sock);
@@ -1175,6 +1205,13 @@ async function startSpider() {
             SESSION_DIRECTORY
         );
 
+        // Keep the last known Status audience in the authenticated key store.
+        // Baileys persists the app-state version, but not the decoded setting.
+        const savedStatusPrivacy = await state.keys.get(
+            "spider-md-status-privacy",
+            ["current"]
+        );
+
         const hadRegisteredSession =
             state.creds.registered;
 
@@ -1283,6 +1320,18 @@ async function startSpider() {
             ) return;
 
             updateStatusPrivacySetting(event.value);
+
+            void state.keys.set({
+                "spider-md-status-privacy": {
+                    current: event.value
+                }
+            }).catch(error => {
+                console.error(
+                    "[SPIDER-MD] Failed to persist WhatsApp Status privacy settings:",
+                    error?.message || error
+                );
+            });
+
             console.log(
                 "[SPIDER-MD] WhatsApp Status privacy settings synchronized."
             );
@@ -1300,7 +1349,8 @@ async function startSpider() {
 
         registerConnectionListener(
             sock,
-            hadRegisteredSession
+            hadRegisteredSession,
+            state
         );
 
         // Request phone-number pairing when selected.
