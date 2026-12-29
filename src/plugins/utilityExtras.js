@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { getDocument, setDocument } from "../database/index.js";
 import { config } from "../config.js";
+import { memoryCache } from "../utils/messageStore.js";
 
 const STORE_KEY = "utility-command-data";
 const MAX_MEDIA = 32 * 1024 * 1024;
@@ -144,8 +145,15 @@ export function trackEditedMessages(updates) {
         if (!text) continue;
         const id = `${key.remoteJid}:${key.id}`;
         const list = editHistory.get(id) || [];
-        list.push({ text, at: Date.now() });
+        const cached = memoryCache.get(key.id);
+        const previousContent = unwrap({ message: cached?.message });
+        const previousText = String(previousContent.conversation || previousContent.extendedTextMessage?.text ||
+            previousContent.imageMessage?.caption || previousContent.videoMessage?.caption || "").trim();
+        if (previousText && previousText !== text && !list.some(item => item.text === previousText)) {
+            list.push({ text: previousText, at: Date.now() });
+        }
         editHistory.set(id, list.slice(-5));
+        if (cached) memoryCache.set(key.id, { ...cached, message: edited });
         while (editHistory.size > MAX_EDIT_HISTORY) editHistory.delete(editHistory.keys().next().value);
     }
 }
