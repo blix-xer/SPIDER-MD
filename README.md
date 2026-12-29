@@ -248,3 +248,14 @@ These commands depend on third-party services or host capabilities as documented
 - `.flow on` and `.flow off` enable or pause all rules in the group.
 - Rules are stored per group in the configured database, have a 30-second cooldown, and are limited to 20 rules per group. Triggers are limited to 80 characters and responses or reactions to 800 characters (reactions are limited to 8 characters).
 - Both features require a configured persistent database for saved settings and are controlled by group admins.
+
+
+### Additional utility commands
+
+- `.compress [quality]` — reply to an image, video or audio file; quality is 1–100. Supports media only (not PDF/archive compression), with a 32 MB input limit.
+- `.edit new text` — reply to a message sent by SPIDER-MD to edit it.
+- `.unedit` — reply to an edited message to show earlier text versions captured during the current bot session. History is temporary and limited.
+- `.news [topic]` — recent headlines from Google News RSS (default topic: India).
+- `.voicemail set` — reply to an audio/voice message to save it; `.voicemail on|off|reset` manages it. An enabled voicemail rejects the incoming call and then sends the saved audio in WhatsApp chat; it does not play audio inside the call.
+- `.apk app name` — opens an official Google Play search. SPIDER-MD does not download or sideload APK files.
+
