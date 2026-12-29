@@ -11,7 +11,7 @@ import pino from "pino";
 import { createServer } from "node:http";
 
 import { config } from "./config.js";
-import { initializeDatabase, closeDatabase } from "./database/index.js";
+import { initializeDatabase, closeDatabase, getDatabaseStatus } from "./database/index.js";
 import { startAlwaysOnline, stopAlwaysOnline } from "./utils/presenceManager.js";
 import { handleAutoReaction } from "./utils/autoReaction.js";
 import { handleStatusAutomation } from "./utils/statusAutomation.js";
@@ -37,6 +37,7 @@ import {
     areStatusContactsComplete
 } from "./utils/contacts.js";
 import { createMessageScheduler } from "./utils/messageScheduler.js";
+import { buildRuntimeStatus } from "./utils/runtimeStatus.js";
 import {
     loadProcessedMessages,
     getProcessedMessageEntries,
@@ -70,9 +71,13 @@ import {
    RENDER WEB SERVICE HEALTH ENDPOINT
 ========================================================= */
 
+const PROCESS_STARTED_AT = Date.now();
+
 const healthServer = createServer((request, response) => {
+    const pathname = String(request.url || "").split("?")[0];
+
     if (
-        request.url === "/health" &&
+        pathname === "/health" &&
         (request.method === "GET" || request.method === "HEAD")
     ) {
         response.writeHead(200, {
@@ -88,6 +93,36 @@ const healthServer = createServer((request, response) => {
                     service: "SPIDER-MD"
                 })
         );
+        return;
+    }
+
+    if (
+        pathname === "/status" &&
+        (request.method === "GET" || request.method === "HEAD")
+    ) {
+        let schedulerStats = null;
+        try {
+            schedulerStats = messageScheduler?.getStats?.() || null;
+        } catch (error) {
+            console.error("[SPIDER-MD] Runtime status snapshot failed:", error?.message || error);
+        }
+
+        const payload = buildRuntimeStatus({
+            socket: activeSocket,
+            scheduler: schedulerStats,
+            database: getDatabaseStatus(),
+            startedAt: PROCESS_STARTED_AT,
+            uptimeSeconds: process.uptime(),
+            memoryUsage: process.memoryUsage(),
+            nodeVersion: process.version,
+            shuttingDown
+        });
+
+        response.writeHead(200, {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store"
+        });
+        response.end(request.method === "HEAD" ? undefined : JSON.stringify(payload));
         return;
     }
 
