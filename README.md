@@ -228,3 +228,21 @@ These commands depend on third-party services or host capabilities as documented
 - `.vault delete ID` removes one item. `.vault clear confirm` clears the user's vault after explicit confirmation.
 - Each WhatsApp account has its own private collection. When invoked in a group, the bot sends the result to the command sender's private chat rather than posting saved content in the group.
 - Supports text and media captions, up to 100 items per account and 4,000 characters per item. Data is stored through the configured database with a local JSON fallback; no new environment variables or dependencies are required.
+
+
+### SPIDER Shield
+
+- `.shield status` shows the protection settings for the current group.
+- `.shield on` enables duplicate-message and mass-mention protection. Link blocking stays off until an admin explicitly enables it.
+- `.shield off` disables automatic moderation.
+- `.shield config links on|off`, `.shield config duplicates on|off`, and `.shield config mentions on|off` configure individual protections.
+- Shield settings are stored per group in the configured database. Group admins are exempt. Automatic message deletion only runs when the bot is a group admin; Shield does not automatically kick members.
+
+### SPIDER Flow
+
+- `.flow add trigger | response` creates a keyword-triggered reply for the current group.
+- `.flow list` lists rules; `.flow delete RULE_ID` removes one.
+- `.flow pause RULE_ID` and `.flow resume RULE_ID` pause or resume an individual rule.
+- `.flow on` and `.flow off` enable or pause all rules in the group.
+- Rules are stored per group in the configured database, have a 30-second cooldown, and are limited to 20 rules per group. Triggers are limited to 80 characters and responses to 800 characters.
+- Both features require a configured persistent database for saved settings and are controlled by group admins.
