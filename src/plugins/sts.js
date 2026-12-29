@@ -1,5 +1,5 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import { getKnownContactJids } from "../utils/contacts.js";
+import { getStatusAudience } from "../utils/contacts.js";
 
 const STATUS_JID = "status@broadcast";
 
@@ -85,60 +85,6 @@ function isUserJid(value) {
     return /@(?:s\.whatsapp\.net|lid)$/i.test(normalizeJid(value));
 }
 
-async function getStatusRecipients(sock, message) {
-    const key = message?.key || {};
-    const chatJid = normalizeJid(key.remoteJid);
-    const recipients = new Set();
-
-    const addRecipient = value => {
-        const normalized = normalizeJid(value);
-        if (isUserJid(normalized)) recipients.add(normalized);
-    };
-
-    for (const contactJid of getKnownContactJids()) {
-        addRecipient(contactJid);
-    }
-
-    // In Baileys 7, private chats may use @lid instead of @s.whatsapp.net.
-    // The primary remoteJid is the preferred addressing form; do not add
-    // remoteJidAlt as well, which could create mixed PN/LID recipients.
-    if (chatJid.endsWith("@s.whatsapp.net") || chatJid.endsWith("@lid")) {
-        addRecipient(chatJid);
-    } else if (chatJid.endsWith("@g.us")) {
-        try {
-            const metadata = await sock.groupMetadata(chatJid);
-
-            for (const participant of metadata.participants || []) {
-                // Baileys 7's participant.id is the preferred JID and may
-                // be a LID. phoneNumber is an alternate, not an extra target.
-                addRecipient(
-                    participant.id ||
-                    participant.jid ||
-                    participant.phoneNumber
-                );
-            }
-        } catch (error) {
-            console.warn(
-                "[SPIDER-MD] Could not load group contacts for .sts:",
-                error?.message || error
-            );
-        }
-    }
-
-    // The sender is not a Status viewer. WhatsApp displays the published
-    // Status on the sender's own account automatically; statusJidList must
-    // contain only eligible contacts, never the bot's own JID or LID alias.
-    for (const ownJid of [
-        sock?.user?.id,
-        sock?.user?.lid,
-        sock?.user?.phoneNumber
-    ]) {
-        if (ownJid) recipients.delete(normalizeJid(ownJid));
-    }
-
-    return [...recipients];
-}
-
 async function sendReply(sock, jid, message, text) {
     return sock.sendMessage(
         jid,
@@ -147,74 +93,71 @@ async function sendReply(sock, jid, message, text) {
     );
 }
 
-async function sendStatusAndWaitForAck(sock, payload, recipients) {
+async function sendStatusAndCheckRejection(sock, payload, audience) {
     let messageId = null;
-    let resolveAck;
-    const seenUpdates = [];
+    const failedUpdates = new Map();
 
-    const ackPromise = new Promise(resolve => {
-        resolveAck = resolve;
-    });
-
+    // Baileys 7 intentionally does not emit positive delivery ACKs.
+    // Keep only a short-lived listener for an explicit negative update.
     const onMessagesUpdate = updates => {
         for (const entry of updates || []) {
-            if (!entry?.key?.id) continue;
-            seenUpdates.push(entry);
-            if (messageId && entry.key.id === messageId) resolveAck(entry);
+            const id = entry?.key?.id;
+            if (!id) continue;
+
+            const status = Number(entry.update?.status);
+            if (status === 0 || entry.error) {
+                failedUpdates.set(id, {
+                    status: Number.isFinite(status) ? status : null,
+                    errorName: entry.error?.name || null,
+                    errorMessage: entry.error?.message || null,
+                    statusCode:
+                        entry.error?.output?.statusCode ||
+                        entry.error?.statusCode ||
+                        null
+                });
+            }
         }
     };
 
     sock.ev.on("messages.update", onMessagesUpdate);
 
-    let timeout;
     try {
         const sent = await sock.sendMessage(
             STATUS_JID,
             payload,
-            { statusJidList: recipients, broadcast: true }
+            {
+                statusJidList: audience.recipients,
+                broadcast: true,
+                ...(audience.statusAudience
+                    ? { statusAudience: audience.statusAudience }
+                    : {})
+            }
         );
 
         messageId = sent?.key?.id;
         if (!messageId) {
-            throw new Error("WhatsApp did not return a Status message ID.");
-        }
-
-        const alreadyUpdated = seenUpdates.find(entry => entry.key.id === messageId);
-        const ack = alreadyUpdated || await Promise.race([
-            ackPromise,
-            new Promise(resolve => {
-                timeout = setTimeout(() => resolve(null), 20000);
-            })
-        ]);
-
-        if (!ack) {
             throw new Error(
-                "WhatsApp did not confirm the Status upload. Check your WhatsApp Status before trying again."
+                "Baileys did not return a Status message ID after sending."
             );
         }
 
-        const status = Number(ack.update?.status);
-        if (!Number.isFinite(status) || status < 2) {
-            const ackDetails = {
-                messageId,
-                status: ack.update?.status ?? null,
-                update: ack.update ?? null,
-                error: ack.error ?? null
-            };
+        // Allow an immediate explicit rejection update to arrive. Do not wait
+        // for a positive ACK: Baileys 7 deliberately no longer sends one.
+        await new Promise(resolve => setTimeout(resolve, 750));
+
+        const rejection = failedUpdates.get(messageId);
+        if (rejection) {
             console.error(
-                "[SPIDER-MD] WhatsApp Status upload was not accepted:",
-                JSON.stringify(ackDetails)
+                "[SPIDER-MD] WhatsApp rejected the Status upload:",
+                JSON.stringify({ messageId, ...rejection })
             );
             throw new Error(
-                status === 0
-                    ? "WhatsApp rejected the Status upload. The server rejection details were recorded in the Railway logs."
-                    : "WhatsApp has not confirmed the Status upload."
+                "WhatsApp rejected the Status upload. Check the Railway logs for the rejection code."
             );
         }
 
         return sent;
     } finally {
-        if (timeout) clearTimeout(timeout);
         sock.ev.off("messages.update", onMessagesUpdate);
     }
 }
@@ -279,13 +222,7 @@ export const sts = {
         }
 
         try {
-            const recipients = await getStatusRecipients(sock, message);
-
-            if (!recipients.length) {
-                throw new Error(
-                    "No eligible WhatsApp recipients were found. Send .sts from a private chat or a group with available participants."
-                );
-            }
+            const audience = await getStatusAudience(sock);
 
             const buffer = await downloadMediaMessage(
                 {
@@ -319,21 +256,21 @@ export const sts = {
                 media
             );
 
-            const sent = await sendStatusAndWaitForAck(
+            const sent = await sendStatusAndCheckRejection(
                 sock,
                 payload,
-                recipients
+                audience
             );
 
             console.log(
-                `[SPIDER-MD] WhatsApp status server-acknowledged: ${detectedMediaName} | messageId=${sent.key.id} | recipients=${recipients.length}`
+                `[SPIDER-MD] WhatsApp Status send completed: ${detectedMediaName} | messageId=${sent.key.id} | recipients=${audience.recipients.length} | positiveAck=unavailable-in-Baileys-v7`
             );
 
             return sendReply(
                 sock,
                 jid,
                 message,
-                `_YOUR ${detectedMediaName} HAS BEEN POSTED TO WHATSAPP STATUS._`
+                `_YOUR ${detectedMediaName} WAS SENT TO WHATSAPP STATUS. CHECK YOUR STATUS TO CONFIRM IT APPEARS._`
             );
         } catch (error) {
             console.error("[SPIDER-MD] .sts command failed:", error);
