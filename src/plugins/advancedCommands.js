@@ -120,8 +120,10 @@ function persistSlowmode() {
 }
 
 export function parseSlowmodeSeconds(value) {
-    const seconds = Number(value);
-    if (!Number.isInteger(seconds) || seconds < 3 || seconds > 3600) return null;
+    const raw = String(value ?? "").trim();
+    if (!/^\\d+$/.test(raw)) return null;
+    const seconds = Number(raw);
+    if (!Number.isSafeInteger(seconds) || seconds < 3 || seconds > 3600) return null;
     return seconds;
 }
 
