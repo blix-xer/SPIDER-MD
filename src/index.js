@@ -1186,16 +1186,25 @@ async function startSpider() {
             if (activeSocket !== sock || !Array.isArray(contacts)) return;
 
             for (const contact of contacts) {
-                const contactId = contact?.id || "";
-                const phoneJid = contactId.endsWith("@s.whatsapp.net")
-                    ? contactId
-                    : contact?.phoneNumber || "";
+                const contactId = String(contact?.id || "").trim();
+                const phoneJid = String(contact?.phoneNumber || "").trim();
+                const isSupportedJid = value =>
+                    /@(?:s\\.whatsapp\\.net|lid)$/i.test(value);
 
-                if (!phoneJid) continue;
+                // Prefer Baileys 7's contact.id (which may be a @lid JID).
+                // Keep phoneNumber as the alternate mapping when available.
+                const preferredJid = isSupportedJid(contactId)
+                    ? contactId
+                    : phoneJid;
+                const alternateJid = preferredJid === contactId
+                    ? phoneJid
+                    : contactId;
+
+                if (!isSupportedJid(preferredJid)) continue;
 
                 void saveContact(
-                    contactId,
-                    phoneJid,
+                    alternateJid,
+                    preferredJid,
                     contact.name || contact.notify || contact.verifiedName
                 ).catch(error => {
                     console.warn(
