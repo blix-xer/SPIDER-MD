@@ -104,7 +104,7 @@ async function flowCommand(sock, message, args) {
         return sock.sendMessage(chat, { text: `Flow rule ${id}: ${rule.enabled ? "ON" : "PAUSED"}.` }, { quoted: message });
     }
     return sock.sendMessage(chat, {
-        text: `SPIDER Flow — group automations\n\n${config.prefix}flow add trigger | response\n${config.prefix}flow list\n${config.prefix}flow delete RULE_ID\n${config.prefix}flow pause RULE_ID\n${config.prefix}flow resume RULE_ID\n${config.prefix}flow on\n${config.prefix}flow off\n\nRules reply when a normal group message contains the trigger. Each rule has a 30-second cooldown. Maximum ${MAX_RULES} rules per group.`
+        text: `SPIDER Flow — group automations\n\n${config.prefix}flow add contains:trigger | reply:message\n${config.prefix}flow add exact:phrase | reply:message\n${config.prefix}flow add contains:trigger | react:👍\n${config.prefix}flow list\n${config.prefix}flow delete RULE_ID\n${config.prefix}flow pause RULE_ID\n${config.prefix}flow resume RULE_ID\n${config.prefix}flow on\n${config.prefix}flow off\n\nTriggers support contains or exact matching. Actions support reply or react. Each rule has a 30-second cooldown. Maximum ${MAX_RULES} rules per group.`
     }, { quoted: message });
 }
 
