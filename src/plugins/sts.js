@@ -144,6 +144,80 @@ async function sendReply(sock, jid, message, text) {
     );
 }
 
+async function sendStatusAndWaitForAck(sock, payload, recipients) {
+    let messageId = null;
+    let resolveAck;
+    const seenUpdates = [];
+
+    const ackPromise = new Promise(resolve => {
+        resolveAck = resolve;
+    });
+
+    const onMessagesUpdate = updates => {
+        for (const entry of updates || []) {
+            if (!entry?.key?.id) continue;
+            seenUpdates.push(entry);
+            if (messageId && entry.key.id === messageId) resolveAck(entry);
+        }
+    };
+
+    sock.ev.on("messages.update", onMessagesUpdate);
+
+    let timeout;
+    try {
+        const sent = await sock.sendMessage(
+            STATUS_JID,
+            payload,
+            { statusJidList: recipients }
+        );
+
+        messageId = sent?.key?.id;
+        if (!messageId) {
+            throw new Error("WhatsApp did not return a Status message ID.");
+        }
+
+        const alreadyUpdated = seenUpdates.find(entry => entry.key.id === messageId);
+        const ack = alreadyUpdated || await Promise.race([
+            ackPromise,
+            new Promise(resolve => {
+                timeout = setTimeout(() => resolve(null), 20000);
+            })
+        ]);
+
+        if (!ack) {
+            throw new Error(
+                "WhatsApp did not confirm the Status upload. Check your WhatsApp Status before trying again."
+            );
+        }
+
+        const status = Number(ack.update?.status);
+        if (!Number.isFinite(status) || status < 2) {
+            throw new Error(
+                status === 0
+                    ? "WhatsApp rejected the Status upload."
+                    : "WhatsApp has not confirmed the Status upload."
+            );
+        }
+
+        return sent;
+    } finally {
+        if (timeout) clearTimeout(timeout);
+        sock.ev.removeListener("messages.update", onMessagesUpdate);
+    }
+}
+
+function getDetectedMediaName(context, quotedMessage, media) {
+    const isStatus =
+        String(context?.remoteJid || "").toLowerCase() === STATUS_JID ||
+        Boolean(
+            quotedMessage?.groupStatusMessageV2 ||
+            quotedMessage?.groupStatusMessage
+        );
+
+    if (isStatus) return "STATUS";
+    return media.type === "image" ? "PHOTO" : "VIDEO";
+}
+
 export const sts = {
     name: "sts",
     category: "WHATSAPP",
@@ -226,21 +300,27 @@ export const sts = {
                     ...(media.caption ? { caption: media.caption } : {})
                 };
 
-            await sock.sendMessage(
-                STATUS_JID,
+            const detectedMediaName = getDetectedMediaName(
+                context,
+                quotedMessage,
+                media
+            );
+
+            const sent = await sendStatusAndWaitForAck(
+                sock,
                 payload,
-                { statusJidList: recipients }
+                recipients
             );
 
             console.log(
-                `[SPIDER-MD] WhatsApp status published: ${media.type} | recipients=${recipients.length}`
+                `[SPIDER-MD] WhatsApp status server-acknowledged: ${detectedMediaName} | messageId=${sent.key.id} | recipients=${recipients.length}`
             );
 
             return sendReply(
                 sock,
                 jid,
                 message,
-                "_Your photo/video has been posted to WhatsApp status._"
+                `_YOUR ${detectedMediaName} HAS BEEN POSTED TO WHATSAPP STATUS._`
             );
         } catch (error) {
             console.error("[SPIDER-MD] .sts command failed:", error);
