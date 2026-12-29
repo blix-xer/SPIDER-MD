@@ -461,3 +461,25 @@ test("closed scheduler rejects new messages and clears pending work", () => {
     assert.equal(scheduler.getStats().closed, true);
     assert.equal(scheduler.getStats().pending, 0);
 });
+
+
+test("processes up to the configured number of separate chats concurrently", async () => {
+    let started = 0;
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const scheduler = createMessageScheduler({
+        maxConcurrent: 4,
+        processMessage: async () => {
+            started++;
+            await gate;
+        }
+    });
+    for (let i = 0; i < 6; i++) {
+        scheduler.enqueue(`chat-${i}`, message(`M${i}`), "notify");
+    }
+    await waitFor(() => started === 4);
+    assert.equal(started, 4);
+    release();
+    await waitFor(() => scheduler.getStats().active === 0 && scheduler.getStats().pending === 0);
+    scheduler.close();
+});
