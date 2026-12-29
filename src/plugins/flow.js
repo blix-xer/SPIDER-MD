@@ -12,20 +12,35 @@ export function parseFlowRule(input) {
     const raw = String(input || "");
     const separator = raw.indexOf("|");
     if (separator < 1) return null;
-    const trigger = raw.slice(0, separator).trim();
-    const response = raw.slice(separator + 1).trim();
-    if (!trigger || !response || trigger.length > MAX_TRIGGER || response.length > MAX_RESPONSE) return null;
-    if (trigger.startsWith(config.prefix || ".")) return null;
-    return { trigger, response };
+    const triggerInput = raw.slice(0, separator).trim();
+    const actionInput = raw.slice(separator + 1).trim();
+    if (!triggerInput || !actionInput || triggerInput.length > MAX_TRIGGER + 10) return null;
+    if (triggerInput.startsWith(config.prefix || ".")) return null;
+
+    const triggerMatch = triggerInput.match(/^(exact|contains):([\\s\\S]+)$/i);
+    const matchType = triggerMatch ? triggerMatch[1].toLowerCase() : "contains";
+    const trigger = (triggerMatch ? triggerMatch[2] : triggerInput).trim();
+    if (!trigger || trigger.length > MAX_TRIGGER) return null;
+
+    const actionMatch = actionInput.match(/^(reply|react):([\\s\\S]+)$/i);
+    const action = actionMatch ? actionMatch[1].toLowerCase() : "reply";
+    const value = (actionMatch ? actionMatch[2] : actionInput).trim();
+    if (!value || value.length > MAX_RESPONSE) return null;
+    if (action === "react" && [...value].length > 8) return null;
+    return { trigger, matchType, action, response: value };
 }
 
 export function findFlowMatch(rules, text) {
     const normalized = String(text || "").toLocaleLowerCase().trim();
     if (!normalized) return null;
-    return (Array.isArray(rules) ? rules : []).find(rule =>
-        rule.enabled !== false &&
-        normalized.includes(String(rule.trigger || "").toLocaleLowerCase())
-    ) || null;
+    return (Array.isArray(rules) ? rules : []).find(rule => {
+        if (rule.enabled === false) return false;
+        const trigger = String(rule.trigger || "").toLocaleLowerCase().trim();
+        if (!trigger) return false;
+        return rule.matchType === "exact"
+            ? normalized === trigger
+            : normalized.includes(trigger);
+    }) || null;
 }
 
 async function readRules(chat) {
@@ -64,7 +79,7 @@ async function flowCommand(sock, message, args) {
         return sock.sendMessage(chat, { text: `Flow rule saved: ${id}\nTrigger: ${parsed.trigger}` }, { quoted: message });
     }
     if (action === "list") {
-        const lines = store.rules.map(rule => `${rule.id} [${rule.enabled ? "ON" : "OFF"}] — ${rule.trigger} → ${rule.response.slice(0, 90)}`);
+        const lines = store.rules.map(rule => `${rule.id} [${rule.enabled ? "ON" : "OFF"}] — ${rule.matchType || "contains"}:${rule.trigger} → ${rule.action || "reply"}:${rule.response.slice(0, 90)}`);
         return sock.sendMessage(chat, { text: lines.length ? `SPIDER Flow rules (${lines.length}/${MAX_RULES})\n\n${lines.join("\n")}` : "No Flow rules configured for this group." }, { quoted: message });
     }
     if (action === "delete" || action === "del" || action === "remove") {
@@ -113,7 +128,11 @@ export async function handleFlowMessage(sock, message) {
     const now = Date.now();
     if (now - (lastTriggered.get(cooldownKey) || 0) < COOLDOWN_MS) return false;
     lastTriggered.set(cooldownKey, now);
-    await sock.sendMessage(chat, { text: rule.response }, { quoted: message });
+    if (rule.action === "react") {
+        await sock.sendMessage(chat, { react: { text: rule.response, key: message.key } });
+    } else {
+        await sock.sendMessage(chat, { text: rule.response }, { quoted: message });
+    }
     return true;
 }
 
