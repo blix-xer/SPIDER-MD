@@ -282,7 +282,7 @@ export const urlPlugin = {
                 uploadFilename
             );
 
-            form.append("kind", "video");
+            form.append("kind", details.type === "image" ? "image" : "video");
 
             const response = await fetch(
                 `${SPIDER_API_URL}/api/public/url/upload`,
