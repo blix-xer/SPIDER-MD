@@ -22,7 +22,7 @@ export function parseFlowRule(input) {
     const trigger = (triggerMatch ? triggerMatch[2] : triggerInput).trim();
     if (!trigger || trigger.length > MAX_TRIGGER) return null;
 
-    const actionMatch = actionInput.match(/^(reply|react):([\\s\\S]+)$/i);
+    const actionMatch = actionInput.match(/^(reply|react):([\s\S]+)$/i);
     if (/^[a-z]+:/i.test(actionInput) && !actionMatch) return null;
     const action = actionMatch ? actionMatch[1].toLowerCase() : "reply";
     const value = (actionMatch ? actionMatch[2] : actionInput).trim();
