@@ -27,7 +27,7 @@ export async function saveContact(lidOrJid, jid, senderName) {
     const clean = cleanJid(jid);
     const lid = cleanJid(lidOrJid);
 
-    if (!clean) return null;
+    if (!/@(?:s\.whatsapp\.net|lid)$/.test(clean)) return null;
 
     pruneContacts();
 
@@ -60,11 +60,23 @@ export function findContactByLid(lid) {
 export function getKnownContactJids() {
     pruneContacts();
 
-    return [...new Set(
-        [...contacts.values()]
-            .map(entry => entry.jid)
-            .filter(jid => jid.endsWith("@s.whatsapp.net"))
-    )];
+    const uniqueContacts = new Map();
+
+    for (const entry of contacts.values()) {
+        const jid = cleanJid(entry?.jid).toLowerCase();
+        const alternate = cleanJid(entry?.lid).toLowerCase();
+
+        if (!/@(?:s\.whatsapp\.net|lid)$/.test(jid)) continue;
+
+        // Baileys 7 may identify the same contact by either a phone-number
+        // JID or a Linked Identity JID. Keep one preferred JID per pair.
+        const identityKey = [jid, alternate].filter(Boolean).sort().join("|");
+        if (!uniqueContacts.has(identityKey)) {
+            uniqueContacts.set(identityKey, jid);
+        }
+    }
+
+    return [...uniqueContacts.values()];
 }
 
 export function getContactCount() {
