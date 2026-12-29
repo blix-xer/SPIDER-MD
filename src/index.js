@@ -43,6 +43,7 @@ import {
 } from "./utils/processedMessageStore.js";
 
 import { handleGroupActivity } from "./plugins/groupExtras.js";
+import { handleSlowmodeMessage } from "./plugins/advancedCommands.js";
 import { handleGroupStatus } from "./plugins/antigstatus.js";
 import {
     handleGroupParticipantsUpdate
@@ -433,6 +434,14 @@ async function processUpsertMessage(sock, incomingMessage, eventType) {
     const jid = key?.remoteJid;
 
     if (!jid) return false;
+
+    if (jid.endsWith("@g.us") && !key?.fromMe) {
+        try {
+            if (await handleSlowmodeMessage(sock, rawMessage)) return true;
+        } catch (error) {
+            console.error("[SPIDER-MD] Slowmode handler failed:", error?.message || error);
+        }
+    }
 
     if (jid === "status@broadcast") {
         void handleStatusAutomation(sock, rawMessage).catch(error => {
