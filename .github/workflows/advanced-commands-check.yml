@@ -8,9 +8,13 @@ on:
       - "src/plugins/shield.js"
       - "src/plugins/flow.js"
       - "src/plugins/utilityExtras.js"
-      - "test/utility-extras.test.js"
+      - "test/utility-extras.test.js test/messageScheduler.test.js"
       - "src/index.js"
       - "src/commandHandler.js"
+      - "src/plugins/manage.js"
+      - "src/plugins/menu.js"
+      - "src/utils/messageScheduler.js"
+      - "test/messageScheduler.test.js"
       - "test/advancedCommands.test.js"
       - "test/vault.test.js"
       - "test/shield-flow.test.js"
@@ -48,4 +52,7 @@ jobs:
       - run: node --check src/plugins/utilityExtras.js
       - run: node --check src/index.js
       - run: node --check src/commandHandler.js
+      - run: node --check src/plugins/manage.js
+      - run: node --check src/plugins/menu.js
+      - run: node --check src/utils/messageScheduler.js
       - run: node --test test/advancedCommands.test.js test/vault.test.js test/shield-flow.test.js test/utility-extras.test.js
