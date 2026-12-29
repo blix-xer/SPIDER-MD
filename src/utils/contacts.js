@@ -1,5 +1,3 @@
-import { resolveStatusAudience } from "@whiskeysockets/baileys";
-
 const contacts = new Map();
 
 const CONTACT_CACHE_TTL = 24 * 60 * 60 * 1000;
@@ -17,11 +15,11 @@ function cleanJid(jid) {
 }
 
 function isPhoneJid(jid) {
-    return /@s\.whatsapp\.net$/.test(cleanJid(jid));
+    return /@(?:s\.whatsapp\.net|hosted)$/.test(cleanJid(jid));
 }
 
 function isLidJid(jid) {
-    return /@lid$/.test(cleanJid(jid));
+    return /@(?:lid|hosted\.lid)$/.test(cleanJid(jid));
 }
 
 function rememberStatusMapping(lid, pn) {
@@ -80,6 +78,103 @@ export function updateStatusContacts(entries, { complete = false } = {}) {
 export function updateStatusLidMapping(mapping) {
     if (!mapping || typeof mapping !== "object") return;
     rememberStatusMapping(mapping.lid, mapping.pn);
+}
+
+function resolveStatusAudience(setting, options) {
+    if (options?.isCurrent !== true) {
+        throw new Error("WhatsApp Status audience data is not current.");
+    }
+
+    const invalid = () =>
+        new Error("WhatsApp Status audience is incomplete or has ambiguous LID mappings.");
+
+    const aliases = new Map();
+
+    for (const pair of options.mappings || []) {
+        const pn = cleanJid(pair?.pn);
+        const lid = cleanJid(pair?.lid);
+
+        if (
+            !isPhoneJid(pn) ||
+            !isLidJid(lid) ||
+            (aliases.has(pn) && aliases.get(pn) !== lid) ||
+            (aliases.has(lid) && aliases.get(lid) !== pn)
+        ) {
+            throw invalid();
+        }
+
+        aliases.set(pn, lid);
+        aliases.set(lid, pn);
+    }
+
+    const resolve = values => {
+        if (!Array.isArray(values)) throw invalid();
+
+        const result = new Set();
+        for (const value of values) {
+            const jid = cleanJid(value);
+            if (!isPhoneJid(jid) && !isLidJid(jid)) throw invalid();
+
+            const lid = isLidJid(jid) ? jid : aliases.get(jid);
+            if (!lid) throw invalid();
+            result.add(lid);
+        }
+
+        return result;
+    };
+
+    const getAllContacts = () => {
+        if (options.contactsComplete !== true) {
+            throw new Error(
+                "WhatsApp has not finished syncing your complete contact list. Keep the bot connected and try .sts again later."
+            );
+        }
+        return resolve(options.contacts);
+    };
+
+    let audience;
+
+    // These numeric values are StatusDistributionMode from WhatsApp's
+    // StatusPrivacyAction protobuf: ALLOW_LIST=0, DENY_LIST=1,
+    // CONTACTS=2, CLOSE_FRIENDS=3, CUSTOM_LIST=4.
+    switch (setting?.mode) {
+        case 0:
+            audience = resolve(setting.userJid);
+            break;
+        case 1:
+            audience = getAllContacts();
+            for (const lid of resolve(setting.userJid)) audience.delete(lid);
+            break;
+        case 2:
+            audience = getAllContacts();
+            break;
+        case 3:
+        case 4: {
+            const selected = (setting.customLists || [])
+                .filter(list => list?.isSelected === true);
+            const list = selected[0];
+
+            if (
+                !list?.listId ||
+                selected.length !== 1 ||
+                (setting.mode === 3 && list.listId !== "close_friends")
+            ) {
+                throw invalid();
+            }
+
+            const eligible = getAllContacts();
+            audience = resolve(list.userJid);
+
+            for (const lid of audience) {
+                if (!eligible.has(lid)) audience.delete(lid);
+            }
+            break;
+        }
+        default:
+            throw invalid();
+    }
+
+    return [...audience];
 }
 
 export async function getStatusAudience(sock) {
