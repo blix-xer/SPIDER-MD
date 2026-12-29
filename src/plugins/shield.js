@@ -81,7 +81,8 @@ async function getSettings(chat) {
             links: stored?.options?.links === true,
             duplicates: stored?.options?.duplicates !== false,
             mentionSpam: stored?.options?.mentionSpam !== false
-        }
+        },
+        audit: Array.isArray(stored?.audit) ? stored.audit.slice(-50) : []
     };
 }
 
@@ -125,6 +126,15 @@ async function shieldCommand(sock, message, args) {
         await saveSettings(chat, settings);
         return sock.sendMessage(chat, { text: "SPIDER Shield is OFF. No messages will be automatically moderated." }, { quoted: message });
     }
+    if (action === "log" || action === "stats") {
+        const entries = settings.audit.slice(-10).reverse();
+        if (!entries.length) return sock.sendMessage(chat, { text: "SPIDER Shield has no moderation events recorded yet." }, { quoted: message });
+        const lines = entries.map(entry => {
+            const when = new Date(entry.at).toLocaleString("en-IN", { timeZone: config.timezone || "Asia/Kolkata" });
+            return `${when} | ${entry.violation} | ${entry.sender || "unknown"}`;
+        });
+        return sock.sendMessage(chat, { text: `SPIDER Shield audit log (latest ${entries.length})\\n\\n${lines.join("\\n")}` }, { quoted: message });
+    }
     if (action === "config") {
         const aliases = { link: "links", links: "links", duplicate: "duplicates", duplicates: "duplicates", mentions: "mentionSpam", mention: "mentionSpam" };
         const key = aliases[option];
@@ -138,7 +148,7 @@ async function shieldCommand(sock, message, args) {
     }
     const o = settings.options || {};
     return sock.sendMessage(chat, {
-        text: `SPIDER Shield — ${settings.enabled ? "ON" : "OFF"}\nLinks: ${o.links ? "ON" : "OFF"}\nDuplicates: ${o.duplicates ? "ON" : "OFF"}\nMention spam: ${o.mentionSpam ? "ON" : "OFF"}\n\n${config.prefix}shield on\n${config.prefix}shield off\n${config.prefix}shield config links on|off\n${config.prefix}shield config duplicates on|off\n${config.prefix}shield config mentions on|off`
+        text: `SPIDER Shield — ${settings.enabled ? "ON" : "OFF"}\nLinks: ${o.links ? "ON" : "OFF"}\nDuplicates: ${o.duplicates ? "ON" : "OFF"}\nMention spam: ${o.mentionSpam ? "ON" : "OFF"}\n\n${config.prefix}shield on\n${config.prefix}shield off\n${config.prefix}shield config links on|off\n${config.prefix}shield config duplicates on|off\n${config.prefix}shield config mentions on|off\n${config.prefix}shield log`
     }, { quoted: message });
 }
 
@@ -185,6 +195,16 @@ export async function handleShieldMessage(sock, message) {
         duplicateCount: entries.length
     });
     if (!violation) return false;
+
+    settings.audit.push({
+        at: now,
+        violation,
+        sender: sender.split("@")[0],
+        messageId: String(message.key.id || "")
+    });
+    settings.audit = settings.audit.slice(-50);
+    try { await saveSettings(chat, settings); }
+    catch (error) { console.warn("[SPIDER-MD] Shield audit write failed:", error?.message || error); }
 
     try {
         await sock.sendMessage(chat, { delete: message.key });
