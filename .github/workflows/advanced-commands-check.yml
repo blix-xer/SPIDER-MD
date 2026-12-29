@@ -55,4 +55,4 @@ jobs:
       - run: node --check src/plugins/manage.js
       - run: node --check src/plugins/menu.js
       - run: node --check src/utils/messageScheduler.js
-      - run: node --test test/advancedCommands.test.js test/vault.test.js test/shield-flow.test.js test/utility-extras.test.js
+      - run: node --test test/advancedCommands.test.js test/vault.test.js test/shield-flow.test.js test/utility-extras.test.js test/messageScheduler.test.js
