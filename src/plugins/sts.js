@@ -168,7 +168,7 @@ async function sendStatusAndWaitForAck(sock, payload, recipients) {
         const sent = await sock.sendMessage(
             STATUS_JID,
             payload,
-            { statusJidList: recipients }
+            { statusJidList: recipients, broadcast: true }
         );
 
         messageId = sent?.key?.id;
