@@ -24,7 +24,12 @@ import { handleMessage } from "./commandHandler.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
 import { storeIncomingMessage } from "./utils/messageStore.js";
 import { reviveBuffers } from "./utils/viewOnce.js";
-import { saveContact } from "./utils/contacts.js";
+import {
+    saveContact,
+    updateStatusPrivacySetting,
+    updateStatusContacts,
+    updateStatusLidMapping
+} from "./utils/contacts.js";
 import { createMessageScheduler } from "./utils/messageScheduler.js";
 import {
     loadProcessedMessages,
@@ -1185,6 +1190,8 @@ async function startSpider() {
         sock.ev.on("contacts.upsert", contacts => {
             if (activeSocket !== sock || !Array.isArray(contacts)) return;
 
+            updateStatusContacts(contacts);
+
             for (const contact of contacts) {
                 const contactId = String(contact?.id || "").trim();
                 const phoneJid = String(contact?.phoneNumber || "").trim();
@@ -1213,6 +1220,44 @@ async function startSpider() {
                     );
                 });
             }
+        });
+
+        sock.ev.on("contacts.update", contacts => {
+            if (activeSocket !== sock || !Array.isArray(contacts)) return;
+            updateStatusContacts(contacts);
+        });
+
+        sock.ev.on("messaging-history.set", ({
+            contacts = [],
+            lidPnMappings = [],
+            isLatest = false
+        } = {}) => {
+            if (activeSocket !== sock) return;
+
+            updateStatusContacts(contacts, {
+                complete: isLatest === true
+            });
+
+            for (const mapping of lidPnMappings) {
+                updateStatusLidMapping(mapping);
+            }
+        });
+
+        sock.ev.on("lid-mapping.update", mapping => {
+            if (activeSocket !== sock) return;
+            updateStatusLidMapping(mapping);
+        });
+
+        sock.ev.on("settings.update", event => {
+            if (
+                activeSocket !== sock ||
+                event?.setting !== "statusPrivacy"
+            ) return;
+
+            updateStatusPrivacySetting(event.value);
+            console.log(
+                "[SPIDER-MD] WhatsApp Status privacy settings synchronized."
+            );
         });
 
         // Start Manage scheduler.
