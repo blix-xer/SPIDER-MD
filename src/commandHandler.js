@@ -70,7 +70,7 @@ import { lyrics } from "./plugins/lyrics.js";
 import { advancedUtilityPlugins, handleMessageFilters } from "./plugins/advancedUtilities.js";
 import { searchStalkPlugins } from "./plugins/searchStalk.js";
 import { jarvisExtraPlugins } from "./plugins/jarvisExtras.js";
-import { chatgpt } from "./plugins/chatgpt.js";
+import { ai } from "./plugins/ai.js";
 import { tiktok } from "./plugins/tiktokDownloader.js";
 import { itt } from "./plugins/itt.js";
 
@@ -128,7 +128,7 @@ const pluginList = [
     ...advancedUtilityPlugins,
     ...searchStalkPlugins,
     ...jarvisExtraPlugins,
-    chatgpt,
+    ai,
     tiktok,
     itt
 ];
