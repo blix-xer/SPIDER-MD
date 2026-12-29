@@ -28,10 +28,19 @@ test("Shield counts WhatsApp mention metadata", () => {
 });
 
 test("Flow parses bounded trigger-response rules", () => {
-    assert.deepEqual(parseFlowRule("hello | Welcome to the group"), {
+    assert.deepEqual(parseFlowRule("contains:hello | reply:Welcome to the group"), {
         trigger: "hello",
+        matchType: "contains",
+        action: "reply",
         response: "Welcome to the group"
     });
+    assert.deepEqual(parseFlowRule("exact:hello | react:👍"), {
+        trigger: "hello",
+        matchType: "exact",
+        action: "react",
+        response: "👍"
+    });
+    assert.equal(parseFlowRule("exact:hello | unsupported:action"), null);
     assert.equal(parseFlowRule("missing separator"), null);
     assert.equal(parseFlowRule("   | response"), null);
     assert.equal(parseFlowRule("hello | "), null);
@@ -44,6 +53,8 @@ test("Flow finds the first enabled case-insensitive trigger", () => {
         { id: "F2", trigger: "hello", enabled: true, response: "Hi" }
     ];
     assert.equal(findFlowMatch(rules, "Well HELLO there").id, "F2");
+    assert.equal(findFlowMatch([{ id: "F3", trigger: "hello", matchType: "exact" }], "well hello there"), null);
+    assert.equal(findFlowMatch([{ id: "F3", trigger: "hello", matchType: "exact" }], "HELLO").id, "F3");
     assert.equal(findFlowMatch(rules, "paused"), null);
     assert.equal(findFlowMatch(rules, ""), null);
 });
