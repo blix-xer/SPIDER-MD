@@ -60,6 +60,13 @@ function rememberStatusContact(contact) {
     statusContacts.set(preferred, preferred);
 }
 
+export function resetStatusAudienceState() {
+    statusContacts.clear();
+    statusMappings.clear();
+    statusPrivacySetting = null;
+    statusContactsComplete = false;
+}
+
 export function updateStatusPrivacySetting(setting) {
     if (!setting || typeof setting !== "object") return;
     statusPrivacySetting = setting;
