@@ -75,6 +75,7 @@ import { tiktok } from "./plugins/tiktokDownloader.js";
 import { itt } from "./plugins/itt.js";
 import { advancedCommandPlugins } from "./plugins/advancedCommands.js";
 import { calendarPlugin } from "./plugins/calendar.js";
+import { vaultPlugin } from "./plugins/vault.js";
 
 const pluginList = [
     ping,
@@ -134,7 +135,8 @@ const pluginList = [
     tiktok,
     itt,
     ...advancedCommandPlugins,
-    calendarPlugin
+    calendarPlugin,
+    vaultPlugin
 ];
 
 const commandMap = new Map();
