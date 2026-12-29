@@ -1182,6 +1182,30 @@ async function startSpider() {
             saveCreds
         );
 
+        sock.ev.on("contacts.upsert", contacts => {
+            if (activeSocket !== sock || !Array.isArray(contacts)) return;
+
+            for (const contact of contacts) {
+                const contactId = contact?.id || "";
+                const phoneJid = contactId.endsWith("@s.whatsapp.net")
+                    ? contactId
+                    : contact?.phoneNumber || "";
+
+                if (!phoneJid) continue;
+
+                void saveContact(
+                    contactId,
+                    phoneJid,
+                    contact.name || contact.notify || contact.verifiedName
+                ).catch(error => {
+                    console.warn(
+                        "[SPIDER-MD] Contact cache update failed:",
+                        error?.message || error
+                    );
+                });
+            }
+        });
+
         // Start Manage scheduler.
         startManageScheduler(sock);
 
