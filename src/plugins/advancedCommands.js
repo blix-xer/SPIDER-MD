@@ -167,18 +167,32 @@ async function defineWord(word) {
 
 function runFFmpeg(args) {
     return new Promise((resolve, reject) => {
-        const child = spawn("ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
+        const child = spawn(process.env.FFMPEG_PATH || "ffmpeg", args, {
+            stdio: ["ignore", "ignore", "pipe"]
+        });
         let stderr = "";
+        let settled = false;
+        const finish = (error) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (error) reject(error);
+            else resolve();
+        };
+        const timer = setTimeout(() => {
+            child.kill("SIGKILL");
+            finish(new Error("FFmpeg processing timed out after 20 seconds."));
+        }, 20000);
         child.stderr.on("data", chunk => {
             stderr += chunk.toString();
             if (stderr.length > 8000) stderr = stderr.slice(-8000);
         });
-        child.on("error", error => reject(new Error(
+        child.on("error", error => finish(new Error(
             error.code === "ENOENT" ? "FFmpeg is not installed on this host." : error.message
         )));
         child.on("close", code => code === 0
-            ? resolve()
-            : reject(new Error(stderr.trim() || "FFmpeg exited with code " + code + ".")));
+            ? finish()
+            : finish(new Error(stderr.trim() || "FFmpeg exited with code " + code + ".")));
     });
 }
 
@@ -244,6 +258,11 @@ export async function handleSlowmodeMessage(sock, message) {
         const now = Date.now();
         const previous = lastMessageAt.get(key) || 0;
         lastMessageAt.set(key, now);
+        if (lastMessageAt.size > 50000) {
+            for (const [entry, timestamp] of lastMessageAt) {
+                if (now - timestamp > 60 * 60 * 1000) lastMessageAt.delete(entry);
+            }
+        }
         if (now - previous >= seconds * 1000) return false;
 
         await sock.sendMessage(groupJid, { delete: message.key });
