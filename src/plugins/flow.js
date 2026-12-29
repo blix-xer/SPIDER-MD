@@ -17,7 +17,7 @@ export function parseFlowRule(input) {
     if (!triggerInput || !actionInput || triggerInput.length > MAX_TRIGGER + 10) return null;
     if (triggerInput.startsWith(config.prefix || ".")) return null;
 
-    const triggerMatch = triggerInput.match(/^(exact|contains):([\\s\\S]+)$/i);
+    const triggerMatch = triggerInput.match(/^(exact|contains):([\s\S]+)$/i);
     const matchType = triggerMatch ? triggerMatch[1].toLowerCase() : "contains";
     const trigger = (triggerMatch ? triggerMatch[2] : triggerInput).trim();
     if (!trigger || trigger.length > MAX_TRIGGER) return null;
