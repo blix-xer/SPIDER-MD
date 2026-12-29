@@ -146,6 +146,13 @@ const pluginList = [
 ];
 
 const commandMap = new Map();
+const groupMetadataCache = new Map();
+const GROUP_METADATA_CACHE_TTL_MS = 5000;
+
+export function invalidateGroupMetadataCache(jid) {
+    if (jid) groupMetadataCache.delete(String(jid));
+    else groupMetadataCache.clear();
+}
 
 for (const plugin of pluginList) {
     if (
@@ -199,7 +206,20 @@ async function isGroupAdminMessage(sock, message) {
     if (!senderIds.length) return false;
 
     try {
-        const metadata = await sock.groupMetadata(jid);
+        const now = Date.now();
+        let cached = groupMetadataCache.get(jid);
+        if (!cached || cached.sock !== sock || cached.expiresAt <= now) {
+            const metadata = await sock.groupMetadata(jid);
+            cached = { sock, metadata, expiresAt: now + GROUP_METADATA_CACHE_TTL_MS };
+            groupMetadataCache.set(jid, cached);
+            if (groupMetadataCache.size > 500) {
+                for (const [key, entry] of groupMetadataCache) {
+                    if (entry.expiresAt <= now || entry.sock !== sock) groupMetadataCache.delete(key);
+                    if (groupMetadataCache.size <= 400) break;
+                }
+            }
+        }
+        const metadata = cached.metadata;
         return (metadata.participants || []).some(participant => {
             const participantIds = [
                 participant.id,
