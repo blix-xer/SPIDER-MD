@@ -1,6 +1,6 @@
 const contacts = new Map();
 
-const CONTACT_CACHE_TTL = 10 * 60 * 1000;
+const CONTACT_CACHE_TTL = 24 * 60 * 60 * 1000;
 const MAX_CONTACTS = 2000;
 
 function cleanJid(jid) {
