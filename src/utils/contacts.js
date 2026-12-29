@@ -1,12 +1,195 @@
+import { resolveStatusAudience } from "@whiskeysockets/baileys";
+
 const contacts = new Map();
 
 const CONTACT_CACHE_TTL = 24 * 60 * 60 * 1000;
 const MAX_CONTACTS = 2000;
 
+const statusContacts = new Map();
+const statusMappings = new Map();
+let statusPrivacySetting = null;
+let statusContactsComplete = false;
+
 function cleanJid(jid) {
     return typeof jid === "string"
-        ? jid.replace(/:\d+@/, "@").trim()
+        ? jid.replace(/:\\d+@/, "@").trim().toLowerCase()
         : "";
+}
+
+function isPhoneJid(jid) {
+    return /@s\\.whatsapp\\.net$/.test(cleanJid(jid));
+}
+
+function isLidJid(jid) {
+    return /@lid$/.test(cleanJid(jid));
+}
+
+function rememberStatusMapping(lid, pn) {
+    const cleanLid = cleanJid(lid);
+    const cleanPn = cleanJid(pn);
+
+    if (!isLidJid(cleanLid) || !isPhoneJid(cleanPn)) return;
+
+    statusMappings.set(cleanLid + "|" + cleanPn, {
+        lid: cleanLid,
+        pn: cleanPn
+    });
+}
+
+function rememberStatusContact(contact) {
+    if (!contact || typeof contact !== "object") return;
+
+    const id = cleanJid(contact.id);
+    const lid = cleanJid(contact.lid) || (isLidJid(id) ? id : "");
+    const pn = cleanJid(contact.phoneNumber) || (isPhoneJid(id) ? id : "");
+
+    if (lid && pn) rememberStatusMapping(lid, pn);
+
+    const preferred = lid || id || pn;
+    if (!preferred || (!isLidJid(preferred) && !isPhoneJid(preferred))) return;
+
+    statusContacts.set(preferred, preferred);
+}
+
+export function updateStatusPrivacySetting(setting) {
+    if (!setting || typeof setting !== "object") return;
+    statusPrivacySetting = setting;
+}
+
+export function updateStatusContacts(entries, { complete = false } = {}) {
+    if (!Array.isArray(entries)) return;
+
+    for (const contact of entries) {
+        rememberStatusContact(contact);
+    }
+
+    if (complete) statusContactsComplete = true;
+}
+
+export function updateStatusLidMapping(mapping) {
+    if (!mapping || typeof mapping !== "object") return;
+    rememberStatusMapping(mapping.lid, mapping.pn);
+}
+
+export async function getStatusAudience(sock) {
+    if (!statusPrivacySetting) {
+        throw new Error(
+            "WhatsApp Status privacy settings have not synced yet. Keep the bot connected and try again."
+        );
+    }
+
+    const requiredPns = new Set();
+
+    const collectPns = values => {
+        for (const value of values || []) {
+            const jid = cleanJid(value);
+            if (isPhoneJid(jid)) requiredPns.add(jid);
+        }
+    };
+
+    collectPns(statusPrivacySetting.userJid);
+    for (const list of statusPrivacySetting.customLists || []) {
+        collectPns(list.userJid);
+    }
+
+    if (statusContactsComplete) {
+        collectPns([...statusContacts.values()]);
+    }
+
+    const mappingsByPn = new Map(
+        [...statusMappings.values()].map(pair => [cleanJid(pair.pn), pair])
+    );
+
+    const missingPns = [...requiredPns].filter(pn => !mappingsByPn.has(pn));
+    if (missingPns.length) {
+        const mappingStore = sock?.signalRepository?.lidMapping;
+        if (typeof mappingStore?.getLIDsForPNs === "function") {
+            try {
+                const resolved = await mappingStore.getLIDsForPNs(missingPns);
+                for (const pair of resolved || []) {
+                    rememberStatusMapping(pair.lid, pair.pn);
+                    if (isLidJid(pair.lid) && isPhoneJid(pair.pn)) {
+                        mappingsByPn.set(cleanJid(pair.pn), {
+                            lid: cleanJid(pair.lid),
+                            pn: cleanJid(pair.pn)
+                        });
+                    }
+                }
+            } catch (error) {
+                console.warn(
+                    "[SPIDER-MD] Status audience LID lookup failed:",
+                    error?.message || error
+                );
+            }
+        }
+    }
+
+    const mappings = [...statusMappings.values()];
+    const contactsForResolution = [];
+
+    if (statusContactsComplete) {
+        for (const value of statusContacts.values()) {
+            const jid = cleanJid(value);
+            if (isLidJid(jid)) {
+                contactsForResolution.push(jid);
+            } else if (isPhoneJid(jid)) {
+                const pair = mappingsByPn.get(jid);
+                if (!pair) {
+                    throw new Error(
+                        "The complete WhatsApp contact list is missing a LID mapping. Reconnect WhatsApp and try again."
+                    );
+                }
+                contactsForResolution.push(pair.lid);
+            }
+        }
+    }
+
+    const ownJids = new Set([
+        cleanJid(sock?.user?.id),
+        cleanJid(sock?.user?.lid),
+        cleanJid(sock?.user?.phoneNumber)
+    ].filter(Boolean));
+
+    const ownPn = [...ownJids].find(isPhoneJid);
+    if (ownPn) {
+        const mappingStore = sock?.signalRepository?.lidMapping;
+        if (typeof mappingStore?.getLIDsForPNs === "function") {
+            try {
+                const ownMappings = await mappingStore.getLIDsForPNs([ownPn]);
+                for (const pair of ownMappings || []) {
+                    rememberStatusMapping(pair.lid, pair.pn);
+                    ownJids.add(cleanJid(pair.lid));
+                }
+            } catch {
+                // Own-device filtering still uses the JIDs exposed by the socket.
+            }
+        }
+    }
+
+    const recipients = resolveStatusAudience(statusPrivacySetting, {
+        isCurrent: true,
+        contacts: contactsForResolution.filter(jid => !ownJids.has(jid)),
+        contactsComplete: statusContactsComplete,
+        mappings
+    }).filter(jid => !ownJids.has(cleanJid(jid)));
+
+    if (!recipients.length) {
+        throw new Error(
+            "Your current WhatsApp Status privacy settings resolve to no eligible contacts."
+        );
+    }
+
+    const selectedList = (statusPrivacySetting.customLists || [])
+        .find(list => list.isSelected === true);
+
+    const statusAudience = selectedList
+        ? {
+            name: selectedList.name || "",
+            emoji: selectedList.emoji || ""
+        }
+        : undefined;
+
+    return { recipients, statusAudience };
 }
 
 function pruneContacts() {
@@ -25,23 +208,35 @@ function pruneContacts() {
 
 export async function saveContact(lidOrJid, jid, senderName) {
     const clean = cleanJid(jid);
-    const lid = cleanJid(lidOrJid);
+    const alternate = cleanJid(lidOrJid);
 
-    if (!/@(?:s\.whatsapp\.net|lid)$/.test(clean)) return null;
+    if (!/@(?:s\\.whatsapp\\.net|lid)$/.test(clean)) return null;
+
+    if (isLidJid(clean) && isPhoneJid(alternate)) {
+        rememberStatusMapping(clean, alternate);
+    } else if (isPhoneJid(clean) && isLidJid(alternate)) {
+        rememberStatusMapping(alternate, clean);
+    }
+
+    rememberStatusContact({
+        id: clean,
+        lid: isLidJid(clean) ? clean : alternate,
+        phoneNumber: isPhoneJid(clean) ? clean : alternate
+    });
 
     pruneContacts();
 
     const entry = {
         jid: clean,
-        lid: lid && lid !== clean ? lid : "",
+        lid: alternate && alternate !== clean ? alternate : "",
         senderName: senderName || "Unknown",
         updatedAt: Date.now()
     };
 
-    contacts.set(`jid:${clean}`, entry);
+    contacts.set("jid:" + clean, entry);
 
     if (entry.lid) {
-        contacts.set(`lid:${entry.lid}`, entry);
+        contacts.set("lid:" + entry.lid, entry);
     }
 
     return entry;
@@ -49,12 +244,12 @@ export async function saveContact(lidOrJid, jid, senderName) {
 
 export function findContactByJid(jid) {
     pruneContacts();
-    return contacts.get(`jid:${cleanJid(jid)}`) || null;
+    return contacts.get("jid:" + cleanJid(jid)) || null;
 }
 
 export function findContactByLid(lid) {
     pruneContacts();
-    return contacts.get(`lid:${cleanJid(lid)}`) || null;
+    return contacts.get("lid:" + cleanJid(lid)) || null;
 }
 
 export function getKnownContactJids() {
@@ -63,23 +258,24 @@ export function getKnownContactJids() {
     const uniqueContacts = new Map();
 
     for (const entry of contacts.values()) {
-        const primary = cleanJid(entry?.jid).toLowerCase();
-        const alternate = cleanJid(entry?.lid).toLowerCase();
+        const primary = cleanJid(entry?.jid);
+        const alternate = cleanJid(entry?.lid);
 
-        // Use phone-number JIDs for Status delivery. Baileys 7 may expose
-        // the preferred contact ID as @lid, so use its phone-number alternate.
-        // Skip unresolved LIDs rather than sending an invalid audience entry.
-        const phoneJid = primary.endsWith("@s.whatsapp.net")
+        const preferred = isLidJid(primary)
             ? primary
-            : alternate.endsWith("@s.whatsapp.net")
+            : isLidJid(alternate)
                 ? alternate
-                : "";
+                : isPhoneJid(primary)
+                    ? primary
+                    : isPhoneJid(alternate)
+                        ? alternate
+                        : "";
 
-        if (!phoneJid) continue;
+        if (!preferred) continue;
 
         const identityKey = [primary, alternate].filter(Boolean).sort().join("|");
         if (!uniqueContacts.has(identityKey)) {
-            uniqueContacts.set(identityKey, phoneJid);
+            uniqueContacts.set(identityKey, preferred);
         }
     }
 
