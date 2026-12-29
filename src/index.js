@@ -19,6 +19,7 @@ import { handleAutoDownload } from "./plugins/autodl.js";
 import { startScheduledMessages } from "./plugins/advancedUtilities.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 import { notifyRenderUpdateCompleted } from "./plugins/renderUpdate.js";
+import { handleVoicemailCall, trackEditedMessages } from "./plugins/utilityExtras.js";
 
 import { handleMessage } from "./commandHandler.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
@@ -775,6 +776,7 @@ function registerMessageUpdateListener(sock) {
             if (activeSocket !== sock) return;
 
             try {
+                trackEditedMessages(updates);
                 await handleManageMessageUpdate(
                     sock,
                     updates
