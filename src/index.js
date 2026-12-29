@@ -1189,7 +1189,7 @@ async function startSpider() {
                 const contactId = String(contact?.id || "").trim();
                 const phoneJid = String(contact?.phoneNumber || "").trim();
                 const isSupportedJid = value =>
-                    /@(?:s\\.whatsapp\\.net|lid)$/i.test(value);
+                    /@(?:s\.whatsapp\\.net|lid)$/i.test(value);
 
                 // Prefer Baileys 7's contact.id (which may be a @lid JID).
                 // Keep phoneNumber as the alternate mapping when available.
