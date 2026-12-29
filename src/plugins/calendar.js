@@ -34,6 +34,8 @@ const TITHIS = [
     ["ത്രയോദശി", "Trayodashi"], ["ചതുർദശി", "Chaturdashi"], ["പൗർണ്ണമി", "Purnima"]
 ];
 
+const AMAVASYA = ["അമാവാസി", "Amavasya"];
+
 const GREETINGS = [
     [12, "സുപ്രഭാതം", "Good Morning"],
     [17, "ശുഭ ഉച്ച", "Good Afternoon"],
@@ -110,14 +112,15 @@ function getPanchangam(date, coordinates) {
     const tithiNumber = Math.floor(elongation / 12);
     const paksha = tithiNumber < 15 ? "Shukla Paksha" : "Krishna Paksha";
     const tithiIndex = tithiNumber % 15;
-    const tithi = TITHIS[tithiIndex] || TITHIS[14];
+    const tithi = tithiIndex === 14 && tithiNumber >= 15 && elongation >= 348
+        ? AMAVASYA
+        : (TITHIS[tithiIndex] || TITHIS[14]);
     const nakshatraIndex = Math.floor(moonSidereal / (360 / 27));
     const nakshatra = NAKSHATRAS[nakshatraIndex];
 
     // Kerala solar months begin with Chingam at sidereal Leo (120 degrees).
     const sign = Math.floor(sunSidereal / 30);
     const monthIndex = (sign - 4 + 12) % 12;
-    const boundary = sign * 30;
     let daysSinceIngress = 0;
     for (let offset = 0; offset <= 32; offset++) {
         const previous = norm(solarLongitude(jd - offset) - lahiriAyanamsa(year));
