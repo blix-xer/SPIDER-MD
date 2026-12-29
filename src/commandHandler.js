@@ -80,11 +80,13 @@ import { shieldPlugin, handleShieldMessage } from "./plugins/shield.js";
 import { flowPlugin, handleFlowMessage } from "./plugins/flow.js";
 import { utilityExtraPlugins } from "./plugins/utilityExtras.js";
 import { bridgePlugin, receiptPlugin, acknowledgePlugin } from "./plugins/coordination.js";
+import { aliasPlugin, resolveCommandAlias } from "./plugins/aliases.js";
 
 const pluginList = [
     ping,
     menu,
     ...ownerPlugins,
+    aliasPlugin,
     renderUpdatePlugin,
     ...sudoPlugins,
     ...pluginManagerPlugins,
@@ -504,9 +506,15 @@ export async function handleMessage(sock, message, eventType = "notify") {
         if (!rawArgs) return;
 
         const parts = rawArgs.split(/\s+/);
-        const command = parts.shift().toLowerCase();
+        let command = parts.shift().toLowerCase();
         activeCommand = command;
-        const args = parts;
+        let args = parts;
+
+        const resolvedAlias = await resolveCommandAlias(command, args);
+        if (resolvedAlias) {
+            command = resolvedAlias.command;
+            args = resolvedAlias.args;
+        }
 
         const plugin = commandMap.get(command);
 
