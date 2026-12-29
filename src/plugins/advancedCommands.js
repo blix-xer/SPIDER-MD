@@ -180,13 +180,12 @@ function runFFmpeg(args) {
     });
 }
 
-async function createThumbnail(sock, message) {
+async function createThumbnail(sock, message, requestedTime = "1") {
     const target = mediaTarget(message);
     if (!target) throw new Error("Reply to a video with .thumbnail [time].");
     const video = unwrap(target.message).videoMessage;
     const duration = Number(video?.seconds || 0);
-    const requested = String(message._spiderArgs || "1").trim();
-    const seconds = Number(requested);
+    const seconds = Number(String(requestedTime || "1").trim());
     if (!Number.isFinite(seconds) || seconds < 0 || seconds > 3600) {
         throw new Error("Use a timestamp in seconds between 0 and 3600.");
     }
@@ -302,9 +301,6 @@ export const advancedCommandPlugins = [
                 ["Runtime", Math.floor(process.uptime()) + " seconds"]
             ];
             const lines = checks.map(([name, status]) => name + ": " + status);
-            if (!database.enabled && database.reason) {
-                lines.push("Database detail: " + String(database.reason).slice(0, 180));
-            }
             lines.push("", "This is a local runtime check; it does not test external API availability or guarantee WhatsApp delivery.");
             return reply(sock, message, "*SPIDER-MD DIAGNOSTICS*\n\n" + lines.join("\n"));
         }
@@ -367,9 +363,8 @@ export const advancedCommandPlugins = [
         description: "Create a thumbnail from a replied video.",
         async execute(sock, message, args = []) {
             const request = args.join(" ").trim() || "1";
-            message._spiderArgs = request;
             try {
-                const image = await createThumbnail(sock, message);
+                const image = await createThumbnail(sock, message, request);
                 return sock.sendMessage(message.key.remoteJid, {
                     image,
                     mimetype: "image/jpeg",
@@ -378,8 +373,6 @@ export const advancedCommandPlugins = [
             } catch (error) {
                 console.error("[SPIDER-MD] Thumbnail failed:", error?.message || error);
                 return reply(sock, message, "Thumbnail failed: " + (error.message || "Unknown error."));
-            } finally {
-                delete message._spiderArgs;
             }
         }
     },
@@ -413,7 +406,7 @@ export const advancedCommandPlugins = [
             const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
             const bot = metadata.participants?.find(participant => participantMatches(participant, botIds));
             if (!isAdmin(senderParticipant) && !isAdmin(bot)) {
-                return reply(sock, message, "The bot must be a group admin to enforce slowmode.");
+                return reply(sock, message, "Only a group admin can enable slowmode, and the bot must also be a group admin.");
             }
             if (!isAdmin(bot)) return reply(sock, message, "Make the bot a group admin before enabling slowmode.");
             slowmodeSettings.set(groupJid, seconds);
