@@ -11,9 +11,10 @@ export function normalizeShieldText(value) {
 }
 
 export function countMentions(message) {
-    const context = message?.message?.extendedTextMessage?.contextInfo ||
-        message?.message?.imageMessage?.contextInfo ||
-        message?.message?.videoMessage?.contextInfo || {};
+    const content = unwrap(message);
+    const context = content.extendedTextMessage?.contextInfo ||
+        content.imageMessage?.contextInfo ||
+        content.videoMessage?.contextInfo || {};
     return Array.isArray(context.mentionedJid) ? context.mentionedJid.length : 0;
 }
 
@@ -59,22 +60,28 @@ function sameJid(a, b) {
 
 async function groupRoles(sock, message) {
     const metadata = await sock.groupMetadata(message.key.remoteJid);
-    const sender = message.key.fromMe ? sock.user?.id : (
-        message.key.participant || message.key.participantAlt || message.participant
-    );
+    const senderIds = message.key.fromMe
+        ? [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber]
+        : [message.key.participant, message.key.participantAlt, message.participant];
+    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber];
     const senderParticipant = (metadata.participants || []).find(p =>
-        [p.id, p.jid, p.lid, p.phoneNumber].some(jid => sameJid(jid, sender))
+        [p.id, p.jid, p.lid, p.phoneNumber].some(jid => senderIds.some(id => id && sameJid(jid, id)))
     );
     const botParticipant = (metadata.participants || []).find(p =>
-        [p.id, p.jid, p.lid, p.phoneNumber].some(jid => sameJid(jid, sock.user?.id))
+        [p.id, p.jid, p.lid, p.phoneNumber].some(jid => botIds.some(id => id && sameJid(jid, id)))
     );
     return { senderAdmin: isAdmin(senderParticipant), botAdmin: isAdmin(botParticipant) };
 }
 
 async function getSettings(chat) {
-    return await getChatSetting(chat, KEY) || {
-        enabled: false,
-        options: { links: false, duplicates: true, mentionSpam: true }
+    const stored = await getChatSetting(chat, KEY);
+    return {
+        enabled: stored?.enabled === true,
+        options: {
+            links: stored?.options?.links === true,
+            duplicates: stored?.options?.duplicates !== false,
+            mentionSpam: stored?.options?.mentionSpam !== false
+        }
     };
 }
 
