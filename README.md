@@ -219,3 +219,12 @@ These commands depend on third-party services or host capabilities as documented
 - Uses the configured `TIMEZONE` (defaults to `Asia/Kolkata`) and central Kerala coordinates. Optional `CALENDAR_LATITUDE` and `CALENDAR_LONGITUDE` values can override the calculation location.
 - Public holidays are looked up from the free Nager.Date India public-holiday endpoint and cached for 12 hours. If the provider is unavailable, the calendar still displays its locally calculated date and Panchangam fields.
 - Panchangam astronomy uses a compact low-precision solar/lunar calculation for informational display. It is not a sunrise-adjusted ritual calendar and should not be used to determine muhurta or religious observance times.
+
+
+### SPIDER Vault
+
+- `.vault save [label]` saves a replied-to text message or caption to the sender's private vault. You can also use `.vault save label | text` to save text directly.
+- `.vault list` lists recent saved items; `.vault find keyword` searches labels and content; `.vault get ID` retrieves an item.
+- `.vault delete ID` removes one item. `.vault clear confirm` clears the user's vault after explicit confirmation.
+- Each WhatsApp account has its own private collection. When invoked in a group, the bot sends the result to the command sender's private chat rather than posting saved content in the group.
+- Supports text and media captions, up to 100 items per account and 4,000 characters per item. Data is stored through the configured database with a local JSON fallback; no new environment variables or dependencies are required.
