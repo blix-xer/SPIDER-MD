@@ -7,6 +7,8 @@ on:
       - "src/plugins/vault.js"
       - "src/plugins/shield.js"
       - "src/plugins/flow.js"
+      - "src/plugins/utilityExtras.js"
+      - "test/utility-extras.test.js"
       - "src/index.js"
       - "src/commandHandler.js"
       - "test/advancedCommands.test.js"
@@ -24,6 +26,8 @@ on:
       - "src/plugins/vault.js"
       - "src/plugins/shield.js"
       - "src/plugins/flow.js"
+      - "src/plugins/utilityExtras.js"
+      - "test/utility-extras.test.js"
       - "test/vault.test.js"
       - "test/shield-flow.test.js"
 
@@ -41,6 +45,7 @@ jobs:
       - run: node --check src/plugins/vault.js
       - run: node --check src/plugins/shield.js
       - run: node --check src/plugins/flow.js
+      - run: node --check src/plugins/utilityExtras.js
       - run: node --check src/index.js
       - run: node --check src/commandHandler.js
-      - run: node --test test/advancedCommands.test.js test/vault.test.js test/shield-flow.test.js
+      - run: node --test test/advancedCommands.test.js test/vault.test.js test/shield-flow.test.js test/utility-extras.test.js
