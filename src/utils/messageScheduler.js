@@ -1,5 +1,6 @@
 const DEFAULTS = {
-    maxConcurrent: 2,
+    // Keep each chat FIFO while allowing more chats to execute in parallel.
+    maxConcurrent: 4,
     maxPendingPerChat: 200,
     maxPendingGlobal: 1000,
     maxRememberedMessages: 10000,
