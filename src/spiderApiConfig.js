@@ -35,4 +35,5 @@ export const SPIDER_API_URL = (
 ).replace(/\/+$/, "");
 
 export const SPIDER_API_KEY =
+    String(process.env.SPIDER_API_KEY || "").trim() ||
     String(savedSecrets.spiderApiKey || savedConfig.apiKey || "").trim();
