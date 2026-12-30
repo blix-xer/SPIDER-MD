@@ -150,7 +150,7 @@ function formatCommit(commit, index) {
         .trim()
         .slice(0, 150);
 
-    return \`\${index + 1} ●  \${subject || "Update"} (\${sha})\`;
+    return `${index + 1} ●  ${subject || "Update"} (${sha})`;
 }
 
 async function showAvailableUpdates(sock, message, updateInfo) {
@@ -162,12 +162,12 @@ async function showAvailableUpdates(sock, message, updateInfo) {
     const remaining = Math.max(0, updateInfo.aheadBy - visibleCommits.length);
     const isNewVersion = updateInfo.remoteVersion !== BOT_VERSION;
     let response = isNewVersion
-        ? \`*New version available for SPIDER-MD*\n\n_v\${BOT_VERSION} ➜ v\${updateInfo.remoteVersion}_\n\n\`
-        : \`*Beta update available for SPIDER-MD*\n\n_v\${BOT_VERSION} (beta)_\n\n\`;
+        ? `*New version available for SPIDER-MD*\n\n_v${BOT_VERSION} ➜ v${updateInfo.remoteVersion}_\n\n`
+        : `*Beta update available for SPIDER-MD*\n\n_v${BOT_VERSION} (beta)_\n\n`;
 
     response += visibleCommits.map(formatCommit).join("\n");
     if (remaining > 0) {
-        response += \`\nAnd \${remaining} more update(s) are available.\`;
+        response += `\nAnd ${remaining} more update(s) are available.`;
     }
     response += "\n\nUse .update now to install these updates.";
 
