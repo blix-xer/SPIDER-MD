@@ -1,5 +1,5 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import { SPIDER_API_URL, SPIDER_API_KEY } from "../spiderApiConfig.js";
+import { SPIDER_API_URL } from "../spiderApiConfig.js";
 
 function unwrap(content) {
     for (let i = 0; i < 10; i++) {
@@ -54,16 +54,11 @@ export const mp3 = {
     async execute(sock, message) {
         const jid = message.key.remoteJid;
         const api = SPIDER_API_URL;
-        const key = SPIDER_API_KEY;
 
         const reply = text =>
             sock.sendMessage(jid, { text }, { quoted: message });
 
         try {
-            if (!key) {
-                return reply("SPIDER-API key is missing.");
-            }
-
             const mediaMessage = findMedia(message);
 
             if (!mediaMessage) {
@@ -99,9 +94,8 @@ export const mp3 = {
                 "spider-input"
             );
 
-            const response = await fetch(api + "/api/media/mp3", {
+            const response = await fetch(api + "/api/public/media/mp3", {
                 method: "POST",
-                headers: { "x-api-key": key },
                 body: form,
                 signal: AbortSignal.timeout(180000)
             });
