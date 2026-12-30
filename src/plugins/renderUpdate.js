@@ -9,7 +9,7 @@ import { SPIDER_API_URL } from "../spiderApiConfig.js";
 const RENDER_API_BASE = "https://api.render.com/v1";
 const PENDING_UPDATE_KEY = "render_update_pending";
 const BOT_VERSION = "1.1.0";
-const UP_TO_DATE_MESSAGE = `_SPIDER-MD is on the latest version: v${BOT_VERSION}_`;
+const UP_TO_DATE_MESSAGE = `_SPIDER-MD is up to date (v${BOT_VERSION})._`;
 const UPDATING_MESSAGE = "𝘜𝘗𝘋𝘈𝘛𝘐𝘕𝘎....";
 const UPDATED_MESSAGE =
     "𝘉𝘖𝘛 𝘐𝘚 𝘜𝘗𝘋𝘈𝘛𝘌𝘋. 𝘠𝘖𝘜 𝘊𝘈𝘕 𝘊𝘖𝘕𝘛𝘐𝘕𝘜𝘌 𝘜𝘚𝘐𝘕𝘎 𝘛𝘏𝘌 𝘉𝘖𝘛";
@@ -21,7 +21,36 @@ export function getUpdateProvider(env = process.env) {
     return "unsupported";
 }
 
-export function getDeploymentSource(env = process.env) {
+export function getUpdateSetupError(provider) {
+    if (provider === "render") {
+        if (!String(process.env.RENDER_API_KEY || "").trim()) {
+            return "Automatic installation is not configured: add RENDER_API_KEY to this Render service.";
+        }
+        if (!String(process.env.RENDER_SERVICE_ID || process.env.RENDER_NAME || "").trim()) {
+            return "Automatic installation is not configured: set RENDER_SERVICE_ID or RENDER_NAME.";
+        }
+    } else if (provider === "railway") {
+        if (!String(process.env.RAILWAY_API_TOKEN || process.env.RAILWAY_TOKEN || "").trim()) {
+            return "Automatic installation is not configured: add RAILWAY_API_TOKEN to this Railway service, then try .update now again.";
+        }
+        if (!String(process.env.RAILWAY_SERVICE_ID || "").trim() ||
+            !String(process.env.RAILWAY_ENVIRONMENT_ID || "").trim()) {
+            return "Automatic installation is not configured: Railway service or environment ID is missing.";
+        }
+    } else if (provider === "webhook") {
+        try {
+            const hook = new URL(String(process.env.SPIDER_UPDATE_HOOK_URL || ""));
+            if (hook.protocol !== "https:") return "SPIDER_UPDATE_HOOK_URL must use HTTPS.";
+        } catch {
+            return "SPIDER_UPDATE_HOOK_URL is missing or invalid.";
+        }
+    } else {
+        return "This host has no configured automatic deployment method.";
+    }
+    return "";
+}
+
+function getDeploymentSource(env = process.env) {
     const railwayRepo = [env.RAILWAY_GIT_REPO_OWNER, env.RAILWAY_GIT_REPO_NAME]
         .filter(Boolean).join("/");
     const repo = String(env.RENDER_GIT_REPO_SLUG || railwayRepo || env.SPIDER_GIT_REPO || "").trim();
@@ -129,7 +158,7 @@ async function showAvailableUpdates(sock, message, updateInfo) {
     const remaining = Math.max(0, updateInfo.aheadBy - visibleCommits.length);
 
     let response =
-        `*Beta update available for SPIDER-MD*\n\n_v${BOT_VERSION} (beta)_\n\n` +
+        `*Update available for SPIDER-MD*\n\n_Current version: v${BOT_VERSION}_\n\n` +
         lines.map((line) => line.replace(/^\d+\. /, "●  ")).join("\n");
 
     if (remaining > 0) {
@@ -319,6 +348,15 @@ export const renderUpdatePlugin = {
                     return sendReply(sock, message, UP_TO_DATE_MESSAGE);
                 }
 
+                const setupError = getUpdateSetupError(getUpdateProvider());
+                if (setupError) {
+                    return sendReply(
+                        sock,
+                        message,
+                        "A new update is available (" + updateInfo.aheadBy + " commit(s)), but it was not started.\\n\\n" + setupError
+                    );
+                }
+
                 return triggerUpdate(sock, message, updateInfo);
             }
 
@@ -328,7 +366,7 @@ export const renderUpdatePlugin = {
             return sendReply(
                 sock,
                 message,
-                `Could not check for updates: ${String(error?.message || "GitHub request failed").slice(0, 250)}`
+                `Update check temporarily unavailable: ${String(error?.message || "GitHub request failed").slice(0, 220)}. Please try again later.`
             );
         }
     }
