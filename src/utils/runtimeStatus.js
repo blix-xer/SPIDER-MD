@@ -30,6 +30,7 @@ export function buildRuntimeStatus({
 
     const latencyStatus = scheduler?.latency && typeof scheduler.latency === "object"
         ? {
+            eventDispatch: scheduler.latency.eventDispatch || null,
             queueWait: scheduler.latency.queueWait || null,
             processing: scheduler.latency.processing || null
         }
