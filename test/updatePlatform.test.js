@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
     getDeploymentSource,
     getUpdateProvider,
+    getUpdateSetupError,
     renderUpdatePlugin
 } from "../src/plugins/renderUpdate.js";
 
@@ -52,4 +53,25 @@ test("accepts explicit Git metadata for webhook-based hosts", () => {
 
 test("update command is restricted to the owner of each bot instance", () => {
     assert.equal(renderUpdatePlugin.ownerOnly, true);
+});
+
+
+test("validates Railway deployment credentials without reading process globals", () => {
+    assert.match(getUpdateSetupError("railway", {
+        RAILWAY_SERVICE_ID: "service-id",
+        RAILWAY_ENVIRONMENT_ID: "environment-id"
+    }), /RAILWAY_API_TOKEN/);
+    assert.equal(getUpdateSetupError("railway", {
+        RAILWAY_API_TOKEN: "token",
+        RAILWAY_SERVICE_ID: "service-id",
+        RAILWAY_ENVIRONMENT_ID: "environment-id"
+    }), "");
+});
+
+test("validates Render deployment credentials from the supplied environment", () => {
+    assert.match(getUpdateSetupError("render", { RENDER_NAME: "spider-md" }), /RENDER_API_KEY/);
+    assert.equal(getUpdateSetupError("render", {
+        RENDER_API_KEY: "token",
+        RENDER_SERVICE_ID: "service-id"
+    }), "");
 });
