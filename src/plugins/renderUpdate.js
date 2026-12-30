@@ -50,7 +50,7 @@ export function getUpdateSetupError(provider, env = process.env) {
     return "";
 }
 
-function getDeploymentSource(env = process.env) {
+export function getDeploymentSource(env = process.env) {
     const railwayRepo = [env.RAILWAY_GIT_REPO_OWNER, env.RAILWAY_GIT_REPO_NAME]
         .filter(Boolean).join("/");
     const repo = String(env.RENDER_GIT_REPO_SLUG || railwayRepo || env.SPIDER_GIT_REPO || "").trim();
