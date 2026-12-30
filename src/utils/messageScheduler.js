@@ -123,6 +123,33 @@ export function createMessageScheduler(options = {}) {
     let overflow = 0;
     let stalled = 0;
 
+    const queueWaitSamples = [];
+    const processingSamples = [];
+    const MAX_LATENCY_SAMPLES = 256;
+
+    function recordLatency(samples, duration) {
+        samples.push(Math.max(0, duration));
+        if (samples.length > MAX_LATENCY_SAMPLES) samples.shift();
+    }
+
+    function summarizeLatency(samples) {
+        if (samples.length === 0) {
+            return { samples: 0, lastMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0 };
+        }
+
+        const sorted = [...samples].sort((a, b) => a - b);
+        const percentile = fraction =>
+            sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+
+        return {
+            samples: sorted.length,
+            lastMs: samples[samples.length - 1],
+            p50Ms: percentile(0.50),
+            p95Ms: percentile(0.95),
+            maxMs: sorted[sorted.length - 1]
+        };
+    }
+
     const pendingByType = {
         notify: 0,
         append: 0,
@@ -350,6 +377,8 @@ export function createMessageScheduler(options = {}) {
         let watchdog = null;
         let stage = "process-message";
         const startedAt = Date.now();
+        const queueWaitMs = Math.max(0, startedAt - item.queuedAt);
+        recordLatency(queueWaitSamples, queueWaitMs);
 
         try {
             if (closed || !isActive()) {
@@ -423,6 +452,8 @@ export function createMessageScheduler(options = {}) {
             if (watchdog) {
                 clearTimeout(watchdog);
             }
+
+            recordLatency(processingSamples, Date.now() - startedAt);
 
             state.running = false;
             activeCount--;
@@ -586,6 +617,10 @@ export function createMessageScheduler(options = {}) {
             duplicates,
             overflow,
             stalled,
+            latency: {
+                queueWait: summarizeLatency(queueWaitSamples),
+                processing: summarizeLatency(processingSamples)
+            },
             consecutiveLiveDispatches,
             limits: {
                 maxConcurrent: config.maxConcurrent,
