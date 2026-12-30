@@ -25,7 +25,8 @@ test("runtime status exposes safe connection, database, memory, and queue metric
     assert.deepEqual(status.scheduler, {
         active: 2, pending: 5, queuedChats: 3, completed: 12,
         failed: 1, duplicates: 2, overflow: 0, stalled: 0,
-        oldestPendingAge: 120
+        oldestPendingAge: 120,
+        latency: null
     });
     assert.equal(JSON.stringify(status).includes("private-host"), false);
     assert.equal(JSON.stringify(status).includes("private@s.whatsapp.net"), false);
