@@ -643,7 +643,7 @@ export async function handleMessage(sock, message, eventType = "notify") {
             .then(() => sock.sendMessage(
                 message.key.remoteJid,
                 {
-                    text: "An error occurred while executing this command."
+                    text: `An error occurred while executing this command.\nPlatform: ${config.platform || "UNKNOWN"}.`
                 },
                 {
                     quoted: message
