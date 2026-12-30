@@ -222,10 +222,13 @@ function getCurrentMode() {
 }
 
 function buildMenu(message, context, mode) {
+    // Resolve the plugin list once in this function's scope. The menu header
+    // also uses it for the plugin count, including on cached category builds.
+    const plugins = Array.isArray(context?.plugins) ? context.plugins : [];
+
     // Plugin registrations do not change while the process is running. Build
     // the category index once instead of rebuilding and sorting it per request.
     if (!menuCategoriesCache) {
-        const plugins = context?.plugins || [];
         const categories = new Map();
 
         for (const category of CATEGORY_ORDER) {
