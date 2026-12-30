@@ -21,25 +21,25 @@ export function getUpdateProvider(env = process.env) {
     return "unsupported";
 }
 
-export function getUpdateSetupError(provider) {
+export function getUpdateSetupError(provider, env = process.env) {
     if (provider === "render") {
-        if (!String(process.env.RENDER_API_KEY || "").trim()) {
+        if (!String(env.RENDER_API_KEY || "").trim()) {
             return "Automatic installation is not configured: add RENDER_API_KEY to this Render service.";
         }
-        if (!String(process.env.RENDER_SERVICE_ID || process.env.RENDER_NAME || "").trim()) {
+        if (!String(env.RENDER_SERVICE_ID || env.RENDER_NAME || "").trim()) {
             return "Automatic installation is not configured: set RENDER_SERVICE_ID or RENDER_NAME.";
         }
     } else if (provider === "railway") {
-        if (!String(process.env.RAILWAY_API_TOKEN || process.env.RAILWAY_TOKEN || "").trim()) {
+        if (!String(env.RAILWAY_API_TOKEN || env.RAILWAY_TOKEN || "").trim()) {
             return "Automatic installation is not configured: add RAILWAY_API_TOKEN to this Railway service, then try .update now again.";
         }
-        if (!String(process.env.RAILWAY_SERVICE_ID || "").trim() ||
-            !String(process.env.RAILWAY_ENVIRONMENT_ID || "").trim()) {
+        if (!String(env.RAILWAY_SERVICE_ID || "").trim() ||
+            !String(env.RAILWAY_ENVIRONMENT_ID || "").trim()) {
             return "Automatic installation is not configured: Railway service or environment ID is missing.";
         }
     } else if (provider === "webhook") {
         try {
-            const hook = new URL(String(process.env.SPIDER_UPDATE_HOOK_URL || ""));
+            const hook = new URL(String(env.SPIDER_UPDATE_HOOK_URL || ""));
             if (hook.protocol !== "https:") return "SPIDER_UPDATE_HOOK_URL must use HTTPS.";
         } catch {
             return "SPIDER_UPDATE_HOOK_URL is missing or invalid.";
@@ -228,6 +228,7 @@ async function triggerUpdate(sock, message, updateInfo) {
         chatJid: jid,
         targetCommit: updateInfo.latestCommit,
         provider,
+        stage: "requesting",
         requestedAt: Date.now()
     };
     await setDocument(PENDING_UPDATE_KEY, pending);
@@ -260,6 +261,7 @@ async function triggerUpdate(sock, message, updateInfo) {
                 const detail = result?.message || result?.error || `HTTP ${response.status}`;
                 throw new Error(`Render deploy request failed: ${String(detail).slice(0, 220)}`);
             }
+            pending.deploymentId = String(result?.id || result?.deploy?.id || "").trim() || null;
         } else if (provider === "railway") {
             const token = String(process.env.RAILWAY_API_TOKEN || process.env.RAILWAY_TOKEN || "").trim();
             const serviceId = String(process.env.RAILWAY_SERVICE_ID || "").trim();
@@ -275,6 +277,7 @@ async function triggerUpdate(sock, message, updateInfo) {
             if (!result?.serviceInstanceDeployV2) {
                 throw new Error("Railway did not return a deployment ID.");
             }
+            pending.deploymentId = String(result.serviceInstanceDeployV2);
         } else if (provider === "webhook") {
             const hook = new URL(String(process.env.SPIDER_UPDATE_HOOK_URL || ""));
             if (hook.protocol !== "https:") throw new Error("SPIDER_UPDATE_HOOK_URL must use HTTPS.");
@@ -291,7 +294,12 @@ async function triggerUpdate(sock, message, updateInfo) {
             throw new Error("This host has no configured deployment adapter.");
         }
 
+        pending.stage = "deployment-requested";
+        pending.acceptedAt = Date.now();
+        await setDocument(PENDING_UPDATE_KEY, pending);
         console.log(`[SPIDER-MD] ${provider} update deployment requested:`, updateInfo.latestCommit);
+        const deploymentLabel = pending.deploymentId ? `\nDeployment ID: ${pending.deploymentId}` : "";
+        await sendReply(sock, message, `Deployment request accepted by ${provider.toUpperCase()}.\nTarget commit: ${updateInfo.latestCommit.slice(0, 7)}${deploymentLabel}\nWaiting for SPIDER-MD to reconnect on the new version.`);
     } catch (error) {
         await deleteDocument(PENDING_UPDATE_KEY).catch(() => {});
         console.error("[SPIDER-MD] Update request failed:", error?.message || error);
@@ -315,7 +323,9 @@ export async function notifyRenderUpdateCompleted(sock) {
     ).trim();
     if (!runningCommit || runningCommit !== pending.targetCommit) return;
 
-    await sock.sendMessage(pending.chatJid, { text: UPDATED_MESSAGE });
+    await sock.sendMessage(pending.chatJid, {
+        text: `${UPDATED_MESSAGE}\\n\\nHost: ${String(pending.provider || "unknown").toUpperCase()}\\nVersion commit: ${runningCommit.slice(0, 7)}`
+    });
     await deleteDocument(PENDING_UPDATE_KEY);
     console.log("[SPIDER-MD] Update completion message delivered.");
 }
