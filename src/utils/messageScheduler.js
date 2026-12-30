@@ -123,6 +123,7 @@ export function createMessageScheduler(options = {}) {
     let overflow = 0;
     let stalled = 0;
 
+    const eventDispatchSamples = [];
     const queueWaitSamples = [];
     const processingSamples = [];
     const MAX_LATENCY_SAMPLES = 256;
@@ -377,7 +378,9 @@ export function createMessageScheduler(options = {}) {
         let watchdog = null;
         let stage = "process-message";
         const startedAt = Date.now();
+        const eventDispatchMs = Math.max(0, startedAt - item.receivedAt);
         const queueWaitMs = Math.max(0, startedAt - item.queuedAt);
+        recordLatency(eventDispatchSamples, eventDispatchMs);
         recordLatency(queueWaitSamples, queueWaitMs);
 
         try {
@@ -468,13 +471,17 @@ export function createMessageScheduler(options = {}) {
         }
     }
 
-    function enqueue(jid, message, eventType = "unknown") {
+    function enqueue(jid, message, eventType = "unknown", receivedAt = Date.now()) {
         if (closed || !isActive()) {
             return { accepted: false, reason: "inactive" };
         }
 
         if (typeof jid !== "string" || !jid) {
             return { accepted: false, reason: "invalid-jid" };
+        }
+
+        if (!Number.isFinite(receivedAt)) {
+            receivedAt = Date.now();
         }
 
         const messageId = message?.key?.id || "";
@@ -542,6 +549,7 @@ export function createMessageScheduler(options = {}) {
             eventType,
             type,
             dedupeKey,
+            receivedAt,
             queuedAt: Date.now()
         });
 
@@ -618,6 +626,7 @@ export function createMessageScheduler(options = {}) {
             overflow,
             stalled,
             latency: {
+                eventDispatch: summarizeLatency(eventDispatchSamples),
                 queueWait: summarizeLatency(queueWaitSamples),
                 processing: summarizeLatency(processingSamples)
             },
