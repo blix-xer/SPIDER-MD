@@ -28,6 +28,13 @@ export function buildRuntimeStatus({
             .map(key => [key, scheduler[key]]))
         : null;
 
+    const latencyStatus = scheduler?.latency && typeof scheduler.latency === "object"
+        ? {
+            queueWait: scheduler.latency.queueWait || null,
+            processing: scheduler.latency.processing || null
+        }
+        : null;
+
     return {
         service: "SPIDER-MD",
         status: shuttingDown ? "shutting-down" : connected ? "connected" : "disconnected",
@@ -46,5 +53,7 @@ export function buildRuntimeStatus({
             heapTotalBytes: Number.isFinite(memoryUsage.heapTotal) ? memoryUsage.heapTotal : 0
         },
         scheduler: schedulerStatus
+            ? { ...schedulerStatus, latency: latencyStatus }
+            : null
     };
 }
