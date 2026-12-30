@@ -453,7 +453,7 @@ export const menu = {
 
             await sock.sendMessage(
                 jid,
-                { text: "Menu operation failed. Check the Termux log." },
+                { text: `Menu operation failed. Platform: ${config.platform || "UNKNOWN"}. Check the platform logs.` },
                 { quoted: message }
             );
         }
