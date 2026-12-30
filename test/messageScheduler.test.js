@@ -502,3 +502,20 @@ test("reports queue wait and message processing latency samples", async () => {
 
     scheduler.close();
 });
+
+
+test("measures event-to-handler dispatch delay separately from queue wait", async () => {
+    const scheduler = createMessageScheduler({
+        processMessage: async () => {}
+    });
+
+    scheduler.enqueue("chat-A", message("DISPATCH-1"), "notify", Date.now() - 25);
+    await waitFor(() => scheduler.getStats().completed === 1);
+
+    const latency = scheduler.getStats().latency;
+    assert.equal(latency.eventDispatch.samples, 1);
+    assert.ok(latency.eventDispatch.lastMs >= 20);
+    assert.equal(latency.queueWait.samples, 1);
+
+    scheduler.close();
+});
