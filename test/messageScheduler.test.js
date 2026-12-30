@@ -483,3 +483,22 @@ test("processes up to the configured number of separate chats concurrently", asy
     await waitFor(() => scheduler.getStats().active === 0 && scheduler.getStats().pending === 0);
     scheduler.close();
 });
+
+test("reports queue wait and message processing latency samples", async () => {
+    const scheduler = createMessageScheduler({
+        processMessage: async () => {
+            await new Promise(resolve => setTimeout(resolve, 15));
+        }
+    });
+
+    scheduler.enqueue("chat-A", message("LATENCY-1"), "notify");
+    await waitFor(() => scheduler.getStats().completed === 1);
+
+    const latency = scheduler.getStats().latency;
+    assert.equal(latency.queueWait.samples, 1);
+    assert.equal(latency.processing.samples, 1);
+    assert.ok(latency.processing.lastMs >= 10);
+    assert.ok(latency.processing.p95Ms >= latency.processing.p50Ms);
+
+    scheduler.close();
+});
