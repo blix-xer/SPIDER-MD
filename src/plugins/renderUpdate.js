@@ -232,6 +232,7 @@ async function triggerUpdate(sock, message, updateInfo) {
         requestedAt: Date.now()
     };
     await setDocument(PENDING_UPDATE_KEY, pending);
+    let deploymentAccepted = false;
 
     try {
         await sendReply(sock, message, UPDATING_MESSAGE);
@@ -297,12 +298,17 @@ async function triggerUpdate(sock, message, updateInfo) {
         pending.stage = "deployment-requested";
         pending.acceptedAt = Date.now();
         await setDocument(PENDING_UPDATE_KEY, pending);
+        deploymentAccepted = true;
         console.log(`[SPIDER-MD] ${provider} update deployment requested:`, updateInfo.latestCommit);
         const deploymentLabel = pending.deploymentId ? `\nDeployment ID: ${pending.deploymentId}` : "";
         await sendReply(sock, message, `Deployment request accepted by ${provider.toUpperCase()}.\nTarget commit: ${updateInfo.latestCommit.slice(0, 7)}${deploymentLabel}\nWaiting for SPIDER-MD to reconnect on the new version.`);
     } catch (error) {
-        await deleteDocument(PENDING_UPDATE_KEY).catch(() => {});
         console.error("[SPIDER-MD] Update request failed:", error?.message || error);
+        if (deploymentAccepted) {
+            console.error("[SPIDER-MD] Deployment was accepted; keeping its completion record for reconnect verification.");
+            return;
+        }
+        await deleteDocument(PENDING_UPDATE_KEY).catch(() => {});
         return sendReply(
             sock,
             message,
@@ -324,7 +330,7 @@ export async function notifyRenderUpdateCompleted(sock) {
     if (!runningCommit || runningCommit !== pending.targetCommit) return;
 
     await sock.sendMessage(pending.chatJid, {
-        text: `${UPDATED_MESSAGE}\\n\\nHost: ${String(pending.provider || "unknown").toUpperCase()}\\nVersion commit: ${runningCommit.slice(0, 7)}`
+        text: `${UPDATED_MESSAGE}\n\nHost: ${String(pending.provider || "unknown").toUpperCase()}\nVersion commit: ${runningCommit.slice(0, 7)}`
     });
     await deleteDocument(PENDING_UPDATE_KEY);
     console.log("[SPIDER-MD] Update completion message delivered.");
