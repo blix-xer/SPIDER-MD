@@ -145,12 +145,12 @@ async function getAvailableUpdates() {
 function formatCommit(commit, index) {
     const sha = String(commit?.hash || commit?.sha || "").slice(0, 7);
     const subject = String(commit?.message || commit?.commit?.message || "Update")
-        .split(/\\r?\\n/, 1)[0]
-        .replace(/\\s+/g, " ")
+        .split(/\r?\n/, 1)[0]
+        .replace(/\s+/g, " ")
         .trim()
         .slice(0, 150);
 
-    return `${index + 1} ●  ${subject || "Update"} (${sha})`;
+    return \`\${index + 1} ●  \${subject || "Update"} (\${sha})\`;
 }
 
 async function showAvailableUpdates(sock, message, updateInfo) {
@@ -159,17 +159,16 @@ async function showAvailableUpdates(sock, message, updateInfo) {
     }
 
     const visibleCommits = updateInfo.commits.slice(0, 35);
-    const lines = visibleCommits.map(formatCommit);
     const remaining = Math.max(0, updateInfo.aheadBy - visibleCommits.length);
+    const isNewVersion = updateInfo.remoteVersion !== BOT_VERSION;
+    let response = isNewVersion
+        ? \`*New version available for SPIDER-MD*\n\n_v\${BOT_VERSION} ➜ v\${updateInfo.remoteVersion}_\n\n\`
+        : \`*Beta update available for SPIDER-MD*\n\n_v\${BOT_VERSION} (beta)_\n\n\`;
 
-    let response =
-        `*Update available for SPIDER-MD*\n\n_Current version: v${BOT_VERSION}_\n\n` +
-        lines.map((line) => line.replace(/^\d+\. /, "●  ")).join("\n");
-
+    response += visibleCommits.map(formatCommit).join("\n");
     if (remaining > 0) {
-        response += `\n\nAnd ${remaining} more update(s) are available.`;
+        response += \`\nAnd \${remaining} more update(s) are available.\`;
     }
-
     response += "\n\nUse .update now to install these updates.";
 
     return sendReply(sock, message, response);
