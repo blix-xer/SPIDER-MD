@@ -4,9 +4,10 @@ import {
     getDocument,
     setDocument
 } from "../database/index.js";
-import { SPIDER_API_URL } from "../spiderApiConfig.js";
+import simpleGit from "simple-git";
 
 const RENDER_API_BASE = "https://api.render.com/v1";
+const git = simpleGit();
 const PENDING_UPDATE_KEY = "render_update_pending";
 const BOT_VERSION = "1.1.0";
 const UP_TO_DATE_MESSAGE = `_SPIDER-MD is up to date (v${BOT_VERSION})._`;
@@ -101,51 +102,55 @@ async function sendReply(sock, message, text) {
 
 async function getAvailableUpdates() {
     const { repo, branch, deployedCommit } = getDeploymentSource();
-    const endpoint = new URL(`${SPIDER_API_URL}/api/public/github/compare`);
-    endpoint.searchParams.set("repo", repo);
-    endpoint.searchParams.set("base", deployedCommit);
-    endpoint.searchParams.set("head", branch);
+    const repositoryUrl = `https://github.com/${repo}.git`;
 
-    const response = await fetch(endpoint, {
-        headers: { "Accept": "application/json" },
-        signal: AbortSignal.timeout(20000)
-    });
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok || data?.status !== true) {
-        throw new Error(
-            String(data?.error || `Shared GitHub updater failed (HTTP ${response.status}).`).slice(0, 240)
-        );
+    if (!(await git.checkIsRepo())) {
+        await git.init();
+        await git.addRemote("origin", repositoryUrl);
+    } else {
+        const remotes = await git.getRemotes(true);
+        const origin = remotes.find(remote => remote.name === "origin");
+        if (!origin) await git.addRemote("origin", repositoryUrl);
+        else if (origin.refs.fetch !== repositoryUrl) {
+            await git.remote(["set-url", "origin", repositoryUrl]);
+        }
     }
 
-    const aheadBy = Number(data.aheadBy || 0);
-    const commits = Array.isArray(data.commits) ? data.commits : [];
-    if (!Number.isInteger(aheadBy) || aheadBy < 0) {
-        throw new Error("GitHub updater returned an invalid commit count.");
-    }
-    if (aheadBy > 0 && commits.length === 0) {
-        throw new Error("GitHub found newer commits but did not return their update details.");
-    }
+    await git.fetch("origin", branch);
+    const hasHead = await git.raw(["rev-parse", "--verify", "HEAD"])
+        .then(() => true, () => false);
+    const baseCommit = hasHead
+        ? await git.revparse(["HEAD"])
+        : deployedCommit;
+    const commits = await git.log([`${baseCommit}..origin/${branch}`]);
+    const latestCommit = (await git.revparse([`origin/${branch}`])).trim();
+    let remoteVersion = BOT_VERSION;
+    try {
+        remoteVersion = JSON.parse(
+            await git.show([`origin/${branch}:package.json`])
+        ).version || BOT_VERSION;
+    } catch {}
 
     return {
         repository: repo,
         branch,
-        deployedCommit,
-        latestCommit: String(data.latestCommit || "").trim(),
-        aheadBy,
-        commits
+        deployedCommit: baseCommit,
+        latestCommit,
+        remoteVersion,
+        aheadBy: commits.total,
+        commits: commits.all
     };
 }
 
 function formatCommit(commit, index) {
-    const sha = String(commit?.sha || "").slice(0, 7);
-    const subject = String(commit?.commit?.message || "Update")
-        .split(/\r?\n/, 1)[0]
-        .replace(/\s+/g, " ")
+    const sha = String(commit?.hash || commit?.sha || "").slice(0, 7);
+    const subject = String(commit?.message || commit?.commit?.message || "Update")
+        .split(/\\r?\\n/, 1)[0]
+        .replace(/\\s+/g, " ")
         .trim()
         .slice(0, 150);
 
-    return `${index + 1}. ${subject || "Update"} (${sha})`;
+    return `${index + 1} ●  ${subject || "Update"} (${sha})`;
 }
 
 async function showAvailableUpdates(sock, message, updateInfo) {
