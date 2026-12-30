@@ -668,6 +668,8 @@ function registerMessageListener(sock) {
             );
         }
 
+        const receivedAt = Date.now();
+
         for (const rawMessage of messages) {
             // Cache the complete incoming payload so commands such as .quoted
             // can recover nested quote metadata even if WhatsApp's embedded
@@ -686,7 +688,8 @@ function registerMessageListener(sock) {
             const result = messageScheduler.enqueue(
                 jid,
                 rawMessage,
-                type
+                type,
+                receivedAt
             );
 
             if (
