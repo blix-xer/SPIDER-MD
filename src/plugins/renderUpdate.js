@@ -353,7 +353,7 @@ export const renderUpdatePlugin = {
                     return sendReply(
                         sock,
                         message,
-                        "A new update is available (" + updateInfo.aheadBy + " commit(s)), but it was not started.\\n\\n" + setupError
+                        "A new update is available (" + updateInfo.aheadBy + " commit(s)), but it was not started.\n\n" + setupError
                     );
                 }
 
