@@ -717,8 +717,8 @@ async function starMessageCommand(sock, message, star) {
     if (!quoted) return reply(sock, message, "Reply to a message.");
     const ownIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber]
         .filter(Boolean)
-        .map(value => String(value).replace(/:\\d+@/, "@").toLowerCase());
-    const participant = String(quoted.key.participant || "").replace(/:\\d+@/, "@").toLowerCase();
+        .map(value => String(value).replace(/:\d+@/, "@").toLowerCase());
+    const participant = String(quoted.key.participant || "").replace(/:\d+@/, "@").toLowerCase();
     const fromMe = Boolean(quoted.key.fromMe || (participant && ownIds.includes(participant)));
     try {
         await sock.chatModify({
