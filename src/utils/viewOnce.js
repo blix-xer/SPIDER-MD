@@ -17,35 +17,22 @@ export const TEXT_TYPES = [
 ];
 
 export function reviveBuffers(value) {
-    if (Array.isArray(value)) {
-        return value.map(reviveBuffers);
-    }
+    if (Array.isArray(value)) return value.map(reviveBuffers);
 
     if (
         !value ||
         typeof value !== "object" ||
         Buffer.isBuffer(value) ||
         value instanceof Uint8Array
-    ) {
-        return value;
-    }
+    ) return value;
 
     if (value.type === "Buffer") {
-        if (Array.isArray(value.data)) {
-            return Buffer.from(value.data);
-        }
-
-        if (typeof value.data === "string") {
-            return Buffer.from(value.data, "base64");
-        }
+        if (Array.isArray(value.data)) return Buffer.from(value.data);
+        if (typeof value.data === "string") return Buffer.from(value.data, "base64");
     }
 
     const output = {};
-
-    for (const key of Object.keys(value)) {
-        output[key] = reviveBuffers(value[key]);
-    }
-
+    for (const key of Object.keys(value)) output[key] = reviveBuffers(value[key]);
     return output;
 }
 
@@ -61,7 +48,6 @@ export function unwrapMessage(message) {
             current.viewOnceMessageV2Extension?.message;
 
         if (!wrapped) break;
-
         current = wrapped;
     }
 
@@ -69,62 +55,59 @@ export function unwrapMessage(message) {
 }
 
 export function extractViewOnce(message) {
-    if (!message || typeof message !== "object") {
-        return null;
-    }
+    if (!message || typeof message !== "object") return null;
 
-    let root = message;
+    let current = message;
+    let foundViewOnceWrapper = false;
 
+    // WhatsApp may nest View Once inside ephemeral/document wrappers (or vice versa).
+    // Walk the full wrapper chain instead of assuming View Once is only one level deep.
     for (let i = 0; i < 10; i++) {
-        const wrapped =
-            root.ephemeralMessage?.message ||
-            (
-                root.documentWithCaptionMessage?.message &&
-                !VV_WRAPPERS.some(key => root[key])
-                    ? root.documentWithCaptionMessage.message
-                    : null
-            );
+        const viewOnceKey = VV_WRAPPERS.find(key => current[key]?.message);
 
-        if (!wrapped) break;
+        if (viewOnceKey) {
+            foundViewOnceWrapper = true;
+            current = current[viewOnceKey].message;
+            continue;
+        }
 
-        root = wrapped;
+        const ordinaryWrapper =
+            current.ephemeralMessage?.message ||
+            current.documentWithCaptionMessage?.message;
+
+        if (ordinaryWrapper) {
+            current = ordinaryWrapper;
+            continue;
+        }
+
+        break;
     }
 
-    const wrapperKey = VV_WRAPPERS.find(
-        key => root[key]?.message
+    if (!current || typeof current !== "object") return null;
+
+    const type = [...MEDIA_TYPES, ...TEXT_TYPES].find(
+        key => current[key] !== undefined
     );
-
-    const inner = wrapperKey
-        ? root[wrapperKey].message
-        : root;
-
-    if (!inner || typeof inner !== "object") {
-        return null;
-    }
-
-    const type = [
-        ...MEDIA_TYPES,
-        ...TEXT_TYPES
-    ].find(key => inner[key] !== undefined);
 
     if (!type) return null;
 
-    if (typeof inner[type] === "string") {
-        return wrapperKey
+    const value = current[type];
+
+    if (typeof value === "string") {
+        return foundViewOnceWrapper
             ? {
                 type,
                 isText: true,
-                text: inner[type],
-                message: { [type]: inner[type] }
+                text: value,
+                message: { [type]: value }
             }
             : null;
     }
 
-    if (!wrapperKey && !inner[type]?.viewOnce) {
-        return null;
-    }
+    if (!value || typeof value !== "object") return null;
+    if (!foundViewOnceWrapper && value.viewOnce !== true) return null;
 
-    const node = { ...inner[type] };
+    const node = { ...value };
     delete node.viewOnce;
 
     const isText = TEXT_TYPES.includes(type);
@@ -134,7 +117,7 @@ export function extractViewOnce(message) {
         isText,
         text: isText ? node.text || "" : undefined,
         message: {
-            ...inner,
+            ...current,
             [type]: node
         }
     };
@@ -142,15 +125,9 @@ export function extractViewOnce(message) {
 
 export function hasViewOnceContent(viewOnce) {
     if (!viewOnce) return false;
-
-    if (viewOnce.isText) {
-        return Boolean(viewOnce.text);
-    }
+    if (viewOnce.isText) return Boolean(viewOnce.text);
 
     const node = viewOnce.message?.[viewOnce.type];
 
-    return Boolean(
-        node &&
-        (node.mediaKey || node.url || node.directPath)
-    );
+    return Boolean(node && (node.mediaKey || node.url || node.directPath));
 }
