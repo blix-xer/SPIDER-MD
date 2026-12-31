@@ -175,21 +175,25 @@ async function fetchGistSource(gistId) {
     }
 
     const gist = await response.json();
-    const files = Object.entries(gist.files || {}).filter(([filename]) =>
-        /\.(?:js|mjs)$/i.test(filename)
+    const files = Object.entries(gist.files || {}).filter(([filename, file]) =>
+        typeof filename === "string" &&
+        file &&
+        typeof file === "object"
     );
 
     if (!files.length) {
-        throw new Error("The Gist must contain a .js or .mjs plugin file.");
+        throw new Error("The Gist does not contain a readable plugin source file.");
     }
 
+    // Gist filenames are labels, not module types. The source is saved locally
+    // as .mjs before import, so extensionless Jarvis-style filenames work too.
     const preferred = files.filter(([filename]) =>
-        /^(?:plugin|index)\.(?:js|mjs)$/i.test(filename)
+        /^(?:plugin|index)(?:\.[^/]*)?$/i.test(filename)
     );
 
     if (files.length > 1 && preferred.length !== 1) {
         throw new Error(
-            "The Gist must contain one JavaScript plugin file, or one clearly named plugin.js/index.js file."
+            "The Gist must contain one plugin source file, or clearly name it plugin/index."
         );
     }
 
