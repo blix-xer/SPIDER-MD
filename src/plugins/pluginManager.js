@@ -4,12 +4,14 @@ import { pathToFileURL } from "node:url";
 
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
+import { getDatabaseStatus, getDocument, setDocument } from "../database/index.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const PLUGIN_DIR = path.join(DATA_DIR, "external-plugins");
 const REGISTRY_FILE = path.join(DATA_DIR, "external-plugins.json");
 const MAX_PLUGIN_BYTES = 256 * 1024;
 const GIST_ID_PATTERN = /^[a-f0-9]{32}$/i;
+const DATABASE_REGISTRY_KEY = "external-plugins";
 const PLUGIN_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/;
 
 let commandHooks = null;
@@ -88,7 +90,7 @@ function normalizeGistUrl(value, gistId) {
         : `https://gist.github.com/${gistId}`;
 }
 
-async function readRegistry() {
+async function readLocalRegistry() {
     await fs.mkdir(DATA_DIR, { recursive: true });
 
     try {
@@ -117,16 +119,66 @@ async function readRegistry() {
 }
 
 async function saveRegistry(records) {
+    const status = getDatabaseStatus();
+    if (!status.enabled) {
+        throw new Error("The configured database is unavailable. External plugins were not saved.");
+    }
+
+    const persisted = records.map(record => ({
+        gistId: record.gistId,
+        url: record.url,
+        filename: record.filename,
+        pluginName: record.pluginName,
+        commands: record.commands,
+        source: record.source
+    }));
+
+    await setDocument(DATABASE_REGISTRY_KEY, persisted);
+
+    // Keep a local compatibility mirror; the database remains authoritative.
     await fs.mkdir(DATA_DIR, { recursive: true });
     const temporaryFile = `${REGISTRY_FILE}.tmp`;
-
-    await fs.writeFile(
-        temporaryFile,
-        JSON.stringify(records, null, 2),
-        "utf8"
-    );
-
+    await fs.writeFile(temporaryFile, JSON.stringify(persisted, null, 2), "utf8");
     await fs.rename(temporaryFile, REGISTRY_FILE);
+}
+
+async function readRegistry() {
+    const status = getDatabaseStatus();
+    if (status.enabled) {
+        const stored = await getDocument(DATABASE_REGISTRY_KEY);
+        if (Array.isArray(stored)) {
+            return stored.filter(record =>
+                record &&
+                typeof record === "object" &&
+                GIST_ID_PATTERN.test(String(record.gistId || "")) &&
+                typeof record.url === "string" &&
+                typeof record.pluginName === "string" &&
+                typeof record.source === "string"
+            );
+        }
+
+        // One-time migration from the previous local-file registry.
+        const legacy = await readLocalRegistry();
+        if (legacy.length) {
+            const migrated = [];
+            for (const record of legacy) {
+                const filePath = path.join(PLUGIN_DIR, `${record.gistId}.mjs`);
+                try {
+                    const source = await fs.readFile(filePath, "utf8");
+                    migrated.push({ ...record, source });
+                } catch (error) {
+                    if (error.code !== "ENOENT") throw error;
+                }
+            }
+            if (migrated.length) {
+                await setDocument(DATABASE_REGISTRY_KEY, migrated);
+                return migrated;
+            }
+        }
+        return [];
+    }
+
+    return readLocalRegistry();
 }
 
 function validatePlugin(candidate) {
@@ -243,7 +295,11 @@ export async function loadExternalPlugins() {
         const filePath = path.join(PLUGIN_DIR, `${record.gistId}.mjs`);
 
         try {
-            await fs.access(filePath);
+            if (typeof record.source === "string" && record.source.trim()) {
+                await fs.writeFile(filePath, record.source, "utf8");
+            } else {
+                await fs.access(filePath);
+            }
             const plugin = await importPluginFile(filePath);
             commandHooks.registerPlugin(plugin);
             loadedPlugins.set(record.gistId, plugin);
@@ -289,7 +345,8 @@ async function installFromGist(sock, message, gistUrl) {
             url: normalizeGistUrl(gistUrl, gistId),
             filename,
             pluginName: plugin.name,
-            commands: [plugin.name, ...(plugin.aliases || [])]
+            commands: [plugin.name, ...(plugin.aliases || [])],
+            source
         };
 
         try {
