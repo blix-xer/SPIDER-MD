@@ -1,7 +1,8 @@
 const REPOSITORY_API = "https://api.github.com/repos/blix-xer/SPIDER-MD";
 const REPOSITORY_URL = "https://github.com/blix-xer/SPIDER-MD";
 const SUPPORT_GROUP = "https://chat.whatsapp.com/LgfqVRkygU892mQxtCFWVM?s=cl&p=a&iam=2";
-const REPOSITORY_LOGO_URL = "https://raw.githubusercontent.com/blix-xer/SPIDER-MD/main/assets/spider-md-logo.jpg";
+const REPOSITORY_LOGO_URL = "https://raw.githubusercontent.com/blix-xer/SPIDER-MD/main/assets/spider-md-logo-8k.svg";
+const LEGACY_REPOSITORY_LOGO_URL = "https://raw.githubusercontent.com/blix-xer/SPIDER-MD/main/assets/spider-md-logo.jpg";
 const REQUEST_TIMEOUT_MS = 12000;
 
 function clean(value, fallback = "N/A") {
@@ -29,8 +30,20 @@ async function sendRepositoryCard(sock, message, caption) {
             { quoted: message }
         );
     } catch (error) {
-        console.error("[SPIDER-MD] Repository logo delivery failed; sending text fallback:", error?.message || error);
-        return sendReply(sock, message, caption);
+        console.error("[SPIDER-MD] 8K repository logo delivery failed; trying the legacy image:", error?.message || error);
+        try {
+            return await sock.sendMessage(
+                jid,
+                {
+                    image: { url: LEGACY_REPOSITORY_LOGO_URL },
+                    caption
+                },
+                { quoted: message }
+            );
+        } catch (fallbackError) {
+            console.error("[SPIDER-MD] Legacy repository logo delivery failed; sending text fallback:", fallbackError?.message || fallbackError);
+            return sendReply(sock, message, caption);
+        }
     }
 }
 
