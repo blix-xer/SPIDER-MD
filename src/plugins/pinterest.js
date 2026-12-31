@@ -168,7 +168,7 @@ async function getPinterestMedia(pinUrl) {
 
 export const pinterest = {
     name: "pinterest",
-    aliases: ["pin", "pinvideo", "pinimg"],
+    aliases: ["pinvideo", "pinimg"],
     category: "DOWNLOAD",
     description: "Download Pinterest photos and videos",
 
