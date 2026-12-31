@@ -40,7 +40,7 @@ jobs:
 
       - name: Commit PNG asset
         run: |
-          if [ ! -f assets/spider-md-logo-8k.png ] || ! git diff --quiet -- assets/spider-md-logo-8k.png; then
+          if ! git ls-files --error-unmatch assets/spider-md-logo-8k.png >/dev/null 2>&1 || ! git diff --quiet -- assets/spider-md-logo-8k.png; then
             git config user.name "BLIX-XER"
             git config user.email "353518014+blix-xer@users.noreply.github.com"
             git add assets/spider-md-logo-8k.png
