@@ -6,6 +6,7 @@ import { channelInfoPlugin } from "./plugins/channelInfo.js";
 import { isOwnerMessage } from "./utils/identity.js";
 import { reportRecoveryResult } from "./utils/autoRecovery.js";
 
+import { repoPlugin } from "./plugins/repo.js";
 import { ping } from "./plugins/ping.js";
 import { menu } from "./plugins/menu.js";
 import { ownerPlugins } from "./plugins/owner.js";
@@ -85,6 +86,7 @@ import { aliasPlugin, resolveCommandAlias } from "./plugins/aliases.js";
 
 const pluginList = [
     ping,
+    repoPlugin,
     menu,
     ...ownerPlugins,
     aliasPlugin,
