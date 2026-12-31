@@ -243,7 +243,7 @@ async function fetchRandomQuote() {
 }
 
 async function renderTemplate(template, message) {
-    const needsQuote = /&quote\\b/i.test(String(template));
+    const needsQuote = /&quote\b/i.test(String(template));
     let quote = "SPIDER-MD is online and ready.";
 
     if (needsQuote) {
