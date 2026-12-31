@@ -1,0 +1,60 @@
+const REPOSITORY_API = "https://api.github.com/repos/blix-xer/SPIDER-MD";
+const REPOSITORY_URL = "https://github.com/blix-xer/SPIDER-MD";
+const SUPPORT_GROUP = "https://chat.whatsapp.com/LgfqVRkygU892mQxtCFWVM?s=cl&p=a&iam=2";
+const REQUEST_TIMEOUT_MS = 12000;
+
+function clean(value, fallback = "N/A") {
+    const text = String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+    return text || fallback;
+}
+
+async function sendReply(sock, message, text) {
+    const jid = message?.key?.remoteJid;
+    if (!jid) throw new Error("Message chat JID is missing.");
+    return sock.sendMessage(jid, { text }, { quoted: message });
+}
+
+export const repoPlugin = {
+    name: "repo",
+    category: "GENERAL",
+    description: "Show SPIDER-MD repository details and support group",
+
+    async execute(sock, message) {
+        try {
+            const response = await fetch(REPOSITORY_API, {
+                headers: {
+                    accept: "application/vnd.github+json",
+                    "user-agent": "SPIDER-MD"
+                },
+                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+            });
+
+            if (response.status === 403 || response.status === 429) {
+                return sendReply(sock, message, "_GitHub rate limit reached. Please try again later._");
+            }
+            if (!response.ok) {
+                throw new Error("GitHub returned HTTP " + response.status + ".");
+            }
+
+            const repository = await response.json();
+            const lines = [
+                "*SPIDER-MD*",
+                clean(repository.description, "A modular WhatsApp automation bot."),
+                "",
+                "*Stars:* " + Number(repository.stargazers_count || 0).toLocaleString("en-US"),
+                "*Forks:* " + Number(repository.forks_count || 0).toLocaleString("en-US"),
+                "*Watchers:* " + Number(repository.subscribers_count || 0).toLocaleString("en-US"),
+                "*Language:* " + clean(repository.language),
+                "*Open issues:* " + Number(repository.open_issues_count || 0).toLocaleString("en-US"),
+                "",
+                "*Repository:* " + REPOSITORY_URL,
+                "*Support group:* " + SUPPORT_GROUP
+            ];
+
+            return sendReply(sock, message, lines.join("\n"));
+        } catch (error) {
+            console.error("[SPIDER-MD] Repository command failed:", error?.message || error);
+            return sendReply(sock, message, "_Unable to fetch repository details right now. Please try again later._");
+        }
+    }
+};
