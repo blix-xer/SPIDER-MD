@@ -26,12 +26,13 @@ function quotedMessage(message) {
 
     if (!info?.quotedMessage || !info?.stanzaId) return null;
 
+    const stored = getStoredMessage(info.stanzaId);
     return {
         key: {
             remoteJid: message.key.remoteJid,
             id: info.stanzaId,
-            participant: info.participant,
-            fromMe: false
+            participant: info.participant || stored?.key?.participant,
+            fromMe: stored?.key?.fromMe === true
         },
         message: info.quotedMessage
     };
