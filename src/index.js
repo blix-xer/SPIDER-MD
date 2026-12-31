@@ -20,7 +20,7 @@ import { reportRecoveryResult } from "./utils/autoRecovery.js";
 import { notifyRenderUpdateCompleted } from "./plugins/renderUpdate.js";
 import { handleVoicemailCall, trackEditedMessages } from "./plugins/utilityExtras.js";
 
-import { handleMessage, invalidateGroupMetadataCache } from "./commandHandler.js";
+import { handleMessage, invalidateGroupMetadataCache, initializeExternalPlugins } from "./commandHandler.js";
 import { serializeMessage } from "./utils/messageSerializer.js";
 import { storeIncomingMessage } from "./utils/messageStore.js";
 import { reviveBuffers } from "./utils/viewOnce.js";
@@ -1579,6 +1579,9 @@ void (async () => {
                 ? `[SPIDER-MD] Database initialized (${databaseStatus.type}).`
                 : "[SPIDER-MD] Using existing JSON storage compatibility mode."
         );
+
+        const externalPluginCount = await initializeExternalPlugins();
+        console.log(`[SPIDER-MD] External plugins restored from database: ${externalPluginCount}`);
 
         const remembered = await loadProcessedMessages();
 
