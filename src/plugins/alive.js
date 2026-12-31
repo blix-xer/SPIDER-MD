@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isIP } from "node:net";
 import pino from "pino";
 
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
@@ -10,6 +11,8 @@ const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "alive.json");
 const MEDIA_DIR = path.join(DATA_DIR, "alive-media");
 const MAX_MEDIA_SIZE = 25 * 1024 * 1024;
+const MEDIA_URL_TIMEOUT = 15000;
+const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4"]);
 
 const mediaLogger = pino({ level: "silent" });
 
@@ -125,6 +128,50 @@ function getQuotedMediaType(quoted) {
     if (content?.videoMessage) return "video";
 
     return null;
+}
+
+function parseAliveMediaUrl(rawText) {
+    const match = String(rawText).match(/https?:\\/\\/[^\\s]+/i);
+    if (!match) return null;
+    const rawUrl = match[0].replace(/[),.!?]+$/, "");
+    let url;
+    try { url = new URL(rawUrl); } catch { throw new Error("Invalid alive media URL."); }
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password || isIP(host) || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+        throw new Error("Use a public HTTPS image or MP4 URL.");
+    }
+    const extension = path.extname(url.pathname).toLowerCase();
+    const type = extension === ".mp4" ? "video" : [".jpg", ".jpeg", ".png", ".webp", ".gif"].includes(extension) ? "image" : null;
+    if (!type) throw new Error("Alive URL must end in .jpg, .jpeg, .png, .webp, .gif, or .mp4.");
+    return { url: url.toString(), type, rawUrl };
+}
+
+async function downloadAliveUrl(mediaUrl) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), MEDIA_URL_TIMEOUT);
+    try {
+        const response = await fetch(mediaUrl, { method: "GET", redirect: "error", signal: controller.signal, headers: { "User-Agent": "SPIDER-MD/AliveMedia" } });
+        if (!response.ok) throw new Error("Alive media URL returned HTTP " + response.status + ".");
+        const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        if (!ALLOWED_MEDIA_TYPES.has(contentType)) throw new Error("Alive URL must serve a supported image or MP4 video.");
+        const declaredSize = Number(response.headers.get("content-length") || 0);
+        if (declaredSize > MAX_MEDIA_SIZE) throw new Error("Alive media URL exceeds the 25 MB limit.");
+        if (!response.body) throw new Error("Alive media URL returned an empty response.");
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+            const part = await reader.read();
+            if (part.done) break;
+            total += part.value.byteLength;
+            if (total > MAX_MEDIA_SIZE) { await reader.cancel(); throw new Error("Alive media URL exceeds the 25 MB limit."); }
+            chunks.push(Buffer.from(part.value));
+        }
+        return Buffer.concat(chunks, total);
+    } catch (error) {
+        if (error.name === "AbortError") throw new Error("Alive media URL timed out. Use a faster public HTTPS link.");
+        throw error;
+    } finally { clearTimeout(timeout); }
 }
 
 function formatDuration(seconds) {
@@ -263,14 +310,11 @@ async function sendAlive(sock, message) {
 
     const caption = renderTemplate(template, message);
 
-    if (
-        data.media?.file &&
-        ["image", "video"].includes(data.media.type)
-    ) {
-        const mediaPath = path.join(MEDIA_DIR, data.media.file);
-
+    if (data.media && ["image", "video"].includes(data.media.type) && (data.media.url || data.media.file)) {
         try {
-            const buffer = await fs.readFile(mediaPath);
+            const buffer = data.media.url
+                ? await downloadAliveUrl(data.media.url)
+                : await fs.readFile(path.join(MEDIA_DIR, data.media.file));
 
             if (data.media.type === "video") {
                 return await sock.sendMessage(
@@ -334,18 +378,21 @@ export const alivePlugins = [
             );
 
             let mediaSaved = false;
+            let mediaUrl = null;
+            let templateInput = rawArgs;
+            const parsedUrl = parseAliveMediaUrl(rawArgs);
 
-            if (getQuotedMessage(message)) {
-                mediaSaved = await saveQuotedMedia(
-                    sock,
-                    message,
-                    data
-                );
+            if (parsedUrl) {
+                mediaUrl = parsedUrl;
+                templateInput = rawArgs.replace(parsedUrl.rawUrl, "").trim();
+                data.media = { type: parsedUrl.type, url: parsedUrl.url };
+                mediaSaved = true;
+            } else if (getQuotedMessage(message)) {
+                mediaSaved = await saveQuotedMedia(sock, message, data);
+                if (mediaSaved) delete data.media.url;
             }
 
-            const template = rawArgs
-                .replace(/\\n/g, "\n")
-                .trim();
+            const template = templateInput.replace(/\\n/g, "\n").trim();
 
             if (template) {
                 data.template = template;
@@ -359,8 +406,9 @@ export const alivePlugins = [
             let response = "";
 
             if (mediaSaved) {
-                response +=
-                    `Alive ${data.media.type} saved successfully.\n`;
+                response += mediaUrl
+                    ? `Alive ${data.media.type} URL saved successfully.\n`
+                    : `Alive ${data.media.type} saved successfully.\n`;
             }
 
             if (template) {
@@ -372,7 +420,9 @@ export const alivePlugins = [
                 response =
                     "Reply to a photo/video with .setalive to save media.\n\n" +
                     "Or use:\n" +
-                    ".setalive Hy &sender I am alive now\\nRuntime: &runtime";
+                    ".setalive Hy &sender I am alive now\\nRuntime: &runtime\\n" +
+                    "Or set media using a public HTTPS URL:\\n" +
+                    ".setalive https://example.com/alive.jpg";
             }
 
             return sock.sendMessage(
@@ -399,7 +449,9 @@ export const alivePlugins = [
                     : (config.aliveData || DEFAULT_TEMPLATE);
 
             const mediaStatus = data.media
-                ? `${data.media.type} (${data.media.file})`
+                ? (data.media.url
+                    ? `${data.media.type} URL: ${data.media.url}`
+                    : `${data.media.type} upload (${data.media.file})`)
                 : "No media configured";
 
             return sock.sendMessage(
