@@ -5,7 +5,6 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 
 import fs from "node:fs/promises";
-import qrcode from "qrcode-terminal";
 import { createInterface } from "node:readline/promises";
 import pino from "pino";
 import { createServer } from "node:http";
@@ -896,17 +895,8 @@ function registerConnectionListener(
                 qr
             } = update;
 
-            // QR pairing.
-            if (qr && PAIRING_MODE === "qr") {
-                console.log(
-                    "\nScan this QR using WhatsApp Linked Devices:\n"
-                );
-
-                qrcode.generate(qr, {
-                    small: true
-                });
-            }
-
+            // QR payloads are intentionally never written to terminal logs.
+            // Use the BLIX-XER pairing website for QR-based linking.
             if (connection === "connecting") {
                 console.log(
                     "[SPIDER-MD] Connecting..."
