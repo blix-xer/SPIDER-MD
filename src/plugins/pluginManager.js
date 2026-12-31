@@ -135,11 +135,15 @@ async function saveRegistry(records) {
 
     await setDocument(DATABASE_REGISTRY_KEY, persisted);
 
-    // Keep a local compatibility mirror; the database remains authoritative.
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const temporaryFile = `${REGISTRY_FILE}.tmp`;
-    await fs.writeFile(temporaryFile, JSON.stringify(persisted, null, 2), "utf8");
-    await fs.rename(temporaryFile, REGISTRY_FILE);
+    // Keep a best-effort local compatibility mirror; the database remains authoritative.
+    try {
+        await fs.mkdir(DATA_DIR, { recursive: true });
+        const temporaryFile = `${REGISTRY_FILE}.tmp`;
+        await fs.writeFile(temporaryFile, JSON.stringify(persisted, null, 2), "utf8");
+        await fs.rename(temporaryFile, REGISTRY_FILE);
+    } catch (error) {
+        console.warn("[SPIDER-MD] External plugin database save succeeded; local cache mirror failed:", error?.message || error);
+    }
 }
 
 async function readRegistry() {
