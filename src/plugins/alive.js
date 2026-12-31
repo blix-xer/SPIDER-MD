@@ -131,7 +131,7 @@ function getQuotedMediaType(quoted) {
 }
 
 function parseAliveMediaUrl(rawText) {
-    const match = String(rawText).match(/https?:\\/\\/[^\\s]+/i);
+    const match = String(rawText).match(/https?:\/\/[^\s]+/i);
     if (!match) return null;
     const rawUrl = match[0].replace(/[),.!?]+$/, "");
     let url;
