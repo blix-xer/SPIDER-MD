@@ -97,7 +97,8 @@ async function readRegistry() {
         // Older SPIDER-MD builds stored names only; those entries were not
         // executable plugins, so only validated Gist records are retained.
         if (!Array.isArray(parsed)) {
-            throw new Error("External plugin registry must be an array.");
+            console.error("[SPIDER-MD] External plugin registry is not an array; ignoring it.");
+            return [];
         }
 
         return parsed.filter(record =>
@@ -108,8 +109,10 @@ async function readRegistry() {
             typeof record.pluginName === "string"
         );
     } catch (error) {
-        if (error.code === "ENOENT") return [];
-        throw error;
+        if (error.code !== "ENOENT") {
+            console.error("[SPIDER-MD] Could not read external plugin registry:", error?.message || error);
+        }
+        return [];
     }
 }
 
