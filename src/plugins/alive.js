@@ -215,7 +215,45 @@ function getSender(message) {
         "Owner";
 }
 
-function renderTemplate(template, message) {
+async function fetchRandomQuote() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    try {
+        const response = await fetch("https://favqs.com/api/qotd", {
+            headers: { Accept: "application/json" },
+            signal: controller.signal
+        });
+
+        if (!response.ok) {
+            throw new Error(`Quote service returned HTTP ${response.status}.`);
+        }
+
+        const payload = await response.json();
+        const quote = payload?.quote?.body;
+
+        if (typeof quote !== "string" || !quote.trim()) {
+            throw new Error("Quote service returned an invalid quote.");
+        }
+
+        return quote.trim();
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function renderTemplate(template, message) {
+    const needsQuote = /&quote\\b/i.test(String(template));
+    let quote = "SPIDER-MD is online and ready.";
+
+    if (needsQuote) {
+        try {
+            quote = await fetchRandomQuote();
+        } catch (error) {
+            console.warn("[SPIDER-MD] Random alive quote unavailable:", error.message);
+        }
+    }
+
     const now = new Date();
 
     const date = new Intl.DateTimeFormat("en-IN", {
@@ -244,7 +282,7 @@ function renderTemplate(template, message) {
         "&runtime": formatDuration(process.uptime()),
         "&version": String(config.version || "1.0.0"),
         "&sender": sender,
-        "&quote": "SPIDER-MD is online and ready.",
+        "&quote": quote,
         "&author": String(config.ownerName || "BLIX-XER")
     };
 
@@ -308,7 +346,7 @@ async function sendAlive(sock, message) {
             ? data.template
             : (config.aliveData || DEFAULT_TEMPLATE);
 
-    const caption = renderTemplate(template, message);
+    const caption = await renderTemplate(template, message);
 
     if (data.media && ["image", "video"].includes(data.media.type) && (data.media.url || data.media.file)) {
         try {
@@ -464,7 +502,7 @@ export const alivePlugins = [
                         "\n\nPlaceholders:\n" +
                         "&botname, &owner, &user, &ram, &prefix, " +
                         "&mode, &platform, &date, &time, " +
-                        "&runtime, &version, &sender, &quote, &author"
+                        "&runtime, &version, &sender, &quote (random daily quote), &author"
                 },
                 { quoted: message }
             );
