@@ -83,6 +83,7 @@ import { flowPlugin, handleFlowMessage } from "./plugins/flow.js";
 import { utilityExtraPlugins } from "./plugins/utilityExtras.js";
 import { bridgePlugin, receiptPlugin, acknowledgePlugin } from "./plugins/coordination.js";
 import { aliasPlugin, resolveCommandAlias } from "./plugins/aliases.js";
+import { captureViewOnce } from "./utils/viewOnceCapture.js";
 
 const pluginList = [
     ping,
