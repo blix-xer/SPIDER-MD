@@ -814,7 +814,7 @@ export const whatsappPlugins = [
                 ["Last seen", settings.last], ["Group add", settings.groupadd],
                 ["Calls", settings.calladd]
             ].filter(([, value]) => value !== undefined);
-            return reply(sock, message, "*Current WhatsApp Privacy Settings*\\n\\n" + fields.map(([label, value]) => `*${label}:* ${value}`).join("\\n"));
+            return reply(sock, message, "*Current WhatsApp Privacy Settings*\n\n" + fields.map(([label, value]) => `*${label}:* ${value}`).join("\n"));
         } catch (error) {
             console.error("[SPIDER-MD] Privacy settings lookup failed:", error?.message || error);
             return reply(sock, message, "_Unable to fetch privacy settings._");
