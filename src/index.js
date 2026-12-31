@@ -1580,8 +1580,12 @@ void (async () => {
                 : "[SPIDER-MD] Using existing JSON storage compatibility mode."
         );
 
-        const externalPluginCount = await initializeExternalPlugins();
-        console.log(`[SPIDER-MD] External plugins restored from database: ${externalPluginCount}`);
+        try {
+            const externalPluginCount = await initializeExternalPlugins();
+            console.log(`[SPIDER-MD] External plugins restored from database: ${externalPluginCount}`);
+        } catch (error) {
+            console.error("[SPIDER-MD] External plugin database restore failed; continuing startup:", error?.message || error);
+        }
 
         const remembered = await loadProcessedMessages();
 
