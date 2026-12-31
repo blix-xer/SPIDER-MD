@@ -1,7 +1,7 @@
 const REPOSITORY_API = "https://api.github.com/repos/blix-xer/SPIDER-MD";
 const REPOSITORY_URL = "https://github.com/blix-xer/SPIDER-MD";
 const SUPPORT_GROUP = "https://chat.whatsapp.com/LgfqVRkygU892mQxtCFWVM?s=cl&p=a&iam=2";
-const REPOSITORY_LOGO_URL = "https://raw.githubusercontent.com/blix-xer/SPIDER-MD/main/assets/spider-md-logo.jpg";
+const REPOSITORY_LOGO_URL = "https://raw.githubusercontent.com/blix-xer/SPIDER-MD/main/assets/spider-md-logo-8k.png";
 const REQUEST_TIMEOUT_MS = 12000;
 
 function clean(value, fallback = "N/A") {
@@ -29,7 +29,7 @@ async function sendRepositoryCard(sock, message, caption) {
             { quoted: message }
         );
     } catch (error) {
-        console.error("[SPIDER-MD] Repository JPEG delivery failed; sending text fallback:", error?.message || error);
+        console.error("[SPIDER-MD] High-resolution PNG delivery failed; sending text fallback:", error?.message || error);
         return sendReply(sock, message, caption);
     }
 }
