@@ -14,27 +14,13 @@ const MAX_MEDIA_SIZE = 25 * 1024 * 1024;
 const mediaLogger = pino({ level: "silent" });
 
 const DEFAULT_TEMPLATE = [
-    "Hy &sender I am alive now",
+    "_*Hy &sender I am alive now*_",
     "",
-    "PLATFORM: &platform",
-    "RUNTIME: &runtime",
+    "_PLATFORM: &platform_",
+    "_RUNTIME: &runtime_",
     "",
-    "Blix-xd is alive hello &user",
-    "",
-    "Ram : &ram",
-    "Prefix : &prefix",
-    "Mode : &mode",
-    "Platform : &platform",
-    "Date : &date",
-    "Speed : &speed",
-    "Runtime : &runtime",
-    "Version : &version",
-    "Sender : &sender",
-    "",
-    "&quote",
-    "",
-    "By : &author"
-].join("\n");
+    "_. Type alive to update your alive message_"
+].join("n");
 
 function isOwner(sock, message) {
     return isOwnerMessage(sock, message, config.ownerNumber);
@@ -182,7 +168,7 @@ function getSender(message) {
         "Owner";
 }
 
-function renderTemplate(template, message, speed) {
+function renderTemplate(template, message) {
     const now = new Date();
 
     const date = new Intl.DateTimeFormat("en-IN", {
@@ -208,7 +194,6 @@ function renderTemplate(template, message, speed) {
         "&platform": String(config.platform || process.platform),
         "&date": date,
         "&time": time,
-        "&speed": `${speed} ms`,
         "&runtime": formatDuration(process.uptime()),
         "&version": String(config.version || "1.0.0"),
         "&sender": sender,
@@ -217,7 +202,7 @@ function renderTemplate(template, message, speed) {
     };
 
     return String(template).replace(
-        /&(?:botname|owner|user|ram|prefix|mode|platform|date|time|speed|runtime|version|sender|quote|author)\b/gi,
+        /&(?:botname|owner|user|ram|prefix|mode|platform|date|time||runtime|version|sender|quote|author)b/gi,
         match => values[match.toLowerCase()] ?? match
     );
 }
@@ -269,8 +254,6 @@ async function saveQuotedMedia(sock, message, data) {
 
 async function sendAlive(sock, message) {
     const jid = message.key.remoteJid;
-    const started = Date.now();
-
     const data = await readData();
 
     const template =
@@ -278,11 +261,7 @@ async function sendAlive(sock, message) {
             ? data.template
             : (config.aliveData || DEFAULT_TEMPLATE);
 
-    const caption = renderTemplate(
-        template,
-        message,
-        Date.now() - started
-    );
+    const caption = renderTemplate(template, message);
 
     if (
         data.media?.file &&
@@ -365,7 +344,7 @@ export const alivePlugins = [
             }
 
             const template = rawArgs
-                .replace(/\\n/g, "\n")
+                .replace(/n/g, "n")
                 .trim();
 
             if (template) {
@@ -381,19 +360,19 @@ export const alivePlugins = [
 
             if (mediaSaved) {
                 response +=
-                    `Alive ${data.media.type} saved successfully.\n`;
+                    `Alive ${data.media.type} saved successfully.n`;
             }
 
             if (template) {
                 response +=
-                    "Alive message template updated successfully.\n";
+                    "Alive message template updated successfully.n";
             }
 
             if (!response) {
                 response =
-                    "Reply to a photo/video with .setalive to save media.\n\n" +
-                    "Or use:\n" +
-                    ".setalive Hy &sender I am alive now\\nRuntime: &runtime";
+                    "Reply to a photo/video with .setalive to save media.nn" +
+                    "Or use:n" +
+                    ".setalive Hy &sender I am alive nownRuntime: &runtime";
             }
 
             return sock.sendMessage(
@@ -427,12 +406,12 @@ export const alivePlugins = [
                 message.key.remoteJid,
                 {
                     text:
-                        "ALIVE SETTINGS\n\n" +
-                        "Template:\n" + template +
-                        "\n\nMedia: " + mediaStatus +
-                        "\n\nPlaceholders:\n" +
+                        "ALIVE SETTINGSnn" +
+                        "Template:n" + template +
+                        "nnMedia: " + mediaStatus +
+                        "nnPlaceholders:n" +
                         "&botname, &owner, &user, &ram, &prefix, " +
-                        "&mode, &platform, &date, &time, &speed, " +
+                        "&mode, &platform, &date, &time, &, " +
                         "&runtime, &version, &sender, &quote, &author"
                 },
                 { quoted: message }
