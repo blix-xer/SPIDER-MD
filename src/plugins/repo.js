@@ -1,6 +1,7 @@
 const REPOSITORY_API = "https://api.github.com/repos/blix-xer/SPIDER-MD";
 const REPOSITORY_URL = "https://github.com/blix-xer/SPIDER-MD";
 const SUPPORT_GROUP = "https://chat.whatsapp.com/LgfqVRkygU892mQxtCFWVM?s=cl&p=a&iam=2";
+const REPOSITORY_LOGO_URL = "https://raw.githubusercontent.com/blix-xer/SPIDER-MD/main/assets/spider-md-logo.jpg";
 const REQUEST_TIMEOUT_MS = 12000;
 
 function clean(value, fallback = "N/A") {
@@ -14,10 +15,29 @@ async function sendReply(sock, message, text) {
     return sock.sendMessage(jid, { text }, { quoted: message });
 }
 
+async function sendRepositoryCard(sock, message, caption) {
+    const jid = message?.key?.remoteJid;
+    if (!jid) throw new Error("Message chat JID is missing.");
+
+    try {
+        return await sock.sendMessage(
+            jid,
+            {
+                image: { url: REPOSITORY_LOGO_URL },
+                caption
+            },
+            { quoted: message }
+        );
+    } catch (error) {
+        console.error("[SPIDER-MD] Repository logo delivery failed; sending text fallback:", error?.message || error);
+        return sendReply(sock, message, caption);
+    }
+}
+
 export const repoPlugin = {
     name: "repo",
     category: "GENERAL",
-    description: "Show SPIDER-MD repository details and support group",
+    description: "Show SPIDER-MD repository logo, details and support group",
 
     async execute(sock, message) {
         try {
@@ -51,7 +71,7 @@ export const repoPlugin = {
                 "*Support group:* " + SUPPORT_GROUP
             ];
 
-            return sendReply(sock, message, lines.join("\n"));
+            return sendRepositoryCard(sock, message, lines.join("\n"));
         } catch (error) {
             console.error("[SPIDER-MD] Repository command failed:", error?.message || error);
             return sendReply(sock, message, "_Unable to fetch repository details right now. Please try again later._");
