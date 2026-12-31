@@ -17,12 +17,21 @@ const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "i
 const mediaLogger = pino({ level: "silent" });
 
 const DEFAULT_TEMPLATE = [
-    "_*Hy &sender I am alive now*_",
+    "SPIDER-MD is alive hello &owner !",
     "",
-    "_PLATFORM: &platform_",
-    "_RUNTIME: &runtime_",
+    "Ram : &ram",
+    "Prefix : &prefix",
+    "Mode : &mode",
+    "Platform : &platform",
+    "Date : &date",
+    "Speed : &speed",
+    "Runtime : &runtime",
+    "Version : &version",
+    "Sender : &sender",
     "",
-    "_. Type alive to update your alive message_"
+    "&quote",
+    "",
+    "By : &author"
 ].join("\n");
 
 function isOwner(sock, message) {
@@ -280,6 +289,11 @@ async function renderTemplate(template, message) {
         "&date": date,
         "&time": time,
         "&runtime": formatDuration(process.uptime()),
+        "&speed": (() => {
+            const timestamp = Number(message?.messageTimestamp);
+            if (!Number.isFinite(timestamp) || timestamp <= 0) return "N/A";
+            return `${Math.max(0, Date.now() - timestamp * 1000)} ms`;
+        })(),
         "&version": String(config.version || "1.0.0"),
         "&sender": sender,
         "&quote": quote,
