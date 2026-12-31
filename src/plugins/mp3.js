@@ -74,7 +74,7 @@ export const mp3 = {
         activeConversions.add(jid);
 
         try {
-            await reply("MP3 conversion started. I’ll send the audio when it’s ready.");
+            await reply("*_MP3 CONVERTING....._*");
         } catch (error) {
             activeConversions.delete(jid);
             throw error;
