@@ -16,6 +16,8 @@ SPIDER-MD is a WhatsApp bot built with JavaScript and the Baileys library. It pr
 
 The project is designed to run on cloud hosting platforms, Linux servers, Docker, and Android devices using Termux.
 
+**Pairing site:** [Open the SPIDER-MD Pairing Site](https://blix-xer-pairing.onrender.com) to generate your Session ID. Copy the generated value into the `SESSION_ID` environment variable for your deployment. Keep the Session ID private; anyone who obtains it may be able to access the linked WhatsApp session.
+
 ## Features
 
 - Multi-device WhatsApp connection
@@ -63,8 +65,6 @@ QR pairing is enabled by default. Follow the startup instructions to connect you
 ## Pairing and Session
 
 SPIDER-MD supports QR pairing, phone-number pairing, and session restoration.
-
-**Pairing site:** [Open the SPIDER-MD Pairing Site](https://blix-xer-pairing.onrender.com) to generate your Session ID. Copy the generated value into the `SESSION_ID` environment variable for your deployment. Keep the Session ID private; anyone who obtains it may be able to access the linked WhatsApp session.
 
 - **QR pairing:** Scan the QR code displayed when the bot starts.
 - **Phone pairing:** Configure the phone pairing mode and number in the hosting environment.
