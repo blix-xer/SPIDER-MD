@@ -411,9 +411,10 @@ export const alivePlugins = [
 
             const data = await readData();
 
-            const rawArgs = String(
-                context.rawArgs || args.join(" ")
-            );
+            // commandHandler.rawArgs includes the command name; alive templates must contain only user-supplied arguments.
+            const rawArgs = context.rawArgs
+                ? String(context.rawArgs).replace(/^\S+\s*/, "")
+                : args.join(" ");
 
             let mediaSaved = false;
             let mediaUrl = null;
