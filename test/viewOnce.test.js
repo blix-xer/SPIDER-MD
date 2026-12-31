@@ -164,8 +164,10 @@ test("caps the cache at five entries per chat", () => {
         rememberViewOnce("chat@g.us", { id: String(i), kind: "image", buffer });
     }
 
+    // Newest five survive: 7, 6, 5, 4, 3.
     assert.equal(getLatestViewOnce("chat@g.us")?.id, "7");
-    assert.equal(getLatestViewOnce("chat@g.us", "3"), null);
+    assert.equal(getLatestViewOnce("chat@g.us", "3")?.id, "3");
+    assert.equal(getLatestViewOnce("chat@g.us", "2"), null);
 });
 
 test("ignores entries without a buffer", () => {
