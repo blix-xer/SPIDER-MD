@@ -697,6 +697,43 @@ async function quotedCommand(sock, message) {
     );
 }
 
+
+async function msgUnpinCommand(sock, message) {
+    const quoted = quotedMessage(message);
+    if (!quoted) return reply(sock, message, "Reply to a message to unpin it.");
+    try {
+        await sock.sendMessage(message.key.remoteJid, {
+            pin: { type: 2, key: quoted.key }
+        });
+        return reply(sock, message, "_Message unpinned_");
+    } catch (error) {
+        console.error("[SPIDER-MD] Message unpin failed:", error?.message || error);
+        return reply(sock, message, "_Unable to unpin this message._");
+    }
+}
+
+async function starMessageCommand(sock, message, star) {
+    const quoted = quotedMessage(message);
+    if (!quoted) return reply(sock, message, "Reply to a message.");
+    const ownIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber]
+        .filter(Boolean)
+        .map(value => String(value).replace(/:\\d+@/, "@").toLowerCase());
+    const participant = String(quoted.key.participant || "").replace(/:\\d+@/, "@").toLowerCase();
+    const fromMe = Boolean(quoted.key.fromMe || (participant && ownIds.includes(participant)));
+    try {
+        await sock.chatModify({
+            star: {
+                messages: [{ id: quoted.key.id, fromMe }],
+                star
+            }
+        }, message.key.remoteJid);
+        return reply(sock, message, star ? "_Message starred successfully._" : "_Message unstarred successfully._");
+    } catch (error) {
+        console.error("[SPIDER-MD] Message star update failed:", error?.message || error);
+        return reply(sock, message, star ? "_Unable to star this message._" : "_Unable to unstar this message._");
+    }
+}
+
 function makePlugin(name, aliases, execute, ownerOnly = true) {
     return {
         name,
@@ -749,7 +786,7 @@ export const whatsappPlugins = [
 
         return reply(sock, message, "_Pined.._");
     }),
-    makePlugin("unpin", [], async (sock, message) => {
+    makePlugin("chatunpin", ["unpinchat"], async (sock, message) => {
         await sock.chatModify(
             { pin: false },
             message.key.remoteJid
@@ -763,5 +800,24 @@ export const whatsappPlugins = [
     makePlugin("setname", [], setNameCommand),
     makePlugin("forward", [], forwardCommand),
     makePlugin("caption", [], captionCommand),
-    makePlugin("msgpin", [], msgPinCommand)
+    makePlugin("pin", [], msgPinCommand),
+    makePlugin("unpin", [], msgUnpinCommand),
+    makePlugin("star", [], async (sock, message) => starMessageCommand(sock, message, true)),
+    makePlugin("unstar", [], async (sock, message) => starMessageCommand(sock, message, false)),
+    makePlugin("getprivacy", [], async (sock, message) => {
+        if (typeof sock.fetchPrivacySettings !== "function") return reply(sock, message, "_Privacy settings are not supported by this Baileys build._");
+        try {
+            const settings = await sock.fetchPrivacySettings(true);
+            const fields = [
+                ["Read receipts", settings.readreceipts], ["Profile photo", settings.profile],
+                ["Status", settings.status], ["Online", settings.online],
+                ["Last seen", settings.last], ["Group add", settings.groupadd],
+                ["Calls", settings.calladd]
+            ].filter(([, value]) => value !== undefined);
+            return reply(sock, message, "*Current WhatsApp Privacy Settings*\\n\\n" + fields.map(([label, value]) => `*${label}:* ${value}`).join("\\n"));
+        } catch (error) {
+            console.error("[SPIDER-MD] Privacy settings lookup failed:", error?.message || error);
+            return reply(sock, message, "_Unable to fetch privacy settings._");
+        }
+    })
 ];
