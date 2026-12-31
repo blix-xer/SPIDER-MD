@@ -396,7 +396,7 @@ export const alivePlugins = [
             const template =
                 typeof data.template === "string"
                     ? data.template
-                    : DEFAULT_TEMPLATE;
+                    : (config.aliveData || DEFAULT_TEMPLATE);
 
             const mediaStatus = data.media
                 ? `${data.media.type} (${data.media.file})`
@@ -406,12 +406,12 @@ export const alivePlugins = [
                 message.key.remoteJid,
                 {
                     text:
-                        "ALIVE SETTINGSnn" +
-                        "Template:n" + template +
-                        "nnMedia: " + mediaStatus +
-                        "nnPlaceholders:n" +
+                        "ALIVE SETTINGS\\n\\n" +
+                        "Template:\\n" + template +
+                        "\\n\\nMedia: " + mediaStatus +
+                        "\\n\\nPlaceholders:\\n" +
                         "&botname, &owner, &user, &ram, &prefix, " +
-                        "&mode, &platform, &date, &time, &, " +
+                        "&mode, &platform, &date, &time, " +
                         "&runtime, &version, &sender, &quote, &author"
                 },
                 { quoted: message }
