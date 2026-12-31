@@ -13,7 +13,7 @@ import { downloadMediaMessage } from "@whiskeysockets/baileys";
 const API_URL = "https://spider-api-6414.onrender.com";
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const COMMANDS = [
-    "bass", "slow", "blown", "deep", "volume", "fast", "fat",
+    "bass", "slow", "slowmo", "blown", "deep", "volume", "fast", "fat",
     "nightcore", "reverse", "squirrel", "echo", "whisper",
     "tremolo", "pitch", "underwater", "distort", "reverb",
     "robot", "chipmunk"
@@ -69,6 +69,7 @@ export default {
     async execute(sock, message, args, context = {}) {
         const jid = message.key.remoteJid;
         const command = String(context.command || "ae").toLowerCase();
+        const effect = command === "slowmo" ? "slow" : command;
         const reply = text =>
             sock.sendMessage(jid, { text }, { quoted: message });
 
@@ -117,7 +118,7 @@ export default {
                     : "/api/public/audio/effect";
 
                 if (command !== "ae") {
-                    form.append("effect", command);
+                    form.append("effect", effect);
                 }
 
                 const response = await fetch(API_URL + endpoint, {
