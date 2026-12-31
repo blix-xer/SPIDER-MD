@@ -11,7 +11,7 @@ import { ping } from "./plugins/ping.js";
 import { menu } from "./plugins/menu.js";
 import { ownerPlugins } from "./plugins/owner.js";
 import { sudoPlugins } from "./plugins/sudo.js";
-import { pluginManagerPlugins } from "./plugins/pluginManager.js";
+import { pluginManagerPlugins, setExternalPluginHooks, loadExternalPlugins } from "./plugins/pluginManager.js";
 import { alivePlugins } from "./plugins/alive.js";
 import { configPlugin } from "./plugins/config.js";
 import { platformPlugin } from "./plugins/platform.js";
@@ -158,6 +158,47 @@ const pluginList = [
 
 const commandMap = new Map();
 const groupMetadataCache = new Map();
+
+function registerExternalPlugin(plugin) {
+    if (!plugin || !plugin.name || typeof plugin.execute !== "function") {
+        throw new Error("[SPIDER-MD] Invalid external plugin registration.");
+    }
+
+    const names = [
+        plugin.name,
+        ...(Array.isArray(plugin.aliases) ? plugin.aliases : [])
+    ].map(name => String(name).trim().toLowerCase()).filter(Boolean);
+
+    if (!names.length || new Set(names).size !== names.length) {
+        throw new Error("[SPIDER-MD] External plugin commands must be unique.");
+    }
+
+    for (const name of names) {
+        if (commandMap.has(name)) {
+            throw new Error(`[SPIDER-MD] External plugin command already exists: ${name}`);
+        }
+    }
+
+    for (const name of names) commandMap.set(name, plugin);
+    pluginList.push(plugin);
+}
+
+function unregisterExternalPlugin(plugin) {
+    if (!plugin) return;
+
+    const index = pluginList.indexOf(plugin);
+    if (index !== -1) pluginList.splice(index, 1);
+
+    const names = [
+        plugin.name,
+        ...(Array.isArray(plugin.aliases) ? plugin.aliases : [])
+    ];
+
+    for (const name of names) {
+        const command = String(name).trim().toLowerCase();
+        if (commandMap.get(command) === plugin) commandMap.delete(command);
+    }
+}
 const GROUP_METADATA_CACHE_TTL_MS = 5000;
 
 export function invalidateGroupMetadataCache(jid) {
@@ -195,6 +236,13 @@ for (const plugin of pluginList) {
         commandMap.set(command, plugin);
     }
 }
+
+setExternalPluginHooks({
+    registerPlugin: registerExternalPlugin,
+    unregisterPlugin: unregisterExternalPlugin
+});
+
+await loadExternalPlugins();
 
 function getCurrentMode() {
     return config.mode;
