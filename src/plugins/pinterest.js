@@ -185,7 +185,7 @@ export const pinterest = {
             }
 
             await sock.sendMessage(jid, {
-                text: "Downloading Pinterest media..."
+                text: "*_DOWNLOADING PINTEREST MEDIA...._*"
             }, { quoted: message });
 
             const media = await getPinterestMedia(pinUrl);
