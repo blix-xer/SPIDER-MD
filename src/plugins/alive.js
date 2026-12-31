@@ -20,7 +20,7 @@ const DEFAULT_TEMPLATE = [
     "_RUNTIME: &runtime_",
     "",
     "_. Type alive to update your alive message_"
-].join("n");
+].join("\n");
 
 function isOwner(sock, message) {
     return isOwnerMessage(sock, message, config.ownerNumber);
@@ -202,7 +202,7 @@ function renderTemplate(template, message) {
     };
 
     return String(template).replace(
-        /&(?:botname|owner|user|ram|prefix|mode|platform|date|time||runtime|version|sender|quote|author)b/gi,
+        /&(?:botname|owner|user|ram|prefix|mode|platform|date|time|runtime|version|sender|quote|author)\b/gi,
         match => values[match.toLowerCase()] ?? match
     );
 }
@@ -344,7 +344,7 @@ export const alivePlugins = [
             }
 
             const template = rawArgs
-                .replace(/n/g, "n")
+                .replace(/\\n/g, "\n")
                 .trim();
 
             if (template) {
@@ -360,19 +360,19 @@ export const alivePlugins = [
 
             if (mediaSaved) {
                 response +=
-                    `Alive ${data.media.type} saved successfully.n`;
+                    `Alive ${data.media.type} saved successfully.\n`;
             }
 
             if (template) {
                 response +=
-                    "Alive message template updated successfully.n";
+                    "Alive message template updated successfully.\n";
             }
 
             if (!response) {
                 response =
-                    "Reply to a photo/video with .setalive to save media.nn" +
-                    "Or use:n" +
-                    ".setalive Hy &sender I am alive nownRuntime: &runtime";
+                    "Reply to a photo/video with .setalive to save media.\n\n" +
+                    "Or use:\n" +
+                    ".setalive Hy &sender I am alive now\\nRuntime: &runtime";
             }
 
             return sock.sendMessage(
@@ -406,10 +406,10 @@ export const alivePlugins = [
                 message.key.remoteJid,
                 {
                     text:
-                        "ALIVE SETTINGS\\n\\n" +
-                        "Template:\\n" + template +
-                        "\\n\\nMedia: " + mediaStatus +
-                        "\\n\\nPlaceholders:\\n" +
+                        "ALIVE SETTINGS\n\n" +
+                        "Template:\n" + template +
+                        "\n\nMedia: " + mediaStatus +
+                        "\n\nPlaceholders:\n" +
                         "&botname, &owner, &user, &ram, &prefix, " +
                         "&mode, &platform, &date, &time, " +
                         "&runtime, &version, &sender, &quote, &author"
