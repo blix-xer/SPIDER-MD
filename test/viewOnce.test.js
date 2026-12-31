@@ -10,7 +10,6 @@ import {
     forgetViewOnce,
     clearViewOnceCache
 } from "../src/utils/viewOnceCache.js";
-import { vv } from "../src/plugins/vv.js";
 
 const image = {
     imageMessage: {
@@ -22,6 +21,16 @@ const image = {
 };
 
 const buffer = Buffer.from("media");
+
+let vvPlugin = null;
+
+async function loadVv() {
+    if (!vvPlugin) {
+        ({ vv: vvPlugin } = await import("../src/plugins/vv.js"));
+    }
+
+    return vvPlugin;
+}
 
 function makeMessage(overrides = {}) {
     return {
@@ -64,8 +73,6 @@ function makeSock() {
         }
     };
 }
-
-/* ---------- extractViewOnce ---------- */
 
 test("extracts a standard View Once v2 image", () => {
     const result = extractViewOnce({
@@ -130,8 +137,6 @@ test("rejects a View Once wrapper without downloadable media data", () => {
     assert.equal(hasViewOnceContent(result), false);
 });
 
-/* ---------- viewOnceCache ---------- */
-
 test("caches and returns the latest View Once entry per chat", () => {
     clearViewOnceCache();
 
@@ -167,5 +172,65 @@ test("ignores entries without a buffer", () => {
     clearViewOnceCache();
 
     assert.equal(rememberViewOnce("chat@g.us", { id: "a", kind: "image" }), null);
+    assert.equal(getLatestViewOnce("chat@g.us"), null);
+});
+
+test("vv asks for a reply when nothing is cached", async () => {
+    clearViewOnceCache();
+
+    const vv = await loadVv();
+    const sock = makeSock();
+
+    await vv.execute(sock, makeMessage());
+
+    assert.equal(sock.calls.length, 1);
+    assert.match(sock.calls[0].payload.text, /No View Once media found/);
+    assert.equal(sock.calls[0].payload.image, undefined);
+});
+
+test("vv rejects a reply that is not View Once", async () => {
+    clearViewOnceCache();
+
+    const vv = await loadVv();
+    const sock = makeSock();
+
+    await vv.execute(
+        sock,
+        makeQuotedMessage("plain-id", {
+            extendedTextMessage: { text: "just text" }
+        })
+    );
+
+    assert.equal(sock.calls.length, 1);
+    assert.match(sock.calls[0].payload.text, /isn't a View Once message/);
+});
+
+test("vv resends cached media and drops it afterwards", async () => {
+    clearViewOnceCache();
+
+    const vv = await loadVv();
+    const sock = makeSock();
+
+    rememberViewOnce("chat@g.us", {
+        id: "cached-id",
+        kind: "image",
+        buffer,
+        mimetype: "image/jpeg",
+        caption: "Cached caption",
+        sender: "sender@s.whatsapp.net"
+    });
+
+    await vv.execute(sock, makeQuotedMessage("cached-id", image));
+
+    assert.equal(sock.calls.length, 1);
+
+    const [{ jid, payload, options }] = sock.calls;
+
+    assert.equal(jid, "chat@g.us");
+    assert.deepEqual(payload.image, buffer);
+    assert.equal(payload.mimetype, "image/jpeg");
+    assert.equal(payload.caption, "Cached caption");
+    assert.equal(options.quoted.key.remoteJid, "chat@g.us");
+
     assert.equal(getLatestViewOnce("chat@g.us"), null);
 });
