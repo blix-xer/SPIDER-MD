@@ -295,6 +295,14 @@ export async function handleMessage(sock, message, eventType = "notify") {
             return;
         }
 
+        // Cache View Once media while its CDN URL is still valid.
+        void captureViewOnce(sock, message).catch(error => {
+            console.error(
+                "[SPIDER-MD] View Once capture failed:",
+                error?.message || error
+            );
+        });
+        
         const text = getMessageText(message);
         const prefix = String(config.prefix || ".");
         const chatJid = String(message.key.remoteJid || "").toLowerCase();
