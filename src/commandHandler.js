@@ -242,9 +242,14 @@ setExternalPluginHooks({
     unregisterPlugin: unregisterExternalPlugin
 });
 
-await loadExternalPlugins().catch(error => {
-    console.error("[SPIDER-MD] External plugin startup loading failed:", error?.message || error);
-});
+let externalPluginsInitialized = false;
+
+export async function initializeExternalPlugins() {
+    if (externalPluginsInitialized) return 0;
+    const loaded = await loadExternalPlugins();
+    externalPluginsInitialized = true;
+    return loaded;
+}
 
 function getCurrentMode() {
     return config.mode;
