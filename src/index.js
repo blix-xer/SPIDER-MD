@@ -891,8 +891,7 @@ function registerConnectionListener(
             try {
             const {
                 connection,
-                lastDisconnect,
-                qr
+                lastDisconnect
             } = update;
 
             // QR payloads are intentionally never written to terminal logs.
