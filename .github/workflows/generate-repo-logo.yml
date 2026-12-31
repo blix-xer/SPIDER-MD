@@ -1,0 +1,49 @@
+name: Generate WhatsApp-ready SPIDER-MD logo
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "assets/spider-md-logo-8k.svg"
+      - ".github/workflows/generate-repo-logo.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  render-logo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Render high-resolution PNG
+        run: |
+          python -m pip install --disable-pip-version-check cairosvg
+          python - <<'PY'
+          import cairosvg
+          cairosvg.svg2png(
+              url="assets/spider-md-logo-8k.svg",
+              write_to="assets/spider-md-logo-8k.png",
+              output_width=4804,
+              output_height=7680,
+          )
+          PY
+          file assets/spider-md-logo-8k.png
+          test -s assets/spider-md-logo-8k.png
+
+      - name: Commit PNG asset
+        run: |
+          if [ ! -f assets/spider-md-logo-8k.png ] || ! git diff --quiet -- assets/spider-md-logo-8k.png; then
+            git config user.name "BLIX-XER"
+            git config user.email "353518014+blix-xer@users.noreply.github.com"
+            git add assets/spider-md-logo-8k.png
+            git commit -m "Add high-resolution WhatsApp logo PNG"
+            git push
+          fi
