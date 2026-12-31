@@ -358,11 +358,12 @@ export const pluginManagerPlugins = [
                 return reply(
                     sock,
                     message,
-                    [
-                        italicLine(`New plugin installed: ${record.pluginName}`),
-                        italicLine(`Gist: ${record.url}`),
-                        italicLine("Only install Gists you trust; plugin code runs with SPIDER-MD process permissions.")
-                    ].join("\n")
+                    italicLine(
+                        `New plugin installed : ${[
+                            ...(record.commands || []).filter(name => name !== record.pluginName),
+                            record.pluginName
+                        ].join(", ")}`
+                    )
                 );
             } catch (error) {
                 return reply(sock, message, italicLine(error?.message || "Plugin installation failed."));
