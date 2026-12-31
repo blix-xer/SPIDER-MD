@@ -37,7 +37,7 @@ async function sendRepositoryCard(sock, message, caption) {
 export const repoPlugin = {
     name: "repo",
     category: "GENERAL",
-    description: "Show SPIDER-MD repository logo, details and support group",
+    description: "Show SPIDER-MD logo, live repository details and support group",
 
     async execute(sock, message) {
         try {
