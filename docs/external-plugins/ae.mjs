@@ -1,16 +1,23 @@
 /**
- * SPIDER-MD external plugin: Audio Enhancer
+ * SPIDER-MD external plugin: Audio tools
  *
- * Install from a public GitHub Gist with:
+ * Publish this file as a public GitHub Gist, then install with:
  * .plugin "https://gist.github.com/OWNER/GIST_ID"
  *
- * Requires SPIDER-API's public /api/public/audio/enhance endpoint.
+ * Commands are reply-to-audio effects. The .ae command uses the
+ * SPIDER-API enhancement pipeline; the remaining commands use FFmpeg effects.
  */
 
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 
 const API_URL = "https://spider-api-6414.onrender.com";
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const COMMANDS = [
+    "bass", "slow", "blown", "deep", "volume", "fast", "fat",
+    "nightcore", "reverse", "squirrel", "echo", "whisper",
+    "tremolo", "pitch", "underwater", "distort", "reverb",
+    "robot", "chipmunk"
+];
 const activeJobs = new Set();
 
 function unwrap(content) {
@@ -55,28 +62,29 @@ function findQuotedAudio(message) {
 
 export default {
     name: "ae",
-    aliases: [],
+    aliases: COMMANDS,
     category: "AUDIO",
-    description: "Enhance replied audio with noise reduction and balanced loudness",
+    description: "Enhance audio or apply an individual audio effect",
 
-    async execute(sock, message) {
+    async execute(sock, message, args, context = {}) {
         const jid = message.key.remoteJid;
+        const command = String(context.command || "ae").toLowerCase();
         const reply = text =>
             sock.sendMessage(jid, { text }, { quoted: message });
 
         const audioMessage = findQuotedAudio(message);
-
         if (!audioMessage) {
-            return reply("Reply to an audio message with .ae to enhance it.");
+            return reply(`Reply to an audio message with .${command}.`);
         }
 
         if (activeJobs.has(jid)) {
-            return reply("Audio enhancement is already running in this chat. Please wait.");
+            return reply("An audio job is already running in this chat. Please wait.");
         }
 
         activeJobs.add(jid);
-
-        await reply("𝗔𝗨𝗗𝗜𝗢 𝗘𝗡𝗛𝗔𝗡𝗖𝗜𝗡𝗚....");
+        await reply(command === "ae"
+            ? "𝗔𝗨𝗗𝗜𝗢 𝗘𝗡𝗛𝗔𝗡𝗖𝗜𝗡𝗚...."
+            : `𝗔𝗨𝗗𝗜𝗢 𝗘𝗙𝗙𝗘𝗖𝗧: ${command.toUpperCase()}....`);
 
         void (async () => {
             try {
@@ -104,17 +112,22 @@ export default {
                     "spider-audio-input"
                 );
 
-                const response = await fetch(
-                    API_URL + "/api/public/audio/enhance",
-                    {
-                        method: "POST",
-                        body: form,
-                        signal: AbortSignal.timeout(180000)
-                    }
-                );
+                const endpoint = command === "ae"
+                    ? "/api/public/audio/enhance"
+                    : "/api/public/audio/effect";
+
+                if (command !== "ae") {
+                    form.append("effect", command);
+                }
+
+                const response = await fetch(API_URL + endpoint, {
+                    method: "POST",
+                    body: form,
+                    signal: AbortSignal.timeout(180000)
+                });
 
                 if (!response.ok) {
-                    let reason = "Audio enhancement failed.";
+                    let reason = "Audio processing failed.";
                     try {
                         const result = await response.json();
                         reason = result.error || reason;
@@ -127,31 +140,30 @@ export default {
                     throw new Error("SPIDER-API did not return an audio file.");
                 }
 
-                const enhanced = Buffer.from(await response.arrayBuffer());
-                if (!enhanced.length) {
-                    throw new Error("The enhanced audio file is empty.");
+                const processed = Buffer.from(await response.arrayBuffer());
+                if (!processed.length) {
+                    throw new Error("The processed audio file is empty.");
                 }
 
                 await sock.sendMessage(
                     jid,
                     {
-                        audio: enhanced,
+                        audio: processed,
                         mimetype: "audio/mpeg",
-                        fileName: "SPIDER-MD-AE.mp3",
+                        fileName: `SPIDER-MD-${command.toUpperCase()}.mp3`,
                         ptt: false
                     },
                     { quoted: message }
                 );
             } catch (error) {
-                console.error("[SPIDER-MD] Audio enhancement failed:", error);
+                console.error(`[SPIDER-MD] Audio command .${command} failed:`, error);
                 try {
                     await reply(
-                        "Audio enhancement failed: " +
-                        (error?.message || "Unknown error.")
+                        `Audio processing failed: ${error?.message || "Unknown error."}`
                     );
                 } catch (replyError) {
                     console.error(
-                        "[SPIDER-MD] Audio enhancement error reply failed:",
+                        "[SPIDER-MD] Audio error reply failed:",
                         replyError?.message || replyError
                     );
                 }
