@@ -173,9 +173,9 @@ These search and profile commands use public pages and existing public APIs. Pro
 
 ## External Gist plugins
 
-SPIDER-MD can install reviewed public JavaScript plugins with the owner-only `.plugin` command. Use `.remove` with the same Gist URL to uninstall one, and `.plugins` to list installed external plugins. External plugin code runs inside the bot process with its permissions, so install only source code you trust.
+SPIDER-MD can install public JavaScript plugins from GitHub Gists with the owner-only `.plugin` command. The Gist file may use any filename, including an extensionless Jarvis-style name; SPIDER-MD imports its contents as a JavaScript module. Use `.remove` with the same Gist URL to uninstall one, and `.plugins` to list installed external plugins. External plugin code runs inside the bot process with its permissions, so install only source code you trust.
 
-The first audio plugin source is [Audio Enhancer (`ae.mjs`)](https://github.com/blix-xer/SPIDER-MD/blob/main/docs/external-plugins/ae.mjs). Publish that file as a public GitHub Gist, then install it with `.plugin "GIST_URL"`. Reply to an audio message with `.ae` to apply noise reduction, filtering and loudness balancing. It uses the public SPIDER-API audio-enhancement endpoint and does not require an API key in each bot deployment.
+The first audio plugin source is [Audio Enhancer (`ae.mjs`)](https://github.com/blix-xer/SPIDER-MD/blob/main/docs/external-plugins/ae.mjs). Publish that code as a public GitHub Gist using any filename you prefer, then install it with `.plugin "GIST_URL"`. Reply to an audio message with `.ae` to apply noise reduction, filtering and loudness balancing. It uses the public SPIDER-API audio-enhancement endpoint and does not require an API key in each bot deployment.
 
 ## Command shortcuts
 
