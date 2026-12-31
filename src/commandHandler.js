@@ -44,6 +44,7 @@ import { pinterest } from "./plugins/pinterest.js";
 import { spotify } from "./plugins/spotify.js";
 import { find } from "./plugins/find.js";
 import { vv } from "./plugins/vv.js";
+import { zoeMediaPlugins } from "./plugins/zoeMedia.js";
 import { sts } from "./plugins/sts.js";
 import { whatsappPlugins } from "./plugins/whatsapp.js";
 import { groupPlugins } from "./plugins/group.js";
@@ -121,6 +122,7 @@ const pluginList = [
     find,
     lyrics,
     vv,
+    ...zoeMediaPlugins,
     sts,
     ...whatsappPlugins,
     ...groupPlugins,
