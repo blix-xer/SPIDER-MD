@@ -1,5 +1,6 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { extractViewOnce, hasViewOnceContent } from "../utils/viewOnce.js";
+import { getStoredMessage } from "./../utils/messageStore.js";
 
 function unwrap(content) {
     let current = content || {};
@@ -17,8 +18,14 @@ function getQuoted(message) {
         content.imageMessage?.contextInfo || content.videoMessage?.contextInfo ||
         content.documentMessage?.contextInfo;
     if (!context?.quotedMessage || !context.stanzaId) return null;
+    const stored = getStoredMessage(context.stanzaId);
     return {
-        key: { remoteJid: message.key.remoteJid, id: context.stanzaId, participant: context.participant, fromMe: false },
+        key: {
+            remoteJid: message.key.remoteJid,
+            id: context.stanzaId,
+            participant: context.participant || stored?.key?.participant,
+            fromMe: stored?.key?.fromMe === true
+        },
         message: context.quotedMessage
     };
 }
