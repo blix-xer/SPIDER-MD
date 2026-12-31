@@ -171,6 +171,12 @@ The always-online option refreshes presence periodically; it cannot guarantee un
 
 These search and profile commands use public pages and existing public APIs. Provider availability, rate limits, privacy settings, and page changes can affect results. No additional per-deployer API keys or environment variables are required.
 
+## External Gist plugins
+
+SPIDER-MD can install reviewed public JavaScript plugins with the owner-only `.plugin` command. Use `.remove` with the same Gist URL to uninstall one, and `.plugins` to list installed external plugins. External plugin code runs inside the bot process with its permissions, so install only source code you trust.
+
+The first audio plugin source is [Audio Enhancer (`ae.mjs`)](https://github.com/blix-xer/SPIDER-MD/blob/main/docs/external-plugins/ae.mjs). Publish that file as a public GitHub Gist, then install it with `.plugin "GIST_URL"`. Reply to an audio message with `.ae` to apply noise reduction, filtering and loudness balancing. It uses the public SPIDER-API audio-enhancement endpoint and does not require an API key in each bot deployment.
+
 ## Command shortcuts
 
 The bot owner can create personal shortcuts for existing commands:
