@@ -4,7 +4,7 @@ import {
     getDocument,
     setDocument
 } from "../database/index.js";
-import simpleGit from "simple-git";
+import { simpleGit } from "simple-git";
 
 const RENDER_API_BASE = "https://api.render.com/v1";
 const git = simpleGit();
