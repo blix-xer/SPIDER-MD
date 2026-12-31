@@ -286,3 +286,11 @@ These commands depend on third-party services or host capabilities as documented
 - `.bridge status`, `.bridge post message`, and `.bridge disconnect` manage the link. Only explicit announcements posted by a group admin are sent to the partner group; ordinary chat messages are never relayed. Posts are limited to one every 20 seconds and 1500 characters.
 - `.receipt start` is used as a reply to the message that needs acknowledgement. Members use `.ack RECEIPT_ID` (optionally followed by a short note). `.receipt status [ID]` reports acknowledgements; admins can use `.receipt remind ID` and `.receipt close ID`.
 - Bridge and Receipt data use the configured persistent database. Receipt records are isolated per group. Acknowledgements are explicit responses, not WhatsApp read receipts.
+
+### Audio Gist plugin
+
+The bundled `docs/external-plugins/ae.mjs` source provides one Gist plugin with separate reply-to-audio commands:
+
+`.ae`, `.bass`, `.slow`, `.blown`, `.deep`, `.volume`, `.fast`, `.fat`, `.nightcore`, `.reverse`, `.squirrel`, `.echo`, `.whisper`, `.tremolo`, `.pitch`, `.underwater`, `.distort`, `.reverb`, `.robot`, and `.chipmunk`.
+
+Reply to an audio message with the desired command. Publish the source file as a public Gist and install that Gist once using `.plugin "GIST_URL"`. The effects require the matching public audio-effects endpoint on SPIDER-API to be deployed.
