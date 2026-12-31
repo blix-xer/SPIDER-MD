@@ -301,7 +301,7 @@ async function renderTemplate(template, message) {
     };
 
     return String(template).replace(
-        /&(?:botname|owner|user|ram|prefix|mode|platform|date|time|runtime|version|sender|quote|author)\b/gi,
+        /&(?:botname|owner|user|ram|prefix|mode|platform|date|time|runtime|speed|version|sender|quote|author)\b/gi,
         match => values[match.toLowerCase()] ?? match
     );
 }
