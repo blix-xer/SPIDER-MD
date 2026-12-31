@@ -1,30 +1,47 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { extractViewOnce, hasViewOnceContent } from "../utils/viewOnce.js";
-import { getStoredMessage } from "./../utils/messageStore.js";
+import { getStoredMessage } from "../utils/messageStore.js";
 
-function unwrap(content) {
-    let current = content || {};
-    for (let i = 0; i < 10; i++) {
-        const next = current.ephemeralMessage?.message || current.documentWithCaptionMessage?.message;
-        if (!next) break;
-        current = next;
+function findQuotedContext(content) {
+    const pending = [content];
+    const seen = new Set();
+
+    while (pending.length) {
+        const current = pending.shift();
+        if (!current || typeof current !== "object" || seen.has(current)) continue;
+        seen.add(current);
+
+        if (current.contextInfo?.quotedMessage && current.contextInfo?.stanzaId) {
+            return current.contextInfo;
+        }
+
+        for (const [key, value] of Object.entries(current)) {
+            if (key === "contextInfo" || key === "messageContextInfo") continue;
+            if (value && typeof value === "object" && !Buffer.isBuffer(value)) {
+                pending.push(value);
+            }
+        }
     }
-    return current;
+
+    return null;
 }
 
 function getQuoted(message) {
-    const content = unwrap(message.message);
-    const context = content.extendedTextMessage?.contextInfo ||
-        content.imageMessage?.contextInfo || content.videoMessage?.contextInfo ||
-        content.documentMessage?.contextInfo;
+    const context = findQuotedContext(message?.message);
     if (!context?.quotedMessage || !context.stanzaId) return null;
+
     const stored = getStoredMessage(context.stanzaId);
+    const storedKey = stored?.key || {};
+
     return {
         key: {
             remoteJid: message.key.remoteJid,
             id: context.stanzaId,
-            participant: context.participant || stored?.key?.participant,
-            fromMe: stored?.key?.fromMe === true
+            participant:
+                context.participant ||
+                storedKey.participant ||
+                storedKey.participantAlt,
+            fromMe: storedKey.fromMe === true
         },
         message: context.quotedMessage
     };
@@ -33,31 +50,80 @@ function getQuoted(message) {
 export const vv = {
     name: "vv",
     category: "WHATSAPP",
-    description: "Retrieve a replied view-once photo, video, or audio",
+    description: "Retrieve a replied View Once photo, video, audio, or document",
+
     async execute(sock, message) {
+        const jid = message.key.remoteJid;
         const quoted = getQuoted(message);
         const extracted = extractViewOnce(quoted?.message);
+
         if (!quoted || !extracted || !hasViewOnceContent(extracted)) {
-            return sock.sendMessage(message.key.remoteJid, {
-                text: "Reply to a View Once photo, video, or audio with .vv"
+            return sock.sendMessage(jid, {
+                text: "Reply to a View Once photo, video, audio, or document with .vv"
             }, { quoted: message });
         }
+
         if (extracted.isText) {
-            return sock.sendMessage(message.key.remoteJid, { text: extracted.text }, { quoted: message });
+            return sock.sendMessage(jid, {
+                text: extracted.text
+            }, { quoted: message });
         }
-        const mediaMessage = { ...quoted, message: extracted.message };
-        const buffer = await downloadMediaMessage(mediaMessage, "buffer", {}, {
-            reuploadRequest: sock.updateMediaMessage
-        });
-        if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error("Unable to retrieve the view-once media.");
+
+        const mediaMessage = {
+            ...quoted,
+            message: extracted.message
+        };
+
+        const buffer = await downloadMediaMessage(
+            mediaMessage,
+            "buffer",
+            {},
+            { reuploadRequest: sock.updateMediaMessage }
+        );
+
+        if (!Buffer.isBuffer(buffer) || !buffer.length) {
+            throw new Error("Unable to retrieve the View Once media.");
+        }
+
         const node = extracted.message[extracted.type] || {};
         const caption = typeof node.caption === "string" ? node.caption : undefined;
         let payload;
-        if (extracted.type === "imageMessage") payload = { image: buffer, mimetype: node.mimetype || "image/jpeg", ...(caption ? { caption } : {}) };
-        else if (extracted.type === "videoMessage") payload = { video: buffer, mimetype: node.mimetype || "video/mp4", ...(caption ? { caption } : {}) };
-        else if (extracted.type === "audioMessage") payload = { audio: buffer, mimetype: node.mimetype || "audio/ogg; codecs=opus", ptt: node.ptt === true };
-        else if (extracted.type === "documentMessage") payload = { document: buffer, mimetype: node.mimetype || "application/octet-stream", fileName: node.fileName || "view-once-file" };
-        else return sock.sendMessage(message.key.remoteJid, { text: "This View Once media type is not supported." }, { quoted: message });
-        return sock.sendMessage(message.key.remoteJid, payload, { quoted: message });
+
+        switch (extracted.type) {
+            case "imageMessage":
+                payload = {
+                    image: buffer,
+                    mimetype: node.mimetype || "image/jpeg",
+                    ...(caption ? { caption } : {})
+                };
+                break;
+            case "videoMessage":
+                payload = {
+                    video: buffer,
+                    mimetype: node.mimetype || "video/mp4",
+                    ...(caption ? { caption } : {})
+                };
+                break;
+            case "audioMessage":
+                payload = {
+                    audio: buffer,
+                    mimetype: node.mimetype || "audio/ogg; codecs=opus",
+                    ptt: node.ptt === true
+                };
+                break;
+            case "documentMessage":
+                payload = {
+                    document: buffer,
+                    mimetype: node.mimetype || "application/octet-stream",
+                    fileName: node.fileName || "view-once-file"
+                };
+                break;
+            default:
+                return sock.sendMessage(jid, {
+                    text: "This View Once media type is not supported."
+                }, { quoted: message });
+        }
+
+        return sock.sendMessage(jid, payload, { quoted: message });
     }
 };
