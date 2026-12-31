@@ -75,17 +75,17 @@ export default {
 
         const audioMessage = findQuotedAudio(message);
         if (!audioMessage) {
-            return reply(`Reply to an audio message with .${command}.`);
+            return reply(`_Reply to an audio message with .${command}._`);
         }
 
         if (activeJobs.has(jid)) {
-            return reply("An audio job is already running in this chat. Please wait.");
+            return reply("_An audio job is already running in this chat. Please wait._");
         }
 
         activeJobs.add(jid);
         await reply(command === "ae"
-            ? "𝗔𝗨𝗗𝗜𝗢 𝗘𝗡𝗛𝗔𝗡𝗖𝗜𝗡𝗚...."
-            : `𝗔𝗨𝗗𝗜𝗢 𝗘𝗙𝗙𝗘𝗖𝗧: ${command.toUpperCase()}....`);
+            ? "_AUDIO ENHANCING..._"
+            : `_AUDIO EFFECT: ${command.toUpperCase()}..._`);
 
         void (async () => {
             try {
@@ -160,7 +160,7 @@ export default {
                 console.error(`[SPIDER-MD] Audio command .${command} failed:`, error);
                 try {
                     await reply(
-                        `Audio processing failed: ${error?.message || "Unknown error."}`
+                        `_Audio processing failed: ${error?.message || "Unknown error."}_`
                     );
                 } catch (replyError) {
                     console.error(
