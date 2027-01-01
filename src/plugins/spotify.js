@@ -76,7 +76,8 @@ function isSpotifyUrl(value) {
     }
 }
 
-async function getSpotifyFallbackQuery(value) {
+function getSpotifyMeta(html, property) {
+    const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, "\\async function getSpotifyFallbackQuery(value) {
     if (!isSpotifyUrl(value)) return String(value || "").trim();
     const response = await fetch(
         "https://open.spotify.com/oembed?url=" + encodeURIComponent(value),
@@ -88,6 +89,51 @@ async function getSpotifyFallbackQuery(value) {
     const author = String(data.author_name || "").trim();
     const query = [title, author].filter(Boolean).join(" ");
     if (!query) throw new Error("Could not read Spotify track details for fallback search.");
+    return query;
+}");
+    const patterns = [
+        new RegExp(`<meta[^>]+(?:property|name)=["']${escaped}["'][^>]+content=["']([^"']*)["']`, "i"),
+        new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${escaped}["']`, "i")
+    ];
+    for (const pattern of patterns) {
+        const match = String(html || "").match(pattern);
+        if (match?.[1]) {
+            return match[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+        }
+    }
+    return "";
+}
+
+async function getSpotifyFallbackQuery(value) {
+    if (!isSpotifyUrl(value)) return String(value || "").trim();
+
+    let data = {};
+    try {
+        const response = await fetch(
+            "https://open.spotify.com/oembed?url=" + encodeURIComponent(value),
+            { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000) }
+        );
+        if (response.ok) data = await response.json();
+    } catch (error) {
+        console.warn("[SPIDER-MD] Spotify oEmbed fallback failed:", error?.message || error);
+    }
+
+    let html = "";
+    try {
+        const response = await fetch(value, {
+            headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" },
+            redirect: "follow",
+            signal: AbortSignal.timeout(12000)
+        });
+        if (response.ok) html = await response.text();
+    } catch (error) {
+        console.warn("[SPIDER-MD] Spotify page fallback failed:", error?.message || error);
+    }
+
+    const title = String(data.title || getSpotifyMeta(html, "og:title") || "").trim();
+    const author = String(data.author_name || "").trim();
+    const query = [title, author].filter(Boolean).join(" ").trim();
+    if (!query) throw new Error("Could not read public Spotify track details for fallback search.");
     return query;
 }
 
