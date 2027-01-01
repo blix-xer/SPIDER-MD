@@ -1,4 +1,4 @@
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import { downloadMediaMessage, S_WHATSAPP_NET, generateMessageID } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 import { getStoredMessage } from "../utils/messageStore.js";
 
@@ -391,6 +391,90 @@ async function fppCommand(sock, message) {
     const prepared = await createUncroppedProfileImage(original);
     await sock.updateProfilePicture(sock.user.id, prepared);
     return reply(sock, message, "_*Full Profile Picture Updated! The complete image was fitted without cropping.*_");
+}
+
+const PVD_MAX_SECONDS = 50;
+const PVD_MAX_BYTES = 16 * 1024 * 1024;
+
+async function pvdCommand(sock, message) {
+    const quoted = quotedMessage(message);
+    const video = quoted ? unwrap(quoted.message)?.videoMessage : null;
+
+    if (!video) {
+        return reply(sock, message, "_Reply to a short video (max 50s) with .pvd_");
+    }
+
+    const duration = Number(video.seconds || 0);
+    if (duration > PVD_MAX_SECONDS) {
+        return reply(sock, message, `_Video is ${duration}s long. The limit is ${PVD_MAX_SECONDS}s._`);
+    }
+
+    const size = Number(video.fileLength?.toNumber?.() ?? video.fileLength ?? 0);
+    if (size > PVD_MAX_BYTES) {
+        return reply(sock, message, `_Video is ${(size / 1048576).toFixed(1)} MB. The limit is 16 MB._`);
+    }
+
+    if (typeof sock.waUploadToServer !== "function") {
+        return reply(sock, message, "_This Baileys connection does not support video profile uploads._");
+    }
+
+    try {
+        await reply(sock, message, "_Processing profile video..._");
+
+        const buffer = await downloadMediaMessage(quoted, "buffer", {}, {
+            logger: console,
+            reuploadRequest: sock.updateMediaMessage
+        });
+
+        if (!Buffer.isBuffer(buffer) || !buffer.length) {
+            throw new Error("Video download failed.");
+        }
+        if (buffer.length > PVD_MAX_BYTES) {
+            throw new Error("Downloaded video exceeds the 16 MB limit.");
+        }
+
+        const upload = await sock.waUploadToServer(buffer, {
+            mediaType: "video",
+            timeoutMs: 60000
+        });
+
+        if (!upload?.url || !upload?.directPath || !upload?.mediaKey ||
+            !upload?.fileEncSha256 || !upload?.fileSha256 || !upload?.fileLength) {
+            throw new Error("WhatsApp media upload returned incomplete video metadata.");
+        }
+
+        const ownJid = String(sock.user?.id || "").split(":")[0];
+        if (!ownJid) throw new Error("Bot WhatsApp identity is unavailable.");
+
+        await sock.query({
+            tag: "iq",
+            attrs: {
+                target: ownJid + "@s.whatsapp.net",
+                to: S_WHATSAPP_NET,
+                type: "set",
+                xmlns: "w:profile:picture",
+                id: generateMessageID()
+            },
+            content: [{
+                tag: "picture",
+                attrs: { type: "video" },
+                content: {
+                    url: upload.url,
+                    directPath: upload.directPath,
+                    mediaKey: upload.mediaKey,
+                    fileEncSha256: upload.fileEncSha256,
+                    fileSha256: upload.fileSha256,
+                    fileLength: upload.fileLength
+                }
+            }]
+        });
+
+        return reply(sock, message, "_Profile video set._");
+    } catch (error) {
+        console.error("[SPIDER-MD] PVD failed:", error);
+        return reply(sock, message,
+            "_Profile video failed: " + (error?.message || "Unknown error.") + "_");
+    }
 }
 
 async function setBioCommand(sock, message, args) {
@@ -814,6 +898,7 @@ export const whatsappPlugins = [
     makePlugin("jid", [], jidCommand),
     makePlugin("pp", ["fullpp", "setpp"], ppCommand),
     makePlugin("fpp", [], fppCommand),
+    makePlugin("pvd", [], pvdCommand),
     makePlugin("clear", [], async (sock, message) => {
         await sock.chatModify(
             {
