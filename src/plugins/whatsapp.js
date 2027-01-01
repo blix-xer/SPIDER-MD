@@ -397,8 +397,23 @@ const PVD_MAX_SECONDS = 50;
 const PVD_MAX_BYTES = 16 * 1024 * 1024;
 
 async function pvdCommand(sock, message) {
-    const quoted = quotedMessage(message);
-    const video = quoted ? unwrap(quoted.message)?.videoMessage : null;
+    // Keep the command's own quoted-message extraction from the supplied code.
+    // Do not route .pvd through SPIDER-MD's shared quotedMessage() helper.
+    const context = message.message?.extendedTextMessage?.contextInfo;
+    if (!context?.quotedMessage || !context?.stanzaId) {
+        return reply(sock, message, "_Reply to a short video (max 50s) with .pvd_");
+    }
+
+    const quoted = {
+        key: {
+            remoteJid: message.key.remoteJid,
+            id: context.stanzaId,
+            participant: context.participant,
+            fromMe: !context.participant
+        },
+        message: context.quotedMessage
+    };
+    const video = unwrap(context.quotedMessage)?.videoMessage;
 
     if (!video) {
         return reply(sock, message, "_Reply to a short video (max 50s) with .pvd_");
