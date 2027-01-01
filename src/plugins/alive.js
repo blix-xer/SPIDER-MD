@@ -41,7 +41,32 @@ function isOwner(sock, message) {
 }
 
 async function readData() {
-    return readPersistentSetting("plugin:alive", DATA_FILE, {});
+    const data = await readPersistentSetting("plugin:alive", DATA_FILE, {});
+
+    // Move legacy uploaded media into the database during the JSON-to-DB migration.
+    if (getDatabaseStatus().enabled && data.media?.file && !data.media.data && !data.media.url) {
+        try {
+            const buffer = await fs.readFile(path.join(MEDIA_DIR, data.media.file));
+            if (getDatabaseStatus().type === "mongodb" && buffer.length > 10 * 1024 * 1024) {
+                console.warn("[SPIDER-MD] Legacy Alive media is over MongoDB's 10 MB persistence limit; re-upload a smaller file with .setalive.");
+            } else {
+                data.media = {
+                    type: data.media.type,
+                    data: buffer.toString("base64")
+                };
+                await writePersistentSetting("plugin:alive", DATA_FILE, data);
+            }
+        } catch (error) {
+            if (error.code === "ENOENT") {
+                delete data.media;
+                await writePersistentSetting("plugin:alive", DATA_FILE, data);
+            } else {
+                throw error;
+            }
+        }
+    }
+
+    return data;
 }
 
 async function saveData(data) {
