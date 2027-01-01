@@ -74,6 +74,8 @@ import { searchStalkPlugins } from "./plugins/searchStalk.js";
 import { jarvisExtraPlugins } from "./plugins/jarvisExtras.js";
 import { ai } from "./plugins/ai.js";
 import { tiktok } from "./plugins/tiktokDownloader.js";
+import { gdrive } from "./plugins/gdrive.js";
+import { twitter } from "./plugins/twitterDownloader.js";
 import { itt } from "./plugins/itt.js";
 import { advancedCommandPlugins } from "./plugins/advancedCommands.js";
 import { calendarPlugin } from "./plugins/calendar.js";
@@ -144,6 +146,8 @@ const pluginList = [
     ...jarvisExtraPlugins,
     ai,
     tiktok,
+    gdrive,
+    twitter,
     itt,
     ...advancedCommandPlugins,
     calendarPlugin,
