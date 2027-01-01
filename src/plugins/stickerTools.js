@@ -79,6 +79,7 @@ function getContext(content) {
         content.videoMessage?.contextInfo ||
         content.documentMessage?.contextInfo ||
         content.stickerMessage?.contextInfo ||
+        content.audioMessage?.contextInfo ||
         null
     );
 }
