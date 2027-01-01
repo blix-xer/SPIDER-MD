@@ -1,4 +1,5 @@
 import { searchNoraYouTube, downloadNoraAudio, downloadNoraVideo, downloadNoraSpotifyAudio } from "../utils/musicProviderSupport.js";
+import { searchYouTubeLocal, downloadYouTubeAudioLocal, downloadYouTubeVideoLocal } from "../utils/localYouTube.js";
 
 
 const pendingSelections = new Map();
@@ -251,6 +252,16 @@ async function searchYouTube(query) {
         console.warn("[SPIDER-MD] Song provider search failed:", error?.message || error);
     }
 
+    try {
+        const localResults = await searchYouTubeLocal(query, 8);
+        if (localResults.length) {
+            console.log("[SPIDER-MD] Song search: local yt-dlp fallback");
+            return rankResults(localResults, query);
+        }
+    } catch (error) {
+        console.warn("[SPIDER-MD] Song local search fallback failed:", error?.message || error);
+    }
+
     const response = await fetch(
         "https://www.youtube.com/results?search_query=" + encodeURIComponent(query),
         {
@@ -306,7 +317,21 @@ function selectBestResult(results, query) {
 }
 
 async function getVideoBuffer(videoUrl) {
-    return downloadNoraVideo(videoUrl, "2160", 64 * 1024 * 1024);
+    try {
+        return await downloadNoraVideo(videoUrl, "2160", 64 * 1024 * 1024);
+    } catch (providerError) {
+        console.warn("[SPIDER-MD] Song video provider failed; trying local yt-dlp:", providerError?.message || providerError);
+        try {
+            return await downloadYouTubeVideoLocal(videoUrl, "2160", 64 * 1024 * 1024);
+        } catch (localError) {
+            throw new Error(
+                "Video providers failed. Nora/Kira: " +
+                String(providerError?.message || providerError).slice(0, 250) +
+                "; local yt-dlp: " +
+                String(localError?.message || localError).slice(0, 500)
+            );
+        }
+    }
 }
 async function editStatus(sock, jid, key, text) {
     if (!key) return;
@@ -479,11 +504,25 @@ async function performDownload(sock, message, pending, choice) {
         if (choice === "1") {
             let audioBuffer;
             if (isSpotifyUrl(track.sourceUrl)) {
-                const result = await downloadNoraSpotifyAudio(track.sourceUrl, 50 * 1024 * 1024);
-                audioBuffer = result?.buffer;
+                try {
+                    const result = await downloadNoraSpotifyAudio(track.sourceUrl, 50 * 1024 * 1024);
+                    audioBuffer = result?.buffer;
+                    if (!audioBuffer?.length) throw new Error("Spotify provider returned empty audio.");
+                } catch (providerError) {
+                    console.warn("[SPIDER-MD] Spotify audio provider failed; trying local YouTube fallback:", providerError?.message || providerError);
+                    const fallbackQuery = [track.title, track.description].filter(Boolean).join(" ").trim();
+                    const matches = await searchYouTubeLocal(fallbackQuery, 5);
+                    if (!matches[0]?.url) throw providerError;
+                    audioBuffer = await downloadYouTubeAudioLocal(matches[0].url, 50 * 1024 * 1024);
+                }
             } else {
                 const videoUrl = pending.video?.url || ("https://www.youtube.com/watch?v=" + pending.video?.videoId);
-                audioBuffer = await downloadNoraAudio(videoUrl, 50 * 1024 * 1024);
+                try {
+                    audioBuffer = await downloadNoraAudio(videoUrl, 50 * 1024 * 1024);
+                } catch (providerError) {
+                    console.warn("[SPIDER-MD] Song audio provider failed; trying local yt-dlp:", providerError?.message || providerError);
+                    audioBuffer = await downloadYouTubeAudioLocal(videoUrl, 50 * 1024 * 1024);
+                }
             }
             if (!audioBuffer?.length) throw new Error("Music provider returned empty audio.");
 
