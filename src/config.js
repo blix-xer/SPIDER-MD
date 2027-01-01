@@ -152,10 +152,26 @@ function getSetting(key, fallback, maxLength = 40) {
 }
 
 function detectPlatform() {
-    if (process.env.RENDER) return "RENDER";
-    if (process.env.RAILWAY_SERVICE_ID || process.env.RAILWAY_ENVIRONMENT_ID || process.env.RAILWAY_ENVIRONMENT_NAME) return "RAILWAY";
-    if (process.env.HEROKU_APP_NAME) return "HEROKU";
+    if (process.env.RENDER || process.env.RENDER_SERVICE_ID) return "RENDER";
+    if (
+        process.env.RAILWAY_SERVICE_ID ||
+        process.env.RAILWAY_ENVIRONMENT_ID ||
+        process.env.RAILWAY_ENVIRONMENT_NAME ||
+        process.env.RAILWAY_SERVICE_NAME
+    ) return "RAILWAY";
+    if (process.env.HEROKU_APP_NAME || process.env.DYNO) return "HEROKU";
+    if (process.env.KOYEB_APP_ID || process.env.KOYEB_PUBLIC_DOMAIN) return "KOYEB";
+    if (process.env.FLY_APP_NAME || process.env.FLY_IO) return "FLY_IO";
+    if (process.env.NORTHFLANK_SERVICE_ID || process.env.NORTHFLANK_APP_ID) return "NORTHFLANK";
+    if (process.env.DIGITALOCEAN_APP_NAME) return "DIGITALOCEAN";
+    if (process.env.REPLIT_DEPLOYMENT || process.env.REPL_ID || process.env.REPLIT_USER) return "REPLIT";
+    if (process.env.CODESPACE_NAME || process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) return "CODESPACES";
+    if (process.env.SPACE_ID || process.env.HF_SPACE_ID) return "HUGGINGFACE";
+    if (process.env.AWS_REGION || process.env.AWS_EXECUTION_ENV) return "AWS";
+    if (process.env.WEBSITE_SITE_NAME || process.env.WEBSITE_INSTANCE_ID) return "AZURE";
+    if (process.env.NETLIFY) return "NETLIFY";
     if (process.env.VERCEL) return "VERCEL";
+    if (process.env.CLOUDFLARE_API_TOKEN || process.env.CF_PAGES) return "CLOUDFLARE";
 
     if (
         process.env.TERMUX_VERSION ||
