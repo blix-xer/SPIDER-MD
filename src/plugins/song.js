@@ -511,7 +511,7 @@ async function performDownload(sock, message, pending, choice) {
                 } catch (providerError) {
                     console.warn("[SPIDER-MD] Spotify audio provider failed; trying local YouTube fallback:", providerError?.message || providerError);
                     const fallbackQuery = [track.title, track.description].filter(Boolean).join(" ").trim();
-                    const matches = await searchYouTubeLocal(fallbackQuery, 5);
+                    const matches = await searchYouTube(fallbackQuery);
                     if (!matches[0]?.url) throw providerError;
                     audioBuffer = await downloadYouTubeAudioLocal(matches[0].url, 50 * 1024 * 1024);
                 }
