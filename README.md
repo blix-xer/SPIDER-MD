@@ -108,6 +108,24 @@ The Blueprint asks only for `DATABASE_URL`, `RENDER_API_KEY`, `RENDER_NAME`, and
 
 Connect the `blix-xer/SPIDER-MD` repository (or your maintained fork) to a persistent Railway service. In the service's Build settings, select the Dockerfile builder and set the Dockerfile path to `Dockerfile`; the image supplies Node 24, FFmpeg, Python, and yt-dlp. In Deploy settings, set the health-check path to `/health`, the health-check timeout to 300 seconds, restart policy to `ON_FAILURE` with up to 10 retries, and the shutdown draining period to 30 seconds. Set your private `SESSION_ID` and a persistent `DATABASE_URL`; use a Railway volume mounted at `/app/data` if you intentionally use local file storage. For `.update now`, create a Railway project token scoped to this environment and add it as `RAILWAY_API_TOKEN`. Do not use an account-wide token when a project token is sufficient. Railway's project token is a separate secret from the automatically supplied `RAILWAY_SERVICE_ID` and `RAILWAY_ENVIRONMENT_ID` variables.
 
+### Fly.io
+
+1. Install and authenticate the Fly CLI.
+2. Change `app = "spider-md-change-this"` in `fly.toml` to a globally unique app name.
+3. Create the app and deploy from the repository root with `fly launch --no-deploy`, then `fly deploy`.
+4. Set `SESSION_ID` and your own PostgreSQL or MongoDB `DATABASE_URL` as Fly secrets.
+5. Keep one machine running and configure persistent storage if you use local files.
+
+The included Fly configuration exposes port 10000 and checks `/health`. Machine sizing and pricing are controlled by Fly.io.
+
+### Heroku Container
+
+Create an app, connect the repository, and deploy using the Container stack. The `heroku.yml` file builds the included Dockerfile and starts `npm start` as the web process. Set `SESSION_ID` and preferably a persistent PostgreSQL or MongoDB `DATABASE_URL`. Heroku dyno availability and pricing depend on the account's current plan.
+
+### Koyeb, Northflank and DigitalOcean App Platform
+
+Create a service from the Git repository, choose Dockerfile deployment, and set the Dockerfile path to `Dockerfile`. Expose HTTP port `10000`, configure `/health` as the health-check path, set `SESSION_ID` and `DATABASE_URL`, and use a single running instance for each WhatsApp session. These providers can use the same image without provider-specific source changes.
+
 ### Docker
 
 Build the image:
@@ -136,7 +154,27 @@ Android background restrictions, battery management, storage, and network condit
 
 ### Supported hosting model
 
-SPIDER-MD is a persistent Baileys client, not a serverless request handler. It needs a continuously running Node.js process and outbound network access for its WhatsApp connection. The included Dockerfile is the preferred deployment on long-running container hosts such as Railway, Render, Fly.io, Koyeb, Northflank, and Docker-capable VPS/container services. Buildpack-based Node hosts can use `.node-version` and `Procfile`, but must separately provide FFmpeg and yt-dlp if media commands are required. Serverless-only runtimes such as Vercel Functions, Netlify Functions, and Cloudflare Workers are not supported for the live WhatsApp socket; an HTTP health endpoint alone does not make a serverless runtime suitable. Free-tier sleep, restart, CPU, memory, disk, and network policies remain host-dependent and cannot be overridden by SPIDER-MD.
+SPIDER-MD is a persistent Baileys client, not a serverless request handler. It needs one continuously running Node.js process, outbound WebSocket/network access, and enough memory and CPU for WhatsApp and media processing. The deployment files are designed to make the same codebase portable across long-running hosts:
+
+| Hosting type | Deployment file / method | Notes |
+| --- | --- | --- |
+| Render | `render.yaml` + `Dockerfile` | Blueprint creates the bot service; configure your own persistent database. |
+| Railway | `railway.json` + `Dockerfile` | Docker builder, health check and restart policy are preconfigured. |
+| Fly.io | `fly.toml` + `Dockerfile` | Change the sample app name before the first deploy; keep at least one machine running. |
+| Heroku Container | `app.json` + `heroku.yml` + `Dockerfile` | Uses the web process so the platform's assigned `PORT` and health endpoint work. |
+| Koyeb / Northflank / DigitalOcean App Platform | `Dockerfile` | Select Dockerfile deployment, expose container port 10000, and use a persistent database. |
+| Nixpacks-based hosts | `nixpacks.toml` + `.node-version` | Installs Node dependencies and system media tools. |
+| Heroku buildpack-compatible hosts | `Procfile` + `Aptfile` + `.node-version` | Use the Node buildpack and Apt buildpack; Docker is preferred when available. |
+| VPS / Docker / Compose | `Dockerfile` or `npm start` | Keep the process supervised and persist `/app/data` if using local files. |
+| Android Termux | `npm start` | Install Node.js, FFmpeg and yt-dlp locally; Android may stop background processes. |
+
+For Docker hosts, build from the repository root and use the included Dockerfile. It provides Node.js 24, FFmpeg, Python, Tesseract and yt-dlp. The application binds its health server to `0.0.0.0` and the host-provided `PORT` (default 10000), with `/health` and `/status` endpoints.
+
+SPIDER-MD cannot run as a continuously connected WhatsApp client on serverless-only request runtimes such as Vercel Functions, Netlify Functions, or Cloudflare Workers. A platform being detected in the status display does not mean its serverless runtime can keep the WhatsApp socket alive. Use a long-running container, worker, VM, or VPS instead.
+
+**Persistence is separate from process compatibility.** Many hosts replace the container filesystem during redeploys or restarts. For cloud deployments, use a dedicated PostgreSQL or MongoDB `DATABASE_URL` and the central SPIDER-API session restoration flow. If you intentionally use SQLite or JSON files, mount persistent storage at `/app/data`. Never run two active replicas with the same WhatsApp session; use one active bot process per session.
+
+Free-tier sleep, restart, CPU, memory, disk, outbound-network and build limits remain provider-dependent. Deployment templates do not bypass a provider's plan restrictions or guarantee uninterrupted WhatsApp connectivity.
 
 ## Configuration
 
