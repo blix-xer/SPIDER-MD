@@ -289,6 +289,15 @@ async function jidCommand(sock, message) {
     return reply(sock, message, target);
 }
 
+async function getProfilePictureImage(message) {
+    const quoted = quotedMessage(message);
+    const current = unwrap(message.message);
+
+    if (current?.imageMessage) return message;
+    if (quoted && unwrap(quoted.message)?.imageMessage) return quoted;
+    return null;
+}
+
 async function ppCommand(sock, message, args) {
     const option = String(args[0] || "").toLowerCase();
 
@@ -302,34 +311,86 @@ async function ppCommand(sock, message, args) {
         return reply(sock, message, "_Profile Picture Removed_");
     }
 
-    const quoted = quotedMessage(message);
-    const current = unwrap(message.message);
-
-    let mediaMessage = null;
-
-    if (current?.imageMessage) {
-        mediaMessage = message;
-    } else if (quoted && unwrap(quoted.message)?.imageMessage) {
-        mediaMessage = quoted;
-    }
-
+    const mediaMessage = await getProfilePictureImage(message);
     if (!mediaMessage) {
         return reply(sock, message, "_Reply to a photo_");
     }
 
-    const buffer = await downloadMediaMessage(
-        mediaMessage,
-        "buffer",
-        {}
-    );
-
-    if (!buffer?.length) {
-        throw new Error("Could not download the image.");
-    }
+    const buffer = await downloadMediaMessage(mediaMessage, "buffer", {});
+    if (!buffer?.length) throw new Error("Could not download the image.");
 
     await sock.updateProfilePicture(sock.user.id, buffer);
-
     return reply(sock, message, "_*Profile Picture Updated!*_");
+}
+
+async function createUncroppedProfileImage(input) {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { spawn } = await import("node:child_process");
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "spider-fpp-"));
+
+    try {
+        const inputPath = path.join(directory, "original-image");
+        const outputPath = path.join(directory, "profile-picture.jpg");
+        await fs.writeFile(inputPath, input);
+
+        await new Promise((resolve, reject) => {
+            const child = spawn(process.env.FFMPEG_PATH || "ffmpeg", [
+                "-hide_banner", "-loglevel", "error", "-y",
+                "-i", inputPath,
+                "-frames:v", "1",
+                "-vf", "scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=640:640:(ow-iw)/2:(oh-ih)/2:color=white",
+                "-q:v", "2",
+                outputPath
+            ], { stdio: ["ignore", "ignore", "pipe"] });
+
+            let stderr = "";
+            const timer = setTimeout(() => {
+                child.kill("SIGKILL");
+                reject(new Error("Image processing timed out."));
+            }, 20000);
+
+            child.stderr.on("data", chunk => {
+                stderr += chunk.toString();
+                if (stderr.length > 4000) stderr = stderr.slice(-4000);
+            });
+            child.once("error", error => {
+                clearTimeout(timer);
+                reject(error.code === "ENOENT"
+                    ? new Error("FFmpeg is required for .fpp but is not installed on this host.")
+                    : error);
+            });
+            child.once("close", code => {
+                clearTimeout(timer);
+                if (code === 0) resolve();
+                else reject(new Error(stderr.trim() || "Could not prepare the uncropped profile image."));
+            });
+        });
+
+        const output = await fs.readFile(outputPath);
+        if (!output.length) throw new Error("Image processing produced an empty file.");
+        return output;
+    } finally {
+        await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
+    }
+}
+
+async function fppCommand(sock, message) {
+    const mediaMessage = await getProfilePictureImage(message);
+    if (!mediaMessage) {
+        return reply(sock, message, "_Reply to an image with .fpp to set it as the full, uncropped profile picture._");
+    }
+
+    const original = await downloadMediaMessage(mediaMessage, "buffer", {});
+    if (!original?.length) throw new Error("Could not download the image.");
+    if (original.length > 20 * 1024 * 1024) {
+        return reply(sock, message, "_Image is too large. Please use an image under 20 MB._");
+    }
+
+    const prepared = await createUncroppedProfileImage(original);
+    await sock.updateProfilePicture(sock.user.id, prepared);
+    return reply(sock, message, "_*Full Profile Picture Updated! The complete image was fitted without cropping.*_");
 }
 
 async function setBioCommand(sock, message, args) {
@@ -752,6 +813,7 @@ export const whatsappPlugins = [
     makePlugin("whois", [], whoisCommand),
     makePlugin("jid", [], jidCommand),
     makePlugin("pp", ["fullpp", "setpp"], ppCommand),
+    makePlugin("fpp", [], fppCommand),
     makePlugin("clear", [], async (sock, message) => {
         await sock.chatModify(
             {
