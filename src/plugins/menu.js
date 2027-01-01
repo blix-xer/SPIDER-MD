@@ -9,7 +9,6 @@ const DATA_DIR = path.join(process.cwd(), "data");
 const MENU_IMAGE_PATH = path.join(DATA_DIR, "menu-image");
 let savedMenuImageCache = null;
 let savedMenuImageLoaded = false;
-let menuCategoriesCache = null;
 
 const CATEGORY_ORDER = [
     "AI",
@@ -226,33 +225,38 @@ function buildMenu(message, context, mode) {
     // also uses it for the plugin count, including on cached category builds.
     const plugins = Array.isArray(context?.plugins) ? context.plugins : [];
 
-    // Plugin registrations do not change while the process is running. Build
-    // the category index once instead of rebuilding and sorting it per request.
-    if (!menuCategoriesCache) {
-        const categories = new Map();
+    // External plugins can be installed or removed while the bot is running.
+    // Rebuild the category index for each menu request so the displayed commands
+    // always match the live command registry.
+    const categories = new Map();
 
-        for (const category of CATEGORY_ORDER) {
-            categories.set(category, new Set());
-        }
+    for (const category of CATEGORY_ORDER) {
+        categories.set(category, new Set());
+    }
 
-        for (const plugin of plugins) {
-            if (!plugin?.name) continue;
-            const category = String(plugin.category || "MISC").toUpperCase();
-            if (!categories.has(category)) categories.set(category, new Set());
-            categories.get(category).add(plugin.name.toLowerCase());
+    for (const plugin of plugins) {
+        if (!plugin?.name) continue;
+        const category = String(plugin.category || "MISC").toUpperCase();
+        if (!categories.has(category)) categories.set(category, new Set());
 
-            if (category === "DOWNLOAD" && Array.isArray(plugin.aliases) && plugin.aliases.includes("yta")) {
-                categories.get("DOWNLOAD").add("yta");
+        categories.get(category).add(String(plugin.name).toLowerCase());
+
+        // External plugin aliases are executable commands too, so list them.
+        if (plugin.external === true && Array.isArray(plugin.aliases)) {
+            for (const alias of plugin.aliases) {
+                const command = String(alias || "").trim().toLowerCase();
+                if (command) categories.get(category).add(command);
             }
         }
 
-        for (const command of WHATSAPP_COMMANDS) categories.get("WHATSAPP").add(command);
-        categories.get("MANAGE").add("dlt");
-        for (const command of ["setimage", "getimage", "resetmenu"]) categories.get("TOOLS").add(command);
-        menuCategoriesCache = categories;
+        if (category === "DOWNLOAD" && Array.isArray(plugin.aliases) && plugin.aliases.includes("yta")) {
+            categories.get("DOWNLOAD").add("yta");
+        }
     }
 
-    const categories = menuCategoriesCache;
+    for (const command of WHATSAPP_COMMANDS) categories.get("WHATSAPP").add(command);
+    categories.get("MANAGE").add("dlt");
+    for (const command of ["setimage", "getimage", "resetmenu"]) categories.get("TOOLS").add(command);
 
     const dateTime = new Date().toLocaleString("en-IN", {
         timeZone: config.timezone,
