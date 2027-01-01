@@ -90,6 +90,7 @@ function getMedia(content) {
         return {
             type: "sticker",
             animated: current.stickerMessage.isAnimated === true,
+            audioMessage: current.audioMessage || null,
             content: current
         };
     }
@@ -395,6 +396,25 @@ export const take = {
                 );
 
                 const result = await fs.readFile(outputPath);
+
+                // Audio stickers are delivered as a sticker plus a companion
+                // audioMessage. Preserve that audio when changing pack metadata.
+                if (target.media.audioMessage) {
+                    const audioTarget = {
+                        ...target.target,
+                        message: { audioMessage: target.media.audioMessage }
+                    };
+                    const audioBuffer = await downloadMedia(sock, audioTarget);
+
+                    return sock.sendMessage(
+                        message.key.remoteJid,
+                        {
+                            sticker: result,
+                            sound: audioBuffer
+                        },
+                        { quoted: message }
+                    );
+                }
 
                 return sendSticker(sock, message, result);
             });
