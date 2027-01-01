@@ -34,8 +34,8 @@ function extractVideoId(value) {
 function getMediaUrl(data, kind) {
     const result = data?.result;
     const keys = kind === "audio"
-        ? ["mp3", "audio_url", "audio", "stream_url", "download", "url"]
-        : ["url", "download", "video", "stream_url"];
+        ? ["mp3", "audio_url", "audioUrl", "audio", "stream_url", "streamUrl", "download_url", "downloadUrl", "download", "url"]
+        : ["video_url", "videoUrl", "mp4", "url", "download_url", "downloadUrl", "download", "video", "stream_url", "streamUrl"];
 
     let candidate = null;
     const readCandidate = value => {
@@ -57,6 +57,9 @@ function getMediaUrl(data, kind) {
         candidate = readCandidate(result);
     }
 
+    if (!candidate) {
+        candidate = readCandidate(data?.data) || readCandidate(data?.media) || readCandidate(data);
+    }
     if (!candidate && typeof data?.url === "string") candidate = data.url;
     if (typeof candidate !== "string" || !/^https?:\/\//i.test(candidate)) {
         throw new Error("Music provider did not return a valid " + kind + " media URL.");
