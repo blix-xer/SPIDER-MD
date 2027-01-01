@@ -21,3 +21,12 @@ Set `DATABASE_URL` in the hosting provider's private environment configuration. 
 The shared adapter prepares storage for application documents, personal records, scheduled records, and per-chat settings. Existing plugins remain registered; the adapter does not remove or rename plugin files.
 
 SQLite requires a Node.js release that provides `node:sqlite` (Node 22.5+). On older Node versions, the bot retains JSON compatibility mode.
+
+
+## Plugin settings persistence
+
+The Alive customization (`.setalive`) and Mention configuration (`.mention`) are stored in the database selected by that bot deployment's `DATABASE_URL`. Existing `data/alive.json` and `data/mention.json` files are imported automatically the first time each setting is read when a database is available. Subsequent changes are written to the database, so they are not tied to the container's writable filesystem.
+
+Uploaded Alive images/videos are stored with the Alive settings document when a database is active. For MongoDB, uploaded Alive media is limited to 10 MB to stay below MongoDB's 16 MB document limit. With JSON compatibility mode, the existing local-file behavior and 25 MB media limit remain.
+
+Each bot deployment uses its own configured database. A persistent external database (PostgreSQL or MongoDB, or a provider's persistent SQLite disk) is required for settings to survive replacement of an ephemeral hosting container. If the database is unavailable at startup, SPIDER-MD retains its existing JSON compatibility behavior.
