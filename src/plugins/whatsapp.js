@@ -396,45 +396,62 @@ async function fppCommand(sock, message) {
 const PVD_MAX_SECONDS = 50;
 const PVD_MAX_BYTES = 16 * 1024 * 1024;
 
-async function pvdCommand(sock, message) {
-    // Keep the command's own quoted-message extraction from the supplied code.
-    // Do not route .pvd through SPIDER-MD's shared quotedMessage() helper.
-    const context = message.message?.extendedTextMessage?.contextInfo;
-    if (!context?.quotedMessage || !context?.stanzaId) {
-        return reply(sock, message, "_Reply to a short video (max 50s) with .pvd_");
-    }
+async function pvdReply(sock, message, text) {
+    return sock.sendMessage(
+        message.key.remoteJid,
+        { text },
+        { quoted: message }
+    );
+}
 
-    const quoted = {
+function getPvdQuotedMessage(message) {
+    const contextInfo =
+        message.message?.extendedTextMessage?.contextInfo ||
+        message.message?.imageMessage?.contextInfo ||
+        message.message?.videoMessage?.contextInfo;
+
+    if (!contextInfo?.quotedMessage || !contextInfo?.stanzaId) return null;
+
+    return {
         key: {
             remoteJid: message.key.remoteJid,
-            id: context.stanzaId,
-            participant: context.participant,
-            fromMe: !context.participant
+            id: contextInfo.stanzaId,
+            participant: contextInfo.participant,
+            fromMe: false
         },
-        message: context.quotedMessage
+        message: contextInfo.quotedMessage
     };
-    const video = unwrap(context.quotedMessage)?.videoMessage;
+}
 
+async function pvdCommand(sock, message) {
+    // Keep the original command-specific quoted-message and reply process.
+    const quoted = getPvdQuotedMessage(message);
+
+    if (!quoted) {
+        return pvdReply(sock, message, "_Reply to a short video (max 50s) with .pvd_");
+    }
+
+    const video = unwrap(quoted.message)?.videoMessage;
     if (!video) {
-        return reply(sock, message, "_Reply to a short video (max 50s) with .pvd_");
+        return pvdReply(sock, message, "_Reply to a short video (max 50s) with .pvd_");
     }
 
     const duration = Number(video.seconds || 0);
     if (duration > PVD_MAX_SECONDS) {
-        return reply(sock, message, `_Video is ${duration}s long. The limit is ${PVD_MAX_SECONDS}s._`);
+        return pvdReply(sock, message, `_Video is ${duration}s long. The limit is ${PVD_MAX_SECONDS}s._`);
     }
 
     const size = Number(video.fileLength?.toNumber?.() ?? video.fileLength ?? 0);
     if (size > PVD_MAX_BYTES) {
-        return reply(sock, message, `_Video is ${(size / 1048576).toFixed(1)} MB. The limit is 16 MB._`);
+        return pvdReply(sock, message, `_Video is ${(size / 1048576).toFixed(1)} MB. The limit is 16 MB._`);
     }
 
     if (typeof sock.waUploadToServer !== "function") {
-        return reply(sock, message, "_This Baileys connection does not support video profile uploads._");
+        return pvdReply(sock, message, "_This Baileys connection does not support video profile uploads._");
     }
 
     try {
-        await reply(sock, message, "_Processing profile video..._");
+        await pvdReply(sock, message, "_Processing profile video..._");
 
         const buffer = await downloadMediaMessage(quoted, "buffer", {}, {
             logger: console,
@@ -484,11 +501,14 @@ async function pvdCommand(sock, message) {
             }]
         });
 
-        return reply(sock, message, "_Profile video set._");
+        return pvdReply(sock, message, "_Profile video set._");
     } catch (error) {
         console.error("[SPIDER-MD] PVD failed:", error);
-        return reply(sock, message,
-            "_Profile video failed: " + (error?.message || "Unknown error.") + "_");
+        return pvdReply(
+            sock,
+            message,
+            "_Profile video failed: " + (error?.message || "Unknown error.") + "_"
+        );
     }
 }
 
