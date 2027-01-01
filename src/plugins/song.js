@@ -87,18 +87,18 @@ function upgradeSpotifyArtwork(url) {
 }
 
 async function getSpotifyInfo(url) {
-    const response = await fetch(
-        `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
-        { signal: AbortSignal.timeout(20000) }
-    );
-
-    if (!response.ok) {
-        throw new Error("Couldn't fetch Spotify information.");
+    let data = {};
+    try {
+        const response = await fetch(
+            `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
+            { signal: AbortSignal.timeout(15000) }
+        );
+        if (response.ok) data = await response.json();
+    } catch (error) {
+        console.warn("[SPIDER-MD] Spotify oEmbed lookup failed:", error?.message || error);
     }
 
-    const data = await response.json();
     let html = "";
-
     try {
         const page = await fetch(url, {
             headers: {
@@ -106,27 +106,21 @@ async function getSpotifyInfo(url) {
                 "Accept-Language": "en",
                 "Accept": "text/html"
             },
-            signal: AbortSignal.timeout(20000)
+            redirect: "follow",
+            signal: AbortSignal.timeout(15000)
         });
-
         if (page.ok) html = await page.text();
     } catch (error) {
-        console.log("[SPOTIFY METADATA]", error.message);
+        console.warn("[SPIDER-MD] Spotify page metadata lookup failed:", error?.message || error);
     }
 
-    const title =
-        getMeta(html, "og:title") ||
-        data.title ||
-        "";
+    const title = getMeta(html, "og:title") || String(data.title || "").trim();
+    const description = getMeta(html, "og:description") || String(data.author_name || "").trim();
+    const thumbnail = getMeta(html, "og:image") || data.thumbnail_url || "";
 
-    const description =
-        getMeta(html, "og:description") ||
-        "";
-
-    const thumbnail =
-        getMeta(html, "og:image") ||
-        data.thumbnail_url ||
-        "";
+    if (!title) {
+        throw new Error("Spotify did not provide public track details for this link.");
+    }
 
     return {
         title,
