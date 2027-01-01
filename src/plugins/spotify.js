@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { searchNoraYouTube, downloadNoraAudio, downloadNoraSpotifyAudio } from "../utils/musicProviderSupport.js";
+import { searchYouTubeLocal } from "../utils/localYouTube.js";
 
 const execFileAsync = promisify(execFile);
 const SEARCH_URL = "https://www.youtube.com/results?search_query=";
@@ -204,6 +205,16 @@ async function searchYouTube(query) {
                 "[SPIDER-MD] Song search provider fallback failed:",
                 fallbackError?.message || fallbackError
             );
+        }
+
+        try {
+            const results = await searchYouTubeLocal(query, 5);
+            if (results.length) {
+                console.log("[SPIDER-MD] Spotify search: local yt-dlp fallback");
+                return results;
+            }
+        } catch (localError) {
+            console.warn("[SPIDER-MD] Spotify local search fallback failed:", localError?.message || localError);
         }
 
         throw primaryError;
