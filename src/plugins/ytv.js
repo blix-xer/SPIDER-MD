@@ -1,4 +1,5 @@
 import { downloadNoraVideo } from "../utils/musicProviderSupport.js";
+import { downloadYouTubeVideoLocal } from "../utils/localYouTube.js";
 
 const QUALITIES = ["1080", "720", "360", "240", "144"];
 const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
@@ -90,8 +91,24 @@ async function performDownload(sock, message, video, quality) {
     try {
         await reply("Downloading " + video.title + " (" + quality + "p) as MP4...");
         const videoUrl = "https://www.youtube.com/watch?v=" + video.id;
-        const buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
-        if (!buffer?.length) throw new Error("Music provider returned an empty video.");
+        let buffer;
+        try {
+            buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
+            if (!buffer?.length) throw new Error("Nora/Kira provider returned an empty video.");
+        } catch (providerError) {
+            console.warn("[SPIDER-MD] YTV provider failed; trying local yt-dlp:", providerError?.message || providerError);
+            try {
+                buffer = await downloadYouTubeVideoLocal(videoUrl, quality, MAX_VIDEO_SIZE);
+            } catch (localError) {
+                throw new Error(
+                    "Both video download methods failed. Provider: " +
+                    String(providerError?.message || providerError).slice(0, 250) +
+                    "; yt-dlp: " +
+                    String(localError?.message || localError).slice(0, 500)
+                );
+            }
+        }
+        if (!buffer?.length) throw new Error("The video download returned an empty file.");
 
         await sock.sendMessage(jid, {
             video: buffer,
