@@ -6,6 +6,8 @@ import pino from "pino";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 import { isOwnerMessage } from "../utils/identity.js";
+import { getDatabaseStatus } from "../database/index.js";
+import { readPersistentSetting, writePersistentSetting, removePersistentSetting } from "../utils/persistentSettings.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "alive.json");
@@ -39,33 +41,11 @@ function isOwner(sock, message) {
 }
 
 async function readData() {
-    try {
-        const raw = await fs.readFile(DATA_FILE, "utf8");
-        const data = JSON.parse(raw);
-
-        if (!data || typeof data !== "object" || Array.isArray(data)) {
-            return {};
-        }
-
-        return data;
-    } catch (error) {
-        if (error.code === "ENOENT") return {};
-        throw error;
-    }
+    return readPersistentSetting("plugin:alive", DATA_FILE, {});
 }
 
 async function saveData(data) {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-
-    const temporary = `${DATA_FILE}.tmp`;
-
-    await fs.writeFile(
-        temporary,
-        JSON.stringify(data, null, 2),
-        "utf8"
-    );
-
-    await fs.rename(temporary, DATA_FILE);
+    await writePersistentSetting("plugin:alive", DATA_FILE, data);
 }
 
 function getMessageContent(message) {
@@ -333,6 +313,17 @@ async function saveQuotedMedia(sock, message, data) {
         throw new Error("Media is too large. Maximum supported size is 25 MB.");
     }
 
+    if (getDatabaseStatus().enabled) {
+        if (getDatabaseStatus().type === "mongodb" && buffer.length > 10 * 1024 * 1024) {
+            throw new Error("MongoDB-backed alive media must be 10 MB or smaller.");
+        }
+        data.media = {
+            type: mediaType,
+            data: buffer.toString("base64")
+        };
+        return true;
+    }
+
     await fs.mkdir(MEDIA_DIR, { recursive: true });
 
     const extension = mediaType === "video" ? "mp4" : "jpg";
@@ -362,11 +353,13 @@ async function sendAlive(sock, message) {
 
     const caption = await renderTemplate(template, message);
 
-    if (data.media && ["image", "video"].includes(data.media.type) && (data.media.url || data.media.file)) {
+    if (data.media && ["image", "video"].includes(data.media.type) && (data.media.url || data.media.data || data.media.file)) {
         try {
             const buffer = data.media.url
                 ? await downloadAliveUrl(data.media.url)
-                : await fs.readFile(path.join(MEDIA_DIR, data.media.file));
+                : data.media.data
+                    ? Buffer.from(data.media.data, "base64")
+                    : await fs.readFile(path.join(MEDIA_DIR, data.media.file));
 
             if (data.media.type === "video") {
                 return await sock.sendMessage(
@@ -504,7 +497,9 @@ export const alivePlugins = [
             const mediaStatus = data.media
                 ? (data.media.url
                     ? `${data.media.type} URL: ${data.media.url}`
-                    : `${data.media.type} upload (${data.media.file})`)
+                    : data.media.data
+                        ? `${data.media.type} stored in hosting database`
+                        : `${data.media.type} upload (${data.media.file})`)
                 : "No media configured";
 
             return sock.sendMessage(
@@ -532,7 +527,7 @@ export const alivePlugins = [
         async execute(sock, message) {
             if (!isOwner(sock, message)) return;
 
-            await fs.rm(DATA_FILE, { force: true });
+            await removePersistentSetting("plugin:alive", DATA_FILE);
             await fs.rm(MEDIA_DIR, {
                 recursive: true,
                 force: true
