@@ -171,6 +171,18 @@ The always-online option refreshes presence periodically; it cannot guarantee un
 
 These search and profile commands use public pages and existing public APIs. Provider availability, rate limits, privacy settings, and page changes can affect results. No additional per-deployer API keys or environment variables are required.
 
+### Media downloaders
+
+- `.play <song name or YouTube URL>` searches YouTube and sends audio.
+- `.ytv <YouTube URL>` offers MP4 quality choices.
+- `.song <song name or Spotify URL>` offers audio or video selection.
+- `.spotify <song name or Spotify URL>` sends the matching audio.
+- `.insta`, `.fb`, `.tiktok`, and `.pinterest` handle their respective public media links.
+- `.gdrive <public Google Drive file URL>` sends a publicly shared Drive file (64 MB limit).
+- `.twitter <public X/Twitter post URL>` sends supported images and videos (64 MB per item; up to four items).
+
+YouTube audio and video commands use local `yt-dlp` fallbacks when the external Nora/Kira media providers are unavailable. The Docker image includes `yt-dlp`; buildpack deployments must install it separately. Download only media you have permission to use, and note that private or restricted posts/files are not supported.
+
 ## External Gist plugins
 
 SPIDER-MD can install public JavaScript plugins from GitHub Gists with the owner-only `.plugin` command. The Gist file may use any filename, including an extensionless Jarvis-style name; SPIDER-MD imports its contents as a JavaScript module. Use `.remove` with the same Gist URL to uninstall one, and `.plugins` to list installed external plugins. External plugin code runs inside the bot process with its permissions, so install only source code you trust.
