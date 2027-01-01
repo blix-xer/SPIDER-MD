@@ -77,33 +77,16 @@ function isSpotifyUrl(value) {
 }
 
 function getSpotifyMeta(html, property) {
-    const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, "\\async function getSpotifyFallbackQuery(value) {
-    if (!isSpotifyUrl(value)) return String(value || "").trim();
-    const response = await fetch(
-        "https://open.spotify.com/oembed?url=" + encodeURIComponent(value),
-        { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000) }
-    );
-    if (!response.ok) throw new Error("Spotify track details unavailable (HTTP " + response.status + ").");
-    const data = await response.json();
-    const title = String(data.title || "").trim();
-    const author = String(data.author_name || "").trim();
-    const query = [title, author].filter(Boolean).join(" ");
-    if (!query) throw new Error("Could not read Spotify track details for fallback search.");
-    return query;
-}");
-    const patterns = [
-        new RegExp(`<meta[^>]+(?:property|name)=["']${escaped}["'][^>]+content=["']([^"']*)["']`, "i"),
-        new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${escaped}["']`, "i")
-    ];
-    for (const pattern of patterns) {
-        const match = String(html || "").match(pattern);
-        if (match?.[1]) {
-            return match[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+    const tags = String(html || "").match(/<meta\\b[^>]*>/gi) || [];
+    for (const tag of tags) {
+        const name = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1];
+        const value = tag.match(/content=["']([^"']*)["']/i)?.[1];
+        if (name === property && value) {
+            return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
         }
     }
     return "";
 }
-
 async function getSpotifyFallbackQuery(value) {
     if (!isSpotifyUrl(value)) return String(value || "").trim();
 
