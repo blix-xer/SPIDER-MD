@@ -164,6 +164,9 @@ function registerExternalPlugin(plugin) {
         throw new Error("[SPIDER-MD] Invalid external plugin registration.");
     }
 
+    // Mark dynamically installed plugins so the menu can include their aliases.
+    plugin.external = true;
+
     const names = [
         plugin.name,
         ...(Array.isArray(plugin.aliases) ? plugin.aliases : [])
