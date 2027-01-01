@@ -75,6 +75,9 @@ jobs:
           node --check src/index.js
           node --check src/commandHandler.js
           node --check src/config.js
+          node --check src/plugins/alive.js
+          node --check src/plugins/mention.js
+          node --check src/utils/persistentSettings.js
           node --check src/plugins/renderUpdate.js
           node --check src/plugins/find.js
           node --check src/plugins/ytv.js
