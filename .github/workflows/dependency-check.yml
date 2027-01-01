@@ -10,6 +10,13 @@ on:
       - "Dockerfile"
       - ".node-version"
       - "Procfile"
+      - "Aptfile"
+      - "app.json"
+      - "heroku.yml"
+      - "nixpacks.toml"
+      - "railway.json"
+      - "fly.toml"
+      - "render.yaml"
       - "src/**/*.js"
       - "test/**/*.js"
       - ".github/workflows/dependency-check.yml"
@@ -50,6 +57,14 @@ jobs:
 
       - name: Install exact locked dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Validate hosting manifests
+        run: |
+          node --input-type=module -e "for (const file of ['app.json', 'railway.json']) JSON.parse(await (await import('node:fs/promises')).readFile(file, 'utf8')); console.log('JSON manifests OK')"
+          python3 -c "import tomllib; [tomllib.load(open(name, 'rb')) for name in ('fly.toml', 'nixpacks.toml')]; print('TOML manifests OK')"
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.load_file(file, aliases: true) }; puts "YAML manifests OK"' heroku.yml render.yaml
+          test -s Procfile
+          test -s Aptfile
 
       - name: Verify Baileys import
         run: |
