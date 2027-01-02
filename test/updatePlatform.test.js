@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+    getAvailableUpdates,
     getDeploymentSource,
     getUpdateProvider,
     getUpdateSetupError,
@@ -74,4 +75,52 @@ test("validates Render deployment credentials from the supplied environment", ()
         RENDER_API_KEY: "token",
         RENDER_SERVICE_ID: "service-id"
     }), "");
+});
+
+
+test("checks GitHub updates through the REST API without spawning system Git", async () => {
+    const keys = ["SPIDER_GIT_REPO", "SPIDER_GIT_BRANCH", "SPIDER_GIT_COMMIT", "GITHUB_TOKEN"];
+    const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+    const originalFetch = globalThis.fetch;
+    const deployedCommit = "a".repeat(40);
+    const latestCommit = "b".repeat(40);
+    const calls = [];
+
+    process.env.SPIDER_GIT_REPO = "blix-xer/SPIDER-MD";
+    process.env.SPIDER_GIT_BRANCH = "main";
+    process.env.SPIDER_GIT_COMMIT = deployedCommit;
+    delete process.env.GITHUB_TOKEN;
+
+    globalThis.fetch = async url => {
+        calls.push(String(url));
+        if (String(url).includes("/compare/")) {
+            return new Response(JSON.stringify({
+                ahead_by: 2,
+                head: { sha: latestCommit },
+                commits: [
+                    { sha: latestCommit, commit: { message: "Latest update" } },
+                    { sha: "c".repeat(40), commit: { message: "Earlier update" } }
+                ]
+            }), { status: 200 });
+        }
+        return new Response(JSON.stringify({
+            content: Buffer.from(JSON.stringify({ version: "1.2.0" })).toString("base64")
+        }), { status: 200 });
+    };
+
+    try {
+        const result = await getAvailableUpdates();
+        assert.equal(result.latestCommit, latestCommit);
+        assert.equal(result.aheadBy, 2);
+        assert.equal(result.remoteVersion, "1.2.0");
+        assert.equal(result.commits[0].message, "Latest update");
+        assert.equal(calls.length, 2);
+        assert.ok(calls.every(url => url.startsWith("https://api.github.com/")));
+    } finally {
+        globalThis.fetch = originalFetch;
+        for (const key of keys) {
+            if (previous[key] === undefined) delete process.env[key];
+            else process.env[key] = previous[key];
+        }
+    }
 });
