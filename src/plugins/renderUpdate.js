@@ -116,7 +116,7 @@ async function githubJson(url) {
     return payload;
 }
 
-async function getAvailableUpdates() {
+export async function getAvailableUpdates() {
     const { repo, branch, deployedCommit } = getDeploymentSource();
     const compareUrl = `https://api.github.com/repos/${repo}/compare/${encodeURIComponent(deployedCommit)}...${encodeURIComponent(branch)}`;
     const comparison = await githubJson(compareUrl);
