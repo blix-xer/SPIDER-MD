@@ -137,7 +137,7 @@ export async function downloadYouTubeAudioLocal(videoUrl, maxBytes = 50 * 1024 *
     return withTempDirectory("spider-md-audio-", async directory => {
         const output = join(directory, "audio.%(ext)s");
         await execFileAsync("yt-dlp", [
-            "--js-runtimes", "node",
+            "--js-runtimes", "deno",
             "--no-warnings",
             "--no-progress",
             "--no-playlist",
@@ -164,7 +164,7 @@ export async function downloadYouTubeVideoLocal(videoUrl, quality = "1080", maxB
         const format = "bv*[height<=" + height + "][ext=mp4]+ba[ext=m4a]/" +
             "b[height<=" + height + "][ext=mp4]/b[height<=" + height + "]";
         await execFileAsync("yt-dlp", [
-            "--js-runtimes", "node",
+            "--js-runtimes", "deno",
             "--no-warnings",
             "--no-progress",
             "--no-playlist",
