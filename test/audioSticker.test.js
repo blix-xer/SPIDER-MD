@@ -35,12 +35,11 @@ test("audio sticker command is registered with the requested short name", () => 
     assert.ok(audioSticker.aliases.includes("asticker"));
 });
 
-test("video sticker conversion is bounded and produces animated WebP", () => {
+test("video sticker conversion preserves the source duration and produces animated WebP", () => {
     const args = buildVideoStickerArgs("input.mp4", "sticker.webp");
 
-    assert.ok(args.includes("-t"));
-    assert.equal(args[args.indexOf("-t") + 1], "30");
-    assert.equal(args[args.indexOf("-stream_loop") + 1], "-1");
+    assert.ok(!args.includes("-t"));
+    assert.ok(!args.includes("-stream_loop"));
     assert.ok(args.includes("libwebp"));
     assert.ok(args.includes("-an"));
     assert.equal(args.at(-1), "sticker.webp");
@@ -60,15 +59,15 @@ test("video sticker has progressively smaller profiles to stay below WhatsApp's 
     const lowest = buildVideoStickerArgs("input.mp4", "small.webp", VIDEO_STICKER_PROFILES.at(-1));
     assert.ok(lowest.includes("fps=1,scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=0x00000000"));
     assert.equal(lowest[lowest.indexOf("-q:v") + 1], "10");
-    assert.equal(lowest[lowest.indexOf("-t") + 1], "30");
+    assert.ok(!lowest.includes("-t"));
 });
 
-test("audio extraction produces bounded Ogg Opus sound", () => {
+test("audio extraction preserves the source duration as Ogg Opus", () => {
     const args = buildAudioStickerArgs("input.mp4", "sound.ogg");
 
     assert.equal(args[args.indexOf("-map") + 1], "0:a:0");
-    assert.equal(args[args.indexOf("-t") + 1], "29");
-    assert.equal(args[args.indexOf("-stream_loop") + 1], "-1");
+    assert.ok(!args.includes("-t"));
+    assert.ok(!args.includes("-stream_loop"));
     assert.equal(args[args.indexOf("-c:a") + 1], "libopus");
     assert.equal(args[args.indexOf("-f") + 1], "ogg");
     assert.equal(args.at(-1), "sound.ogg");
