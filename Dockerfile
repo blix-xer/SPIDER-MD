@@ -9,6 +9,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
+        unzip \
         ffmpeg \
         gosu \
         libchromaprint-tools \
@@ -21,6 +22,8 @@ RUN apt-get update \
         "https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp" \
         -o /usr/local/bin/yt-dlp \
     && chmod 0755 /usr/local/bin/yt-dlp \
+    && curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- -y \
+    && deno --version \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
