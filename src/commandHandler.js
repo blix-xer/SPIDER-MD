@@ -75,6 +75,7 @@ import { extraUtilityPlugins } from "./plugins/extraUtilities.js";
 import { ai } from "./plugins/ai.js";
 import { tiktok } from "./plugins/tiktokDownloader.js";
 import { gdrive } from "./plugins/gdrive.js";
+import { tbox } from "./plugins/tbox.js";
 import { twitter } from "./plugins/twitterDownloader.js";
 import { itt } from "./plugins/itt.js";
 import { advancedCommandPlugins } from "./plugins/advancedCommands.js";
@@ -147,6 +148,7 @@ const pluginList = [
     ai,
     tiktok,
     gdrive,
+    tbox,
     twitter,
     itt,
     ...advancedCommandPlugins,
