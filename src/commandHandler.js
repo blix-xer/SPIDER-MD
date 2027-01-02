@@ -71,7 +71,7 @@ import { tts } from "./plugins/tts.js";
 import { lyrics } from "./plugins/lyrics.js";
 import { advancedUtilityPlugins, handleMessageFilters } from "./plugins/advancedUtilities.js";
 import { searchStalkPlugins } from "./plugins/searchStalk.js";
-import { jarvisExtraPlugins } from "./plugins/jarvisExtras.js";
+import { extraUtilityPlugins } from "./plugins/extraUtilities.js";
 import { ai } from "./plugins/ai.js";
 import { tiktok } from "./plugins/tiktokDownloader.js";
 import { gdrive } from "./plugins/gdrive.js";
@@ -143,7 +143,7 @@ const pluginList = [
     fancy,
     ...advancedUtilityPlugins,
     ...searchStalkPlugins,
-    ...jarvisExtraPlugins,
+    ...extraUtilityPlugins,
     ai,
     tiktok,
     gdrive,
