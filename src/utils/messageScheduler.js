@@ -7,7 +7,7 @@ const DEFAULTS = {
     seenMessageTtl: 30 * 24 * 60 * 60 * 1000,
     yieldEvery: 10,
     maxLiveBurst: 5,
-    processingTimeoutMs: 30000
+    processingTimeoutMs: 300000
 };
 
 function validateConfig(config) {
