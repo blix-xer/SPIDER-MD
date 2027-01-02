@@ -322,7 +322,7 @@ async function downloadAudio(videoUrl) {
                 "--js-runtimes", "deno", "--extract-audio",
                 "--audio-format", "mp3", "--audio-quality", "5",
                 "--output", outputTemplate, videoUrl
-            ], { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
+            ], { timeout: 240000, maxBuffer: 8 * 1024 * 1024 });
 
             const files = await readdir(tempDir);
             const audioFile = files.find(file => file.toLowerCase().endsWith(".mp3"));
