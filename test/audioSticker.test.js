@@ -67,7 +67,7 @@ test("audio extraction produces bounded Ogg Opus sound", () => {
     const args = buildAudioStickerArgs("input.mp4", "sound.ogg");
 
     assert.equal(args[args.indexOf("-map") + 1], "0:a:0");
-    assert.equal(args[args.indexOf("-t") + 1], "30");
+    assert.equal(args[args.indexOf("-t") + 1], "29");
     assert.equal(args[args.indexOf("-stream_loop") + 1], "-1");
     assert.equal(args[args.indexOf("-c:a") + 1], "libopus");
     assert.equal(args[args.indexOf("-f") + 1], "ogg");

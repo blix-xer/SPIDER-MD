@@ -7,6 +7,7 @@ import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 
 const AUDIO_STICKER_DURATION_SECONDS = 30;
+const AUDIO_SOUND_DURATION_SECONDS = 29;
 const MAX_STICKER_BYTES = 1024 * 1024;
 const MAX_AUDIO_BYTES = 1_000_000;
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
@@ -89,7 +90,7 @@ export function buildAudioStickerArgs(inputPath, outputPath) {
         "-i", inputPath,
         "-map", "0:a:0",
         "-vn",
-        "-t", String(AUDIO_STICKER_DURATION_SECONDS),
+        "-t", String(AUDIO_SOUND_DURATION_SECONDS),
         "-ac", "1",
         "-ar", "48000",
         "-c:a", "libopus",
