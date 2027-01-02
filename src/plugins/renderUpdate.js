@@ -4,10 +4,8 @@ import {
     getDocument,
     setDocument
 } from "../database/index.js";
-import { simpleGit } from "simple-git";
 
 const RENDER_API_BASE = "https://api.render.com/v1";
-const git = simpleGit();
 const PENDING_UPDATE_KEY = "render_update_pending";
 const BOT_VERSION = "1.1.0";
 const UP_TO_DATE_MESSAGE = `_SPIDER-MD is up to date (v${BOT_VERSION})._`;
@@ -100,45 +98,62 @@ async function sendReply(sock, message, text) {
     );
 }
 
+async function githubJson(url) {
+    const token = String(process.env.GITHUB_TOKEN || "").trim();
+    const response = await fetch(url, {
+        headers: {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+        },
+        signal: AbortSignal.timeout(20000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const detail = payload?.message || `HTTP ${response.status}`;
+        throw new Error(`GitHub API request failed: ${String(detail).slice(0, 220)}`);
+    }
+    return payload;
+}
+
 async function getAvailableUpdates() {
     const { repo, branch, deployedCommit } = getDeploymentSource();
-    const repositoryUrl = `https://github.com/${repo}.git`;
-
-    if (!(await git.checkIsRepo())) {
-        await git.init();
-        await git.addRemote("origin", repositoryUrl);
-    } else {
-        const remotes = await git.getRemotes(true);
-        const origin = remotes.find(remote => remote.name === "origin");
-        if (!origin) await git.addRemote("origin", repositoryUrl);
-        else if (origin.refs.fetch !== repositoryUrl) {
-            await git.remote(["set-url", "origin", repositoryUrl]);
-        }
+    const compareUrl = `https://api.github.com/repos/${repo}/compare/${encodeURIComponent(deployedCommit)}...${encodeURIComponent(branch)}`;
+    const comparison = await githubJson(compareUrl);
+    const latestCommit = String(comparison?.head?.sha || "").trim();
+    if (!latestCommit) {
+        throw new Error("GitHub did not return the latest commit for the deployment branch.");
     }
 
-    await git.fetch("origin", branch);
-    const hasHead = await git.raw(["rev-parse", "--verify", "HEAD"])
-        .then(() => true, () => false);
-    const baseCommit = hasHead
-        ? await git.revparse(["HEAD"])
-        : deployedCommit;
-    const commits = await git.log([`${baseCommit}..origin/${branch}`]);
-    const latestCommit = (await git.revparse([`origin/${branch}`])).trim();
     let remoteVersion = BOT_VERSION;
     try {
-        remoteVersion = JSON.parse(
-            await git.show([`origin/${branch}:package.json`])
-        ).version || BOT_VERSION;
-    } catch {}
+        const packageInfo = await githubJson(
+            `https://api.github.com/repos/${repo}/contents/package.json?ref=${encodeURIComponent(branch)}`
+        );
+        if (packageInfo?.content) {
+            remoteVersion = JSON.parse(
+                Buffer.from(packageInfo.content, "base64").toString("utf8")
+            ).version || BOT_VERSION;
+        }
+    } catch (error) {
+        console.warn("[SPIDER-MD] Could not read the remote package version:", error?.message || error);
+    }
+
+    const commits = Array.isArray(comparison?.commits)
+        ? comparison.commits.map(item => ({
+            hash: item?.sha || "",
+            message: item?.commit?.message || "Update"
+        }))
+        : [];
 
     return {
         repository: repo,
         branch,
-        deployedCommit: baseCommit,
+        deployedCommit,
         latestCommit,
         remoteVersion,
-        aheadBy: commits.total,
-        commits: commits.all
+        aheadBy: Number(comparison?.ahead_by || 0),
+        commits
     };
 }
 
