@@ -344,3 +344,22 @@ The bundled `docs/external-plugins/ae.mjs` source provides one Gist plugin with 
 `.ae`, `.bass`, `.slow`, `.blown`, `.deep`, `.volume`, `.fast`, `.fat`, `.nightcore`, `.reverse`, `.squirrel`, `.echo`, `.whisper`, `.tremolo`, `.pitch`, `.underwater`, `.distort`, `.reverb`, `.robot`, and `.chipmunk`.
 
 Reply to an audio message with the desired command. Publish the source file as a public Gist and install that Gist once using `.plugin "GIST_URL"`. The effects require the matching public audio-effects endpoint on SPIDER-API to be deployed.
+
+
+## Project ownership, reuse, and security
+
+SPIDER-MD is an open-source project. Its source code is licensed under the MIT License in `LICENSE`. You may use, modify, and redistribute the code under that license, provided you retain the required copyright and license notices.
+
+Please preserve clear attribution to the original SPIDER-MD project and link to https://github.com/blix-xer/SPIDER-MD when publishing a fork or substantial derivative. Do not present an unofficial fork as the official SPIDER-MD project or imply endorsement by BLIX-XER.
+
+The SPIDER-MD name, logo, and visual brand assets are project identifiers and are not automatically licensed as trademarks by the MIT software license. See [NOTICE.md](NOTICE.md) for the project's attribution and brand-use notice.
+
+### Keep deployments and credentials safe
+
+- Never commit WhatsApp Session IDs, pairing codes, QR/authentication data, API keys, database URLs, access tokens, or private environment files.
+- Store deployment credentials in the hosting provider's secret/environment-variable settings, not in source files.
+- Keep runtime session folders, local databases, backups, logs, and private data out of commits. The repository's ignore rules cover common runtime files, but review every commit before pushing.
+- If a credential is exposed, revoke or rotate it immediately. Removing it in a later commit does not make an exposed secret safe again.
+- Report suspected vulnerabilities privately using GitHub's **Report a vulnerability** option on this repository when available. Do not publish credentials or exploitable details in public issues.
+
+See [SECURITY.md](SECURITY.md) for responsible disclosure guidance.
