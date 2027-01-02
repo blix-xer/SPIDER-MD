@@ -81,7 +81,7 @@ async function react(sock, message, emoji) {
 
 export const insta = {
     name: "insta",
-    aliases: ["instagram", "ig", "igdl", "reel", "reels"],
+    aliases: ["instagram", "igdl", "reel", "reels"],
     category: "DOWNLOAD",
     description: "Download public Instagram posts and reels",
 
