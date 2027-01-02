@@ -187,8 +187,36 @@ export const ytv = {
         }
 
         try {
-            const id = getVideoId(input);
-            const title = await getTitle(id);
+            let id;
+            let title;
+
+            try {
+                id = getVideoId(input);
+                title = await getTitle(id);
+            } catch {
+                let results = [];
+                try {
+                    results = await searchNoraYouTube(input);
+                } catch (providerError) {
+                    console.warn("[SPIDER-MD] YTV search provider failed:", providerError?.message || providerError);
+                }
+
+                if (!results.length) {
+                    try {
+                        results = await searchYouTubeLocal(input, 8);
+                    } catch (localError) {
+                        throw new Error("YouTube search failed: " + String(localError?.message || localError).slice(0, 500));
+                    }
+                }
+
+                const selected = results[0];
+                id = selected?.videoId || selected?.id;
+                if (!/^[\\w-]{11}$/.test(String(id || ""))) {
+                    throw new Error("No valid YouTube video was found for that search.");
+                }
+                title = selected.title || await getTitle(id);
+            }
+
             const qualities = QUALITIES;
 
             const menu = [
