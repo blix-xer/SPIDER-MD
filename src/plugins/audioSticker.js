@@ -82,7 +82,6 @@ async function createVideoStickerWithinLimit(inputPath, outputPath) {
 export function buildAudioStickerArgs(inputPath, outputPath) {
     return [
         "-y",
-        "-stream_loop", "-1",
         "-i", inputPath,
         "-map", "0:a:0",
         "-vn",
