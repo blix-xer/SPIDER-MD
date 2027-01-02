@@ -8,8 +8,11 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "start": "node src/index.js",
-    "test": "node --test"
+    "start": "node dist/src/index.js",
+    "test": "node --test",
+    "prestart": "npm run build",
+    "start:source": "node src/index.js",
+    "build": "node scripts/build-obfuscated.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.3.1",
@@ -18,7 +21,8 @@
     "qrcode-terminal": "^0.12.0",
     "pg": "^8.16.3",
     "mongodb": "^7.9.0",
-    "simple-git": "^4.3.0"
+    "simple-git": "^4.3.0",
+    "javascript-obfuscator": "^4.1.1"
   },
   "overrides": {
     "ws": "^8.23.0"
