@@ -266,7 +266,7 @@ async function downloadAudio(videoUrl) {
                     "--no-progress",
                     "--no-playlist",
                     "--js-runtimes",
-                    "node",
+                    "deno",
                     "--extract-audio",
                     "--audio-format",
                     "mp3",
