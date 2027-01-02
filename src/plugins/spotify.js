@@ -277,7 +277,7 @@ async function downloadAudio(videoUrl) {
                     videoUrl
                 ],
                 {
-                    timeout: 180000,
+                    timeout: 240000,
                     maxBuffer: 8 * 1024 * 1024
                 }
             );
