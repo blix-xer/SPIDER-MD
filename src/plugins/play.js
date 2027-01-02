@@ -319,7 +319,7 @@ async function downloadAudio(videoUrl) {
             const outputTemplate = join(tempDir, "audio.%(ext)s");
             await execFileAsync("yt-dlp", [
                 "--no-warnings", "--no-progress", "--no-playlist",
-                "--js-runtimes", "node", "--extract-audio",
+                "--js-runtimes", "deno", "--extract-audio",
                 "--audio-format", "mp3", "--audio-quality", "5",
                 "--output", outputTemplate, videoUrl
             ], { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
