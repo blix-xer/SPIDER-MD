@@ -18,6 +18,7 @@ on:
       - "fly.toml"
       - "render.yaml"
       - "src/**/*.js"
+      - "scripts/**/*.js"
       - "test/**/*.js"
       - ".github/workflows/dependency-check.yml"
 
@@ -57,6 +58,12 @@ jobs:
 
       - name: Install exact locked dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Build and validate obfuscated production output
+        run: |
+          npm run build
+          node --check dist/src/index.js
+          test -s dist/src/commandHandler.js
 
       - name: Validate hosting manifests
         run: |
