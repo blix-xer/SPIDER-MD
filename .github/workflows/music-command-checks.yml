@@ -9,6 +9,9 @@ on:
       - "src/plugins/ytv.js"
       - "src/plugins/spotify.js"
       - "src/utils/musicProviderSupport.js"
+      - "src/utils/localYouTube.js"
+      - "src/plugins/insta.js"
+      - "Dockerfile"
       - ".github/workflows/music-command-checks.yml"
   pull_request:
     paths:
@@ -17,6 +20,9 @@ on:
       - "src/plugins/ytv.js"
       - "src/plugins/spotify.js"
       - "src/utils/musicProviderSupport.js"
+      - "src/utils/localYouTube.js"
+      - "src/plugins/insta.js"
+      - "Dockerfile"
       - ".github/workflows/music-command-checks.yml"
 
 jobs:
@@ -32,9 +38,12 @@ jobs:
       - name: Check command syntax
         run: |
           node --check src/utils/musicProviderSupport.js
+          node --check src/utils/localYouTube.js
+          node --check src/plugins/insta.js
           node --check src/plugins/play.js
           node --check src/plugins/song.js
           node --check src/plugins/ytv.js
+          node --check src/plugins/audioSticker.js
           node --check src/plugins/spotify.js
       - name: Import provider support module
         run: node --input-type=module -e "import('./src/utils/musicProviderSupport.js')"
