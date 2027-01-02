@@ -1,7 +1,7 @@
 import { downloadNoraVideo, searchNoraYouTube } from "../utils/musicProviderSupport.js";
 
 const QUALITIES = ["1080", "720", "360", "240", "144"];
-const MAX_VIDEO_SIZE = 1024 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
 const DOCUMENT_THRESHOLD = 60 * 1024 * 1024;
 const PENDING_TIME = 3 * 60 * 1000;
 const pendingSelections = new Map();
@@ -110,7 +110,7 @@ async function performDownload(sock, message, video, quality) {
             };
         await sock.sendMessage(jid, mediaMessage, { quoted: message });
 
-        console.log("[SPIDER-MD] YTV completed via Nora/Kira provider: " + video.title + " | " + quality + "p | " + buffer.length + " bytes");
+        console.log("[SPIDER-MD] YTV completed via Nora provider: " + video.title + " | " + quality + "p | " + buffer.length + " bytes");
     } catch (error) {
         console.error("[SPIDER-MD] YTV provider download error:", error);
         await reply("YTV failed:\n" + String(error?.message || error).slice(0, 700));
