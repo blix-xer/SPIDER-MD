@@ -203,7 +203,7 @@ async function saveQuoted(sock, message) {
         ];
         const mediaEntry = mediaTypes.find(([key]) => content[key]);
 
-        // Text and non-media messages follow Jarvis's original forward behavior.
+        // Text and non-media messages follow original forward behavior.
         if (!mediaEntry) {
             await sock.sendMessage(selfJid, { forward: forwardedMessage });
             return reply(sock, message, "_Saved to your WhatsApp chat._");
@@ -274,7 +274,7 @@ async function saveQuoted(sock, message) {
     }
 }
 
-export const jarvisExtraPlugins = [
+export const extraUtilityPlugins = [
     {
         name: "wm",
         category: "WHATSAPP",
