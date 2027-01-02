@@ -28,10 +28,12 @@ RUN npm ci --omit=dev \
     && npm cache clean --force
 
 COPY --chown=node:node . .
-RUN mkdir -p /app/data \
+RUN npm run build \
+    && node --check dist/src/index.js \
+    && mkdir -p /app/data \
     && chown -R node:node /app
 
 # Start as root only to prepare the mounted data directory and install secret files.
 # The bot itself runs as the unprivileged "node" user.
 USER root
-CMD ["sh", "-c", "set -eu; mkdir -p /app/data; chown node:node /app/data; for name in acrcloud.json lrclib.json acoustid.json spider-api.json secrets.json; do if [ -f \"/etc/secrets/$name\" ]; then install -m 600 -o node -g node \"/etc/secrets/$name\" \"/app/data/$name\"; fi; done; exec gosu node node src/index.js"]
+CMD ["sh", "-c", "set -eu; mkdir -p /app/data; chown node:node /app/data; for name in acrcloud.json lrclib.json acoustid.json spider-api.json secrets.json; do if [ -f \"/etc/secrets/$name\" ]; then install -m 600 -o node -g node \"/etc/secrets/$name\" \"/app/data/$name\"; fi; done; exec gosu node node dist/src/index.js"]
