@@ -46,3 +46,6 @@ data/*.db
 data/*.db-*
 data/*.sqlite
 data/*.sqlite-*
+
+# Generated obfuscated production build
+/dist/
