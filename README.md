@@ -363,3 +363,14 @@ The SPIDER-MD name, logo, and visual brand assets are project identifiers and ar
 - Report suspected vulnerabilities privately using GitHub's **Report a vulnerability** option on this repository when available. Do not publish credentials or exploitable details in public issues.
 
 See [SECURITY.md](SECURITY.md) for responsible disclosure guidance.
+
+
+### Production JavaScript obfuscation
+
+SPIDER-MD keeps its original JavaScript source in `src/` so the public project remains reviewable and contributions remain possible. Production builds generate an obfuscated copy under `dist/src/`; the generated directory is intentionally excluded from Git and is created during deployment/build.
+
+- `npm start` builds the obfuscated output and starts it.
+- `npm run build` creates the production output without starting the bot.
+- `npm run start:source` starts the readable development source directly.
+
+Docker deployments build and validate the obfuscated output during image creation, then start `dist/src/index.js`. Obfuscation is a deterrent against casual copying, not encryption or a guarantee against reverse engineering. Never place secrets in source code or rely on obfuscation to protect credentials.
