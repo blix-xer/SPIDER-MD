@@ -57,16 +57,16 @@ function getQuotedText(message) {
 
 function normalizeInstagramUrl(value) {
     const match = String(value || "").match(
-        /https?:\\/\\/(?:www\\.|m\\.)?(?:instagram\\.com|instagr\\.am)\\/[^\\s<>'"]+/i
+        /https?:\/\/(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/[^\s<>'"]+/i
     );
     if (!match) return null;
 
-    const cleaned = match[0].replace(/[)\\]\\.,!?>]+$/, "");
+    const cleaned = match[0].replace(/[)\]\.,!?>]+$/, "");
     try {
         const url = new URL(cleaned);
-        const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+        const host = url.hostname.toLowerCase().replace(/^www\./, "");
         if (!["instagram.com", "m.instagram.com", "instagr.am"].includes(host)) return null;
-        if (!/^\\/(?:p|reel|reels|tv)\\//i.test(url.pathname)) return null;
+        if (!/^\/(?:p|reel|reels|tv)\//i.test(url.pathname)) return null;
         return cleaned;
     } catch {
         return null;
