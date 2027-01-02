@@ -3,6 +3,7 @@ name: 30-second video command checks
 on:
   push:
     branches:
+      - main
       - fix/as-30-second-video
     paths:
       - "src/plugins/audioSticker.js"
