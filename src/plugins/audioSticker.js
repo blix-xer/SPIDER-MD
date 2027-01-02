@@ -304,7 +304,10 @@ export const audioSticker = {
                 jid,
                 {
                     sticker: stickerBuffer,
-                    sound: audioBuffer
+                    sound: {
+                        url: audioPath,
+                        mimetype: "audio/ogg; codecs=opus"
+                    }
                 },
                 { quoted: message }
             );
