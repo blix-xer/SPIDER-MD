@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 const execFileAsync = promisify(execFile);
 const EXEC_OPTIONS = {
-    timeout: 180000,
+    timeout: 240000,
     maxBuffer: 8 * 1024 * 1024,
     windowsHide: true
 };
