@@ -1,8 +1,8 @@
-import { downloadNoraVideo } from "../utils/musicProviderSupport.js";
-import { downloadYouTubeVideoLocal } from "../utils/localYouTube.js";
+import { downloadNoraVideo, searchNoraYouTube } from "../utils/musicProviderSupport.js";
 
 const QUALITIES = ["1080", "720", "360", "240", "144"];
-const MAX_VIDEO_SIZE = 64 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 1024 * 1024 * 1024;
+const DOCUMENT_THRESHOLD = 60 * 1024 * 1024;
 const PENDING_TIME = 3 * 60 * 1000;
 const pendingSelections = new Map();
 
@@ -91,31 +91,24 @@ async function performDownload(sock, message, video, quality) {
     try {
         await reply("Downloading " + video.title + " (" + quality + "p) as MP4...");
         const videoUrl = "https://www.youtube.com/watch?v=" + video.id;
-        let buffer;
-        try {
-            buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
-            if (!buffer?.length) throw new Error("Nora/Kira provider returned an empty video.");
-        } catch (providerError) {
-            console.warn("[SPIDER-MD] YTV provider failed; trying local yt-dlp:", providerError?.message || providerError);
-            try {
-                buffer = await downloadYouTubeVideoLocal(videoUrl, quality, MAX_VIDEO_SIZE);
-            } catch (localError) {
-                throw new Error(
-                    "Both video download methods failed. Provider: " +
-                    String(providerError?.message || providerError).slice(0, 250) +
-                    "; yt-dlp: " +
-                    String(localError?.message || localError).slice(0, 500)
-                );
-            }
-        }
+        const buffer = await downloadNoraVideo(videoUrl, quality, MAX_VIDEO_SIZE);
         if (!buffer?.length) throw new Error("The video download returned an empty file.");
 
-        await sock.sendMessage(jid, {
-            video: buffer,
-            mimetype: "video/mp4",
-            fileName: cleanName(video.title) + ".mp4",
-            caption: "*_MADE BY SPIDER-MD_*"
-        }, { quoted: message });
+        const fileName = cleanName(video.title) + ".mp4";
+        const mediaMessage = buffer.length > DOCUMENT_THRESHOLD
+            ? {
+                document: buffer,
+                mimetype: "video/mp4",
+                fileName,
+                caption: "*_MADE BY SPIDER-MD_*"
+            }
+            : {
+                video: buffer,
+                mimetype: "video/mp4",
+                fileName,
+                caption: "*_MADE BY SPIDER-MD_*"
+            };
+        await sock.sendMessage(jid, mediaMessage, { quoted: message });
 
         console.log("[SPIDER-MD] YTV completed via Nora/Kira provider: " + video.title + " | " + quality + "p | " + buffer.length + " bytes");
     } catch (error) {
@@ -194,20 +187,7 @@ export const ytv = {
                 id = getVideoId(input);
                 title = await getTitle(id);
             } catch {
-                let results = [];
-                try {
-                    results = await searchNoraYouTube(input);
-                } catch (providerError) {
-                    console.warn("[SPIDER-MD] YTV search provider failed:", providerError?.message || providerError);
-                }
-
-                if (!results.length) {
-                    try {
-                        results = await searchYouTubeLocal(input, 8);
-                    } catch (localError) {
-                        throw new Error("YouTube search failed: " + String(localError?.message || localError).slice(0, 500));
-                    }
-                }
+                const results = await searchNoraYouTube(input);
 
                 const selected = results[0];
                 id = selected?.videoId || selected?.id;
