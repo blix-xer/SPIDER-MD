@@ -95,7 +95,7 @@ async function black(sock, message) {
         return sock.sendMessage(message.key.remoteJid, { video: await fs.readFile(output), mimetype: "video/mp4" }, { quoted: message });
     });
 }
-export const zoeMediaPlugins = [
+export const mediaConverterPlugins = [
     { name: "ptv", category: "CONVERTER", description: "Send a replied video as a video note", execute: ptv },
     { name: "doc", category: "CONVERTER", description: "Send replied media as a document", execute: doc },
     { name: "tovv", category: "CONVERTER", description: "Send replied media as view once", execute: tovv },
