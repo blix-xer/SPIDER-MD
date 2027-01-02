@@ -211,7 +211,7 @@ export const ytv = {
 
                 const selected = results[0];
                 id = selected?.videoId || selected?.id;
-                if (!/^[\\w-]{11}$/.test(String(id || ""))) {
+                if (!/^[\w-]{11}$/.test(String(id || ""))) {
                     throw new Error("No valid YouTube video was found for that search.");
                 }
                 title = selected.title || await getTitle(id);
