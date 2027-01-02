@@ -7,7 +7,7 @@ const API_BASES = [
 const USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36";
 
-const RETRYABLE_STATUS = new Set([403, 408, 425, 429, 500, 502, 503, 504]);
+const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function isRetryable(error) {
@@ -81,11 +81,11 @@ function getStreamUrl(rawUrl, kind = "video", base = API_BASES[0]) {
     return rawUrl;
 }
 
-async function requestJson(path, params = {}, timeoutMs = 45000) {
+async function requestJson(path, params = {}, timeoutMs = 45000, providerBases = API_BASES) {
     if (!API_BASES.length) throw new Error("No music provider API is configured.");
     let lastError;
 
-    for (const base of API_BASES) {
+    for (const base of providerBases) {
         const url = new URL(base + path);
         for (const [key, value] of Object.entries(params)) {
             if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
@@ -187,20 +187,67 @@ export async function searchNoraYouTube(query) {
     }).filter(Boolean);
 }
 
+async function downloadFromProviderEndpoints(path, params, kind, maxBytes, requestTimeoutMs, mediaTimeoutMs) {
+    if (!API_BASES.length) throw new Error("No music provider API is configured.");
+    let lastError;
+
+    // Try each configured provider all the way through the media transfer.
+    // A provider may return valid JSON but its actual media URL can still be blocked.
+    for (const base of API_BASES) {
+        try {
+            const { data, base: providerBase } = await requestJson(
+                path,
+                params,
+                requestTimeoutMs,
+                [base]
+            );
+            const mediaUrl = getMediaUrl(data, kind);
+            const buffer = await fetchMediaBuffer(
+                getStreamUrl(mediaUrl, kind, providerBase),
+                maxBytes,
+                mediaTimeoutMs
+            );
+            console.log("[SPIDER-MD] " + kind + " provider succeeded:", providerBase);
+            return { data, buffer };
+        } catch (error) {
+            lastError = error;
+            console.warn(
+                "[SPIDER-MD] " + kind + " provider failed; trying next provider:",
+                base,
+                error?.message || error
+            );
+        }
+    }
+
+    throw lastError || new Error("All configured " + kind + " providers failed.");
+}
+
 export async function downloadNoraAudio(videoUrl, maxBytes = 100 * 1024 * 1024) {
-    const { data, base } = await requestJson("/api/yta", { url: videoUrl }, 60000);
-    const mediaUrl = getMediaUrl(data, "audio");
-    return fetchMediaBuffer(getStreamUrl(mediaUrl, "audio", base), maxBytes, 180000);
+    const { buffer } = await downloadFromProviderEndpoints(
+        "/api/yta",
+        { url: videoUrl },
+        "audio",
+        maxBytes,
+        75000,
+        240000
+    );
+    return buffer;
 }
 
 export async function downloadVideoUrl(url, maxBytes = 64 * 1024 * 1024) {
-    return fetchMediaBuffer(getStreamUrl(url, "video"), maxBytes, 180000);
+    return fetchMediaBuffer(getStreamUrl(url, "video"), maxBytes, 240000);
 }
 
 export async function downloadNoraVideo(videoUrl, quality = "2160", maxBytes = 64 * 1024 * 1024) {
-    const { data, base } = await requestJson("/api/ytv", { url: videoUrl, quality }, 90000);
-    const mediaUrl = getMediaUrl(data, "video");
-    return fetchMediaBuffer(getStreamUrl(mediaUrl, "video", base), maxBytes, 240000);
+    const { buffer } = await downloadFromProviderEndpoints(
+        "/api/ytv",
+        { url: videoUrl, quality },
+        "video",
+        maxBytes,
+        120000,
+        300000
+    );
+    return buffer;
 }
 
 function isSpotifyUrl(value) {
