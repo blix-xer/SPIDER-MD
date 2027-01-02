@@ -6,8 +6,6 @@ import webpmux from "node-webpmux";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { config } from "../config.js";
 
-const AUDIO_STICKER_DURATION_SECONDS = 30;
-const AUDIO_SOUND_DURATION_SECONDS = 29;
 const MAX_STICKER_BYTES = 1024 * 1024;
 const MAX_AUDIO_BYTES = 1_000_000;
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
@@ -51,10 +49,8 @@ function runFFmpeg(args) {
 export function buildVideoStickerArgs(inputPath, outputPath, profile = VIDEO_STICKER_PROFILES[0]) {
     return [
         "-y",
-        "-stream_loop", "-1",
         "-i", inputPath,
         "-map", "0:v:0",
-        "-t", String(AUDIO_STICKER_DURATION_SECONDS),
         "-vf",
         `fps=${profile.fps},` +
         `scale=${profile.size}:${profile.size}:force_original_aspect_ratio=decrease,` +
@@ -79,7 +75,7 @@ async function createVideoStickerWithinLimit(inputPath, outputPath) {
     }
 
     throw new Error(
-        "The 30-second animation cannot fit WhatsApp's 1 MB sticker limit, even at minimum quality."
+        "The animation cannot fit WhatsApp's 1 MB sticker limit, even at minimum quality."
     );
 }
 
@@ -90,7 +86,6 @@ export function buildAudioStickerArgs(inputPath, outputPath) {
         "-i", inputPath,
         "-map", "0:a:0",
         "-vn",
-        "-t", String(AUDIO_SOUND_DURATION_SECONDS),
         "-ac", "1",
         "-ar", "48000",
         "-c:a", "libopus",
@@ -313,7 +308,7 @@ export const audioSticker = {
             await react(sock, message, "✅");
 
             console.log(
-                `[SPIDER-MD] Audio sticker created | animation and audio: ${AUDIO_STICKER_DURATION_SECONDS}s`
+                "[SPIDER-MD] Audio sticker created | Jarvis-style full-source conversion"
             );
         } catch (error) {
             console.error("[SPIDER-MD] Audio sticker error:", error);
