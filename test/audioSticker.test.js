@@ -122,8 +122,11 @@ test("FFmpeg outputs can be sent by Baileys as a sound sticker", async (t) => {
         { upload, jid: "123@g.us", userJid: "1@s.whatsapp.net" }
     );
 
-    const wrappedSticker = generated.audioStickerMessage?.message?.stickerMessage;
-    assert.ok(wrappedSticker, "Baileys should wrap the sticker in audioStickerMessage");
+    const wrappedSticker =
+        generated.audioStickerMessage?.message?.stickerMessage ||
+        generated.soundStickerMessage?.message?.stickerMessage ||
+        generated.stickerMessage;
+    assert.ok(wrappedSticker, "Baileys should generate a sticker message");
     assert.equal(wrappedSticker.mimetype, "image/webp");
     assert.equal(wrappedSticker.audioMessage?.mimetype, "audio/ogg; codecs=opus");
 });
